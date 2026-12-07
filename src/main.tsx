@@ -49,6 +49,21 @@ const keyButtons: Record<string,string> = {q:'ButtonL1',e:'ButtonL2',j:'ButtonR1
 const gamepadMap:Record<number,string>={4:'ButtonL1',6:'ButtonL2',5:'ButtonR1',7:'ButtonR2',12:'ButtonUp',13:'ButtonDown',3:'ButtonY'}
 const routeShort=['ArcPath + Lift + Intake','Lift 1','Reverse + Out','Turn −60° + Home','Drive + Pick 3','Turn 125°','Drive + Lift 2','Reverse + Out','Turn −43.5° + Home','Drive + Pick 4','Turn 120°','Drive 1 ft','Reverse + Out']
 const viewIcons:Record<View,Icon>={'3D':Box,'俯视':Grid3X3,'跟随':Focus,'驾驶':Gamepad2}
+/** Auto Viewer (data site). Same GitHub Pages origin, so a run can be handed over through localStorage; postMessage covers other origins. */
+const VIEWER_URL='https://kz375.github.io/override-auto-viewer/'
+const telemetryText=(r:Replay)=>(r.console??[]).map(c=>c.text).join('\n')
+function openInViewer(r:Replay){
+  const payload={type:'voss-run',program:r.program,hash:r.hash,text:telemetryText(r)}
+  try{localStorage.setItem('voss.run',JSON.stringify(payload))}catch{/* storage full or blocked: postMessage still works */}
+  const viewer=window.open(VIEWER_URL+'?from=voss','_blank')
+  const onMessage=(e:MessageEvent)=>{
+    if(e.source!==viewer||e.data?.type!=='voss-viewer-ready')return
+    viewer?.postMessage(payload,'*');window.removeEventListener('message',onMessage)
+  }
+  window.addEventListener('message',onMessage)
+  setTimeout(()=>window.removeEventListener('message',onMessage),30000)
+}
+const projectName=(name:string)=>name.replace(/\.(v5blocks|py)$/i,'').replace(/_/g,' ')
 const setText = (error:unknown) => error instanceof Error ? error.message : String(error)
 const fileInput=(ref:React.RefObject<HTMLInputElement|null>)=>ref.current?.click()
 function ToolButton({ icon:Glyph, title, onClick, disabled, active }: {icon:Icon;title:string;onClick:()=>void;disabled?:boolean;active?:boolean}) {
@@ -128,15 +143,15 @@ function App(){
       const embedded=document.getElementById('voss-reference')?.textContent
       const bytes=embedded
         ? Uint8Array.from(atob(embedded),character=>character.charCodeAt(0))
-        : await fetch(import.meta.env.BASE_URL+'reference/v32.v5blocks').then(async response=>{
-            if(!response.ok)throw new Error('内置 V32 工程加载失败')
+        : await fetch(import.meta.env.BASE_URL+'reference/v36.v5blocks').then(async response=>{
+            if(!response.ok)throw new Error('内置 V36 工程加载失败')
             return new Uint8Array(await response.arrayBuffer())
           })
-      return {program:await parseBlocks(bytes,'Override V32'),bytes}
+      return {program:await parseBlocks(bytes,'Override V36'),bytes}
     }
     Promise.all([loadReference(),setup]).then(([reference])=>{
       if(!active)return
-      if(reference.program.hash!==v32.sources.blocks) throw new Error('V32 基准工程 SHA-256 不匹配')
+      if(reference.program.hash!==v32.sources.v36) throw new Error('V36 基准工程 SHA-256 不匹配')
       setSource(reference);setBaseline(reference)
     }).catch(e=>{if(active)setError(setText(e))})
     setup.then(loadReplays).then(book=>{if(active)setLibrary(book)}).catch(()=>undefined)
@@ -231,14 +246,31 @@ function App(){
   }
   const importProgram=async (event:ChangeEvent<HTMLInputElement>,compare=false)=>{
     const file=event.target.files?.[0];event.target.value='';if(!file)return
+    await loadProgram(file,compare)
+  }
+  const loadProgram=async (file:File,compare=false)=>{
     try {
       if(file.size>5*1024*1024)throw new Error('工程超过 5 MiB')
       const bytes=new Uint8Array(await file.arrayBuffer())
-      const program=await parseProgram(bytes,file.name)
+      const program=await parseProgram(bytes,projectName(file.name))
       if(compare)setOther({program,bytes});else {reset();setSource({program,bytes});setPanel('import')}
       setToast(program.name+' 已只读导入')
     }catch(e){setError(setText(e))}
   }
+  const dropLoader=useRef(loadProgram)
+  dropLoader.current=loadProgram
+  useEffect(()=>{
+    // Drag a .v5blocks exported from VEXcode anywhere onto the page to run it.
+    const over=(e:DragEvent)=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault()}
+    const drop=(e:DragEvent)=>{
+      const file=e.dataTransfer?.files?.[0];if(!file)return
+      e.preventDefault()
+      if(/\.(v5blocks|py)$/i.test(file.name))void dropLoader.current(file)
+      else setError('只能拖入 .v5blocks 或 .py 文件')
+    }
+    window.addEventListener('dragover',over);window.addEventListener('drop',drop)
+    return ()=>{window.removeEventListener('dragover',over);window.removeEventListener('drop',drop)}
+  },[])
   const readFile=async (e:ChangeEvent<HTMLInputElement>,fn:(f:File)=>Promise<void>)=>{
     const f=e.target.files?.[0];e.target.value='';if(!f)return
     try{await fn(f)}catch(e){setError(setText(e))}
@@ -355,7 +387,7 @@ function App(){
       setError('')
     } catch(e) {setError(setText(e))}
   }
-  const programHeading=source?.program.name??'Override V32'
+  const programHeading=source?.program.name??'Override V36'
   const mission=options.mode==='driver'?'Driver':options.mode==='diagnostic'?'完整诊断':'15 秒竞赛'
   const statusClass=running?'good':phase==='paused'?'warn':error?'bad':''
   const remaining=activeOptions.mode==='competition'?Math.max(0,15-elapsed):elapsed
@@ -378,7 +410,7 @@ function App(){
     <input ref={cadFile} type="file" accept=".glb" className="hidden" onChange={e=>readFile(e,async f=>{if(f.size>40*1024*1024)throw new Error('GLB 文件过大');const bytes=await f.arrayBuffer();validateGlb(bytes);if(cad)URL.revokeObjectURL(cad.url);setCad({url:URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'})),scale:1,yaw:0,height:0});setToast('GLB 已加载到本地视口')})}/>
     <header className="topbar">
       <div className="brand"><div className="brand-symbol"><Box size={23} strokeWidth={2.6}/></div><div><strong>VOSS</strong><small>SIMULATION STUDIO</small></div></div>
-      <span className="top-divider"/><div className="top-project"><FolderOpen size={16}/><b>Override V32</b><ChevronDown size={13} className="muted"/></div>
+      <span className="top-divider"/><div className="top-project"><FolderOpen size={16}/><b>{programHeading}</b><ChevronDown size={13} className="muted"/></div>
       <div className="top-fill"/>
       <span className="build-version" data-testid="app-version">v{SIM_VERSION}</span>
       <ToolButton icon={CircleHelp} title="使用说明" onClick={()=>{setPickingStart(undefined);setPanel('help')}}/>
@@ -391,7 +423,7 @@ function App(){
           <option value="competition">15 秒竞赛</option><option value="diagnostic">完整诊断</option><option value="driver">Driver</option>
         </select>
         <select aria-label="物理模式" value={options.physics} disabled={!canConfigure} onChange={e=>setOpt('physics',e.target.value as Options['physics'])}><option value="physics">Physics</option><option value="kinematic">Kinematic</option></select>
-        <select aria-label="控制模式" value={options.crazy?'crazy':'normal'} disabled={!canConfigure} onChange={e=>setOpt('crazy',e.target.value==='crazy')}><option value="normal">Normal</option><option value="crazy">CrazyMode · 实验</option></select>
+        {(source?.program.hash===v32.sources.blocks||source?.program.hash===v32.sources.legacyBlocks)&&<select aria-label="控制模式" value={options.crazy?'crazy':'normal'} disabled={!canConfigure} onChange={e=>setOpt('crazy',e.target.value==='crazy')}><option value="normal">Normal</option><option value="crazy">CrazyMode · 实验</option></select>}
       </div>
       <div className="run-controls">
         <select aria-label="仿真速度" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>
@@ -408,7 +440,7 @@ function App(){
     </div>
     <div className="workbody">
       <aside className="sidebar">
-        <div className="project-card"><div className="project-icon"><Cpu size={18}/></div><div><strong>Override V32</strong><small>VEX V5RC · 2026–27</small></div></div>
+        <div className="project-card"><div className="project-icon"><Cpu size={18}/></div><div><strong>{programHeading}</strong><small>VEX V5RC · 2026–27</small></div></div>
         {nav.map(group=><section className="nav-group" key={group.section}><div className="nav-heading">{group.section}</div>{group.links.map(({p,icon:Glyph,label})=>
           <button key={p??'main'} className={(!panel&&!p)||panel===p&&p?'selected':''} aria-label={label??labels[p!]} onClick={()=>{setPickingStart(undefined);setPanel(p)}}><Glyph size={16}/><span>{label??labels[p!]}</span>{p==='replays'&&library.length>0&&<small>{library.length}</small>}</button>)}</section>)}
         <div className="sidebar-footer"><button onClick={()=>setPanel('rules')}><Flag size={15}/>比赛规则 <code>2.1</code></button><button onClick={()=>setPanel('settings')}><Settings2 size={15}/>设置 <code>v{SIM_VERSION}</code></button></div>
@@ -453,7 +485,9 @@ function App(){
         </section>
         <div className="resize-row" role="separator" aria-label="调整 3D 视口高度" tabIndex={0} onKeyDown={e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();setSceneSize(v=>Math.max(310,Math.min(820,v+(e.key==='ArrowDown'?24:-24))))}}} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))setSceneSize(v=>Math.max(310,Math.min(820,v+e.movementY)))}}><div/></div>
         <section className="telemetry-area">
-          <div className="bottom-header"><div className="bottom-tabs">{(['执行时间轴','遥测','任务','控制台','碰撞'] as Bottom[]).map(tab=><button key={tab} className={bottom===tab?'active':''} aria-label={tab} onClick={()=>{setBottom(tab);if(tab==='碰撞')setLayers(l=>({...l,collider:true}));else setSelectedCollision(undefined)}}>{tab}{tab==='控制台'&&logs.length>0&&<small>{logs.length}</small>}{tab==='碰撞'&&collisions.length>0&&<small>{collisions.length}</small>}</button>)}</div><div className="bottom-actions">{result&&<><ToolButton icon={Save} title="保存回放" onClick={()=>saveReplay()}/><ToolButton icon={ArrowDownToLine} title="导出回放" onClick={()=>download('voss-replay.json',result)}/></>}</div></div>
+          <div className="bottom-header"><div className="bottom-tabs">{(['执行时间轴','遥测','任务','控制台','碰撞'] as Bottom[]).map(tab=><button key={tab} className={bottom===tab?'active':''} aria-label={tab} onClick={()=>{setBottom(tab);if(tab==='碰撞')setLayers(l=>({...l,collider:true}));else setSelectedCollision(undefined)}}>{tab}{tab==='控制台'&&logs.length>0&&<small>{logs.length}</small>}{tab==='碰撞'&&collisions.length>0&&<small>{collisions.length}</small>}</button>)}</div><div className="bottom-actions">{result&&<><ToolButton icon={Save} title="保存回放" onClick={()=>saveReplay()}/><ToolButton icon={ArrowDownToLine} title="导出回放" onClick={()=>download('voss-replay.json',result)}/>
+            <ToolButton icon={CodeXml} title="导出遥测文本（#R/#S/#O）" disabled={!result.console?.length} onClick={()=>download('voss-telemetry.txt',telemetryText(result))}/>
+            <ToolButton icon={Activity} title="在 Auto Viewer 中打开" disabled={!result.console?.length} onClick={()=>openInViewer(result)}/></>}</div></div>
           {bottom==='执行时间轴'&&<div className="timeline">
             <div className="timeline-top"><span><i className="yellow-dot"/>{isReplay?'回放':mission} <b>{activeStep || '—'} / {steps.length||'—'}</b></span><code>{f2(elapsed)} s</code></div>
             <input type="range" aria-label="回放时间" min="0" max={result?.duration??Math.max(15,elapsed)} step=".05" disabled={!result?.frames.length} value={elapsed} onChange={e=>seek(Number(e.target.value))}/>
@@ -496,8 +530,8 @@ function App(){
         <div className="dialog-body">
           {panel==='import'&&<>
             <p>从本机选择 VEXcode 工程。分析以文件 SHA-256、实际 Devices 和积木 ID 为准。</p>
-            {source?.program.hash===v32.sources.blocks&&<p className="muted">Distance 与 Optical 使用场地碰撞几何，传感器装位为暂定值。GPS 读取模拟场地坐标。</p>}
-            <div className="dialog-actions"><button className="primary" onClick={()=>fileInput(programFile)}><FileUp size={16}/> 选择 .v5blocks 或 .py</button><button onClick={()=>{if(baseline){reset();setSource(baseline);setToast('已加载 V32 基准')}}}>加载内置 V32</button></div>
+            {isV32Source(source?.program.hash)&&<p className="muted">Distance 与 Optical 使用场地碰撞几何，传感器装位为暂定值。GPS 读取模拟场地坐标。</p>}
+            <div className="dialog-actions"><button className="primary" onClick={()=>fileInput(programFile)}><FileUp size={16}/> 选择 .v5blocks 或 .py</button><button onClick={()=>{if(baseline){reset();setSource(baseline);setToast('已加载 V36 基准')}}}>加载内置 V36</button></div>
             {source&&<><div className="info-box"><b>{source.program.name}</b><code className="hash">{source.program.hash}</code><span>格式 {source.program.format} · VEXcode {source.program.version} · {Object.keys(source.program.procedures).length} 个 My Blocks</span></div>
               <div className="wide-metrics"><Metric name="入口可访问积木" value={source.program.counts.active}/><Metric name="已识别积木" value={source.program.counts.supported}/><Metric name="停用积木" value={source.program.counts.disabled}/></div>
               {source.program.issues.length?<div className="table-scroll"><table><thead><tr><th>积木</th><th>位置</th><th>原因</th></tr></thead><tbody>{source.program.issues.map((i,n)=><tr key={n}><td>{i.type}</td><td><code>{i.owner} · {i.id}</code></td><td>{i.reason}</td></tr>)}</tbody></table></div>:<p className="good">已通过结构检查，可以执行模拟。</p>}

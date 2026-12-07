@@ -7,7 +7,7 @@ import { Runtime, type Log, type Task } from './runtime'
 import {referenceProgram,type ReferenceCase} from './reference'
 
 export const DT = 0.005 // 200 Hz, preserves the 15/25 ms controller cadence.
-export const SIM_VERSION = '0.1.3'
+export const SIM_VERSION = '0.2.0'
 export type RunMode = 'competition' | 'diagnostic' | 'driver'
 export type Options = {
   mode: RunMode; physics: PhysicsMode; layout: Layout; profile: Profile; start: Pose;
@@ -35,6 +35,8 @@ export type Replay = {
   steps: { step: number; start: number; end?: number; cancelled?: boolean }[]; completed: boolean; status: string;
   collisions: Hardware['collisions']; logs: Log[]; tasks: Task[]; score: ReturnType<typeof partialScore>;
   reason: string; wallS: number; final: Frame;
+  /** Program console output (v5_console_print), used for the Auto Viewer export. */
+  console?: { time: number; text: string }[];
 }
 
 export class Simulation {
@@ -166,6 +168,7 @@ export class Simulation {
       completed: this.runtime.completed, status: this.status, collisions: this.hardware.collisions,
       logs: this.runtime.logs, tasks: this.runtime.tasks, score: partialScore(this.hardware.pieces, this.options.layout),
       reason: this.reason, wallS: (performance.now() - this.wallStart) / 1000, final,
+      console: this.runtime.console,
     }
   }
   dispose() { this.hardware.dispose() }

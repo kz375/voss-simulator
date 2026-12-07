@@ -12,7 +12,7 @@ test('双击离线网页即可运行 V32 并使用批量模拟', async ({page,co
   page.on('request',request=>{if(/^https?:/.test(request.url()))networkRequests.push(request.url())})
   await context.setOffline(true)
   await page.goto(pathToFileURL(offlineFile).href)
-  await expect(page.getByTestId('app-version')).toHaveText('v0.1.3')
+  await expect(page.getByTestId('app-version')).toHaveText('v0.2.0')
   await expect(page.getByTestId('held-preload')).toBeVisible({timeout:20000})
   await expect(page.getByTestId('viewport')).toHaveAttribute('data-field-contacts','true')
   await page.getByLabel('仿真速度').selectOption('4')

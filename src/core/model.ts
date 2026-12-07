@@ -1,7 +1,9 @@
 import data from '../data/v32.json'
 
 export const v32 = data
-export const isV32Source = (hash: string | undefined) => hash===v32.sources.blocks || hash===v32.sources.legacyBlocks
+const robotPrograms = new Set<string>([v32.sources.v36])
+/** True for programs written for this robot (V32, V36 and any later export with the same drive motors). */
+export const isV32Source = (hash: string | undefined) => hash===v32.sources.blocks || hash===v32.sources.legacyBlocks || (hash!==undefined && robotPrograms.has(hash))
 export const DEG = Math.PI / 180
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 export const feet = (ft: number, mm: number) => ft * 304.8 + mm
@@ -80,11 +82,19 @@ export const origin = { x: -885, y: -790, heading: 0 }
 export const firstStackCheckStart = { x:-1320, y:0, heading:90 }
 export const competitionStackCheckStart = {...firstStackCheckStart,heading:93}
 export const legacyRoute = {...v32.route,arcStep:0}
-export function routeForSource(hash: string | undefined) {
+export type RouteSegment = { lengthMm: number; turnDeg: number; pct: number; radiusMm?: number }
+export type RouteGeometry = { steps: (string | number)[][]; arcStep: number; arcSegments: RouteSegment[]; arcs?: Record<number, RouteSegment[]> }
+const derivedRoutes = new Map<string, RouteGeometry>()
+/** Remember the planned route that was read from a program's Autonomous blocks. */
+export function registerProgram(hash: string, route: RouteGeometry | undefined, robot: boolean) {
+  if (route) derivedRoutes.set(hash, route)
+  if (robot) robotPrograms.add(hash)
+}
+export function routeForSource(hash: string | undefined): RouteGeometry | undefined {
   if (hash===v32.sources.blocks) return v32.competitionRoute
   if (hash===v32.sources.legacyBlocks) return legacyRoute
+  return hash===undefined ? undefined : derivedRoutes.get(hash)
 }
-type RouteGeometry = Pick<typeof legacyRoute,'steps'|'arcStep'|'arcSegments'>
 export function idealRoute(route: RouteGeometry = legacyRoute): { path: Pose[]; ends: Pose[] } {
   const path: Pose[] = [{ x: 0, y: 0, heading: 0 }]
   const ends: Pose[] = []
@@ -102,7 +112,8 @@ export function idealRoute(route: RouteGeometry = legacyRoute): { path: Pose[]; 
     }
   }
   for (const [i, [, distance, turn]] of route.steps.entries()) {
-    if (i === route.arcStep) for (const s of route.arcSegments) add(s.lengthMm, s.turnDeg)
+    const segments = route.arcs?.[i] ?? (i === route.arcStep ? route.arcSegments : undefined)
+    if (segments) for (const s of segments) add(s.lengthMm, s.turnDeg)
     else add(Number(distance), Number(turn))
     ends.push(path.at(-1)!)
   }

@@ -1,6 +1,24 @@
 # VEX Override Simulation Studio
 
-VOSS 0.1.3 是为 Override V32 构建的本地网页仿真工作台。内置哈希为 `982ed164` 的当前比赛工程副本，可从真实积木读取 PID、并行任务、机构和传感器逻辑，在浏览器运行 15 秒竞赛或完整诊断。
+**在线版：** https://kz375.github.io/voss-simulator/ （每次推送到 `main`，GitHub Actions 自动构建并发布，约 1–2 分钟）
+
+VOSS 0.2.0 默认内置 **Override V36 with testing PID**（`public/reference/v36.v5blocks`，SHA-256 `2554ce21…`）。直接执行真实积木：PID、并行任务、机构、传感器和遥测打印。
+
+## 0.2.0 更新
+
+- 内置工程换成 V36；V32 和旧版程序仍在 `public/reference/`，可以导入对比。
+- **拖进来就跑**：在 VEXcode 里导出 `.v5blocks`，拖到网页任意位置即可加载运行，不需要重新构建。
+- 新支持的积木：陀螺仪 heading、电池电量、手柄震动、`atan2`、`repeat until`。
+- 规划路线直接从 Autonomous 积木读出（PIDDrive、TurnPID、DriveAndPick、ArcPath 等），以后换新版本程序也会自动更新。
+- `zAutoLog` 的结果进入控制台和时间轴；`v5_console_print` 的每一行都被记录。
+- 运行结束后，底部工具栏可以 **导出遥测文本**，或 **在 Auto Viewer 中打开**（https://kz375.github.io/override-auto-viewer/），用同一套方式看路线和每步误差。
+- V36 已删除 CrazyMode，所以控制模式选择只在加载 V32 程序时出现。
+
+## 修改流程
+
+1. 改 `src/` 里的代码，提交并推送到 `main`。
+2. Actions 里的 **Build and deploy** 跑完后，刷新在线版就是新版本。`test` 任务同时跑全部单元测试（含 V36 的整段运行），结果在 Actions 日志里。
+3. 只换机器人程序不用改代码：把新的 `.v5blocks` 拖进网页即可。要换成默认内置程序，替换 `public/reference/v36.v5blocks`，并更新 `src/data/v32.json` 里的 `sources.v36`。
 
 ## 在浏览器运行
 
@@ -30,7 +48,7 @@ VOSS 0.1.3 是为 Override V32 构建的本地网页仿真工作台。内置哈�
     npm run build
     npm run test:e2e
     npm run report -- docs/RUN_RESULTS.json
-    npm run package:web -- ../VOSS-网页完整版-v0.1.3.zip --offline-html ../VOSS-v0.1.3.html
+    npm run package:web -- ../VOSS-网页完整版-v0.2.0.zip --offline-html ../VOSS-v0.2.0.html
 
 双击网页包里的 **打开 VOSS.html** 即可离线运行。也可双击 **Start VOSS.command**，使用本机 Python 3 提供 `site/` 并打开本地网址。
 

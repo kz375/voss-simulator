@@ -30,7 +30,7 @@ def runtime_licenses():
 def offline_page(licenses):
     directory = ROOT / ".offline-build"
     entry = (directory / "index.html").read_text(encoding="utf-8")
-    reference = base64.b64encode((ROOT / "public" / "reference" / "v32.v5blocks").read_bytes()).decode("ascii")
+    reference = base64.b64encode((ROOT / "public" / "reference" / "v36.v5blocks").read_bytes()).decode("ascii")
     icon = base64.b64encode((ROOT / "public" / "favicon.svg").read_bytes()).decode("ascii")
 
     def asset(match):
@@ -57,7 +57,7 @@ def main():
     args = parser.parse_args()
     output = args.archive.resolve()
     dist = ROOT / "dist"
-    if not all((dist / item).is_file() for item in ("index.html", "voss-app.json", "reference/v32.v5blocks")):
+    if not all((dist / item).is_file() for item in ("index.html", "voss-app.json", "reference/v36.v5blocks")):
         parser.exit(1, "缺少生产文件。先运行 npm run build -- --base ./。\n")
     if "./assets/" not in (dist / "index.html").read_text(encoding="utf-8"):
         parser.exit(1, "请使用 --base ./ 构建可移植网页。\n")

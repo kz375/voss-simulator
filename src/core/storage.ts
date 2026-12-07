@@ -23,14 +23,15 @@ export const storeGet = <T>(key: string): Promise<T | undefined> => storage('rea
 export const storePut = <T>(key: string, value: T) => storage('readwrite', s => s.put(value, key))
 export const loadReplays = () => storeGet<{id:string; title:string; replay:Replay}[]>('replays').then(r => r ?? [])
 export function download(name: string, value: unknown) {
-  const href = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], {type:'application/json'}))
+  const text = typeof value === 'string' && !name.endsWith('.json')
+  const href = URL.createObjectURL(new Blob([text ? value as string : JSON.stringify(value, null, 2)], {type: text ? 'text/plain' : 'application/json'}))
   const a = document.createElement('a'); a.href=href; a.download=name; a.click()
   setTimeout(() => URL.revokeObjectURL(href), 1000)
 }
 export function readReplay(value: unknown): Replay {
   if (!value || typeof value !== 'object') throw new Error('回放格式无效')
   const r = value as Replay
-  if (![SIM_VERSION,'0.1.2','0.1.1','0.1.0'].includes(r.version) || typeof r.program !== 'string' || !/^[a-f0-9]{64}$/.test(r.hash) ||
+  if (![SIM_VERSION,'0.1.3','0.1.2','0.1.1','0.1.0'].includes(r.version) || typeof r.program !== 'string' || !/^[a-f0-9]{64}$/.test(r.hash) ||
       !(r.duration >= 0 && r.duration <= 90) || !r.options || !r.final ||
       ![r.frames,r.logs,r.tasks,r.steps,r.collisions].every(Array.isArray) || r.frames.length > 2001 ||
       r.logs.length > 4000 || r.tasks.length > 2500 ||

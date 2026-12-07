@@ -3,6 +3,7 @@
     "pdf": "Override V32 机器人完整数据（模拟器用），2026-11-23，12 页",
     "blocks": "982ed1641050804c136afa13c7b1342c5e80c84450c6790f101023c9400620c6",
     "legacyBlocks": "af1463963a127bac0b83f53db8b8e3c4f7ab9a18b9ee44329af57f1b903c50ed",
+    "v36": "2554ce213c0d16d015bcc4ac354fe3856b1ddb1367fc9ad6468616e4ae5c4d37",
     "field": "VEX Override 2.1, Appendix A"
   },
   "hardware": {
@@ -75,6 +76,10 @@
   },
   "uncalibrated":{
     "status":"UNKNOWN","pdfPages":[11,12],
-    "items":["实测物理距离系数","独立转向响应曲线","纵横向摩擦与打滑","升降圈数到 Claw 高度","静态及升高的重心","V32 起点与场地目标相对位姿","各端口实际电机 SKU 和额定瓦数","Intake/Ratchet 位置与负载重复性","真实 V5 调度延迟","完整 VEXcode 生成 Python"]
+    "items":[
+      "V36 imuScale（手转 10 圈墙面测试，顺/逆时针各一次）",
+      "V36 pidMmPerTurn（直行 1219 mm，往返各 3 次）",
+      "V36 轮距 330 / 377 mm（原地 360° 的左右轮圈数）",
+      "GPS14 安装偏移","实测物理距离系数","独立转向响应曲线","纵横向摩擦与打滑","升降圈数到 Claw 高度","静态及升高的重心","V32 起点与场地目标相对位姿","各端口实际电机 SKU 和额定瓦数","Intake/Ratchet 位置与负载重复性","真实 V5 调度延迟","完整 VEXcode 生成 Python"]
   }
 }

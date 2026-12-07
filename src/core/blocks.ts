@@ -1,5 +1,5 @@
 import { DOMParser } from '@xmldom/xmldom'
-import { motors as v32Motors, type MotorSpec } from './model'
+import { DEG, motors as v32Motors, registerProgram, type MotorSpec, type RouteGeometry, type RouteSegment } from './model'
 
 export type Scalar = number | string | boolean
 export type Block = {
@@ -24,14 +24,16 @@ math_number math_number_string math_positive_number math_whole_number text comme
 procedures_call
 v5_variables_variable v5_variables_set_variable
 v5_operator_comparison v5_operator_math v5_operator_and_or v5_operator_not v5_operator_function v5_operator_join v5_operator_round
-v5_control_break v5_control_forever v5_control_if_then v5_control_if_then_else v5_control_if_elseif_else v5_control_repeat v5_control_wait
+v5_operator_function_atan2
+v5_control_break v5_control_forever v5_control_if_then v5_control_if_then_else v5_control_if_elseif_else v5_control_repeat v5_control_repeat_until v5_control_wait
 v5_events_when_started v5_events_when_autonomous v5_events_when_driver v5_events_when_broadcasted v5_events_when_bumper
 v5_events_when_brain_screen v5_events_broadcast
 v5_motion_set_motor_velocity v5_motion_set_motor_stopping v5_motion_set_motor_timeout v5_motion_set_motor_torque v5_motion_spin
 v5_motion_spin_at_voltage v5_motion_spin_for v5_motion_stop_motor
 v5_sensing_position_of_motor v5_sensing_velocity_of_motor v5_sensing_temperature_of_motor v5_sensing_motor_is_done
 v5_sensing_pressing_controller v5_sensing_position_of_controller v5_sensing_pressing_bumper
-v5_sensing_calibrate_gyro v5_sensing_rotation_of_gyro v5_sensing_timer_value
+v5_sensing_calibrate_gyro v5_sensing_rotation_of_gyro v5_sensing_heading_of_gyro v5_sensing_timer_value v5_sensing_battery_level
+v5_looks_controller_play_rumble
 v5_sensing_distance_object_distance v5_sensing_distance_found_object
 v5_sensing_gps_position v5_sensing_gps_heading v5_sensing_gps_signal_quality
 v5_sensing_optical_set_light_power v5_sensing_optical_found_object v5_sensing_optical_hue v5_sensing_optical_brightness
@@ -173,7 +175,59 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
   }
   for (const e of events) visit(e, e.type)
   if (!route) issues.push({ id: '', type: 'entrypoint', owner: name, reason: '没有启用的 Autonomous 入口' })
-  return { name, hash: await sha256(bytes), format: String(obj.fileFormat), version: String(obj.appVersion ?? ''), kind: 'blocks', devices, motors: motorSpecs, variables, procedures, events, route, issues, counts, fingerprints }
+  const hash = await sha256(bytes)
+  registerProgram(hash, route && deriveRoute(route, procedures), !issues.some(i => i.type === 'device'))
+  return { name, hash, format: String(obj.fileFormat), version: String(obj.appVersion ?? ''), kind: 'blocks', devices, motors: motorSpecs, variables, procedures, events, route, issues, counts, fingerprints }
+}
+/** Constant value of a block input, or NaN when it depends on runtime state. */
+function literal(b?: Block): number {
+  if (!b) return NaN
+  if (b.type.startsWith('math_')) return Number(b.field.NUM)
+  if (b.type === 'v5_operator_math') {
+    const a = literal(b.value.NUM1), z = literal(b.value.NUM2)
+    return ({ '+': a + z, '-': a - z, '*': a * z, '/': a / z } as Record<string, number>)[b.field.MATH] ?? NaN
+  }
+  return NaN
+}
+const short = (n: number) => Number.isFinite(n) ? String(Math.round(n * 1000) / 1000) : '?'
+/**
+ * Planned route read straight from the Autonomous blocks, one entry per step in routeSteps().
+ * Each step is [label, drive distance mm, turn deg]; ArcPath groups keep their segments.
+ */
+export function deriveRoute(route: Block, procedures: Record<string, Procedure>): RouteGeometry {
+  type Step = { names: string[]; distance: number; turn: number; arc?: RouteSegment[] }
+  const steps: Step[] = []
+  let current: Step | undefined, group = false, arc: RouteSegment[] | undefined
+  const num = (v: number) => Number.isFinite(v) ? v : 0
+  for (let b = route.next; b; b = b.next) {
+    if (b.disabled || b.type !== 'procedures_call' || !procedures[b.mutation.proceduredefid]) continue
+    const name = blockLabel(b)
+    const args = procedureIds(b).map(id => literal(b!.value[id]))
+    if (name === 'AndStart') { current = { names: [], distance: 0, turn: 0 }; steps.push(current); group = true; continue }
+    if (name === 'AndEnd') { group = false; current = undefined; continue }
+    if (!group) { current = { names: [], distance: 0, turn: 0 }; steps.push(current) }
+    const step = current!
+    const ft = num(args[0]) * 304.8 + num(args[1])
+    switch (name) {
+      case 'ArcPathBegin': arc = []; step.arc = arc; step.names.push('ArcPath'); break
+      case 'ArcPathLine': case 'ArcPathLineSide': arc?.push({ lengthMm: ft, turnDeg: 0, pct: num(args[2]) }); step.distance += ft; break
+      case 'ArcPathCurve': {
+        const radiusMm = num(args[1]) * 25.4, turnDeg = num(args[0]), lengthMm = Math.abs(radiusMm * turnDeg * DEG)
+        arc?.push({ lengthMm, turnDeg, radiusMm, pct: num(args[2]) }); step.distance += lengthMm; step.turn += turnDeg; break
+      }
+      case 'ArcPathRun': arc = undefined; break
+      case 'PIDDrive': case 'DriveAndPick': case 'SideDrive': step.distance += ft; step.names.push(name + '(' + args.map(short).join(', ') + ')'); break
+      case 'TurnPID': step.turn += num(args[0]); step.names.push('TurnPID(' + short(args[0]) + ')'); break
+      default: step.names.push(name + (args.length ? '(' + args.map(short).join(', ') + ')' : ''))
+    }
+  }
+  const arcs: Record<number, RouteSegment[]> = {}
+  steps.forEach((s, i) => { if (s.arc?.length) arcs[i] = s.arc })
+  const first = Object.keys(arcs).map(Number)[0] ?? -1
+  return {
+    steps: steps.map(s => [s.names.join(' + ') || '—', Math.round(s.distance * 1e6) / 1e6, s.turn]),
+    arcStep: first, arcSegments: first >= 0 ? arcs[first] : [], arcs,
+  }
 }
 function routeWeight(b?: Block) {
   let count = 0

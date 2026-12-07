@@ -36,7 +36,10 @@ class BreakSignal {}
 class ContinueSignal {}
 class ReturnSignal {}
 const variableKey = (b: Block, field: string) => b.fieldId[field] || b.field[field]
-const loops = new Set(['v5_control_repeat', 'v5_control_forever'])
+const loops = new Set(['v5_control_repeat', 'v5_control_forever', 'v5_control_repeat_until'])
+const MAX_CONSOLE = 20000
+// VEXcode reports battery capacity in percent. Map the plant's pack voltage onto a simple linear curve.
+export const batteryPercent = (volts: number) => Math.round(clamp((volts - 10.5) / (12 - 10.5) * 100, 0, 100))
 
 export class Runtime {
   vars = new Map<string, Scalar>()
@@ -44,6 +47,8 @@ export class Runtime {
   tasks: Task[] = []
   logs: Log[] = []
   messages: { time: number; text: string }[] = []
+  /** Every v5_console_print line in order, for telemetry export (#R / #S / #O). */
+  console: { time: number; text: string }[] = []
   resources = new Map<string, number>()
   stage: Stage = 'boot'
   time = 0
@@ -295,6 +300,9 @@ export class Runtime {
       }
       case 'v5_sensing_timer_value': return this.time
       case 'v5_sensing_rotation_of_gyro': return this.hw.rotation(this.time)
+      case 'v5_sensing_heading_of_gyro': return this.hw.heading(this.time)
+      case 'v5_sensing_battery_level': return batteryPercent(this.hw.profile.batteryVolts)
+      case 'v5_operator_function_atan2': return safe(Math.atan2(number('Y'), number('X')) / DEG)
       case 'v5_sensing_pressing_bumper': return this.hw.bumper
       case 'v5_sensing_pressing_controller': return this.hw.buttons.has(f.BUTTON)
       case 'v5_sensing_position_of_controller': return this.hw.axes[f.AXIS] ?? 0
@@ -436,7 +444,7 @@ export class Runtime {
         const args = procedureIds(b).map(v)
         const local = new Map(procedure.args.map((key, i) => [key, args[i] ?? 0]))
         const label = blockLabel(b)
-        if (label === 'AutoLog' && this.autoTime >= 0 && this.logs.length < 4000) {
+        if ((label === 'AutoLog' || label === 'zAutoLog') && this.autoTime >= 0 && this.logs.length < 4000) {
           const [type, target, error, duration, code] = args
           this.logs.push({ time: this.autoTime, tag: tag(type), target, error, duration: numeric(duration), code: numeric(code), blockId: b.id, taskId: task.record.id, step: task.step })
         }
@@ -497,16 +505,25 @@ export class Runtime {
       case 'v5_screen_set_cursor':
       case 'v5_screen_set_font':
       case 'v5_other_comment': return
-      case 'v5_console_print':
-      case 'v5_screen_print':
+      case 'v5_looks_controller_play_rumble':
         if (this.messages.length >= 300) this.messages.shift()
-        this.messages.push({ time: this.autoTime, text: text(v('DATA')).slice(0, 400) })
+        this.messages.push({ time: this.autoTime, text: '[手柄震动 ' + (f.PATTERN ?? '') + ']' })
         return
+      case 'v5_console_print':
+      case 'v5_screen_print': {
+        const line = text(v('DATA')).slice(0, 400)
+        if (this.messages.length >= 300) this.messages.shift()
+        this.messages.push({ time: this.autoTime, text: line })
+        if (b.type === 'v5_console_print' && this.console.length < MAX_CONSOLE) this.console.push({ time: this.autoTime, text: line })
+        return
+      }
     }
     if (loops.has(b.type)) {
       const times = b.type === 'v5_control_repeat' ? clamp(Math.trunc(n('TIMES')), 0, 50000) : Infinity
+      const until = b.type === 'v5_control_repeat_until'
       try {
         for (let i = 0; i < times; i++) {
+          if (until && bool(v('CONDITION'))) break
           yield* this.sequence(b.statement.SUBSTACK, task, env)
           yield { s: LOOP_S }
         }
