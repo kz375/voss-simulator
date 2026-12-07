@@ -7,7 +7,7 @@ import { variability } from '../core/simulation'
 import { download } from '../core/storage'
 import { f2 } from '../ui/Telemetry'
 import { BenchPanel, RealPanel, SweepPanel, TimingPanel } from './tools'
-import { fileInput, keyButtons, Metric, profileGroups, profileLabels, qualityLabels, ToolButton, type Panel } from './shared'
+import { assignmentNote, fileInput, keyButtons, Metric, profileGroups, profileLabels, qualityLabels, ToolButton, weakInSim, type Panel } from './shared'
 import type { Studio } from './useStudio'
 
 export function PanelBody({ s, panel }: { s: Studio; panel: Panel }) {
@@ -75,6 +75,8 @@ function FieldPanel({ s }: { s: Studio }) {
 
 function AutoPanel({ s }: { s: Studio }) {
   const { activeOptions, route, ideal, result, options, stackCheckStart } = s
+  // The reference controller and the first-stack check were built for the V32 route.
+  const isV32Program = s.source?.program.hash===v32.sources.blocks || s.source?.program.hash===v32.sources.legacyBlocks
   return <>
     <p>{activeOptions.source==='reference'?'Independent reference controller.':'Steps read from the project’s Autonomous blocks, with AND groups as one step.'}</p>
     <div className="table-scroll"><table><thead><tr><th>Step</th><th>Action</th><th>Planned distance</th><th>Planned end pose</th><th>Simulated time</th></tr></thead><tbody>{s.steps.map((name,i)=>{
@@ -84,7 +86,7 @@ function AutoPanel({ s }: { s: Studio }) {
         <td>{ideal?f2(ideal.ends[i].x,0)+', '+f2(ideal.ends[i].y,0)+' · '+f2(ideal.ends[i].heading,1)+'°':'—'}</td><td>{step?f2((step.end??result!.duration)-step.start)+' s':'—'}</td>
       </tr>})}</tbody></table></div>
     <div className="dialog-actions"><button className="primary" onClick={()=>s.startRun({mode:'competition'})} disabled={!s.ready||s.busy}>Run 15 s</button><button onClick={()=>s.startRun({mode:'diagnostic'})} disabled={!s.ready||s.busy}>Full run</button>
-      {isV32Source(s.source?.program.hash)&&<button disabled={!s.ready||!s.canConfigure} title={`X ${stackCheckStart.x} mm · Y ${stackCheckStart.y} mm · heading ${stackCheckStart.heading}°`} onClick={()=>s.startRun({mode:'competition',source:'source',layout:'match',physics:'physics',start:stackCheckStart,crazy:false,overrides:{}})}>Check the first stack</button>}
+      {isV32Program&&<button disabled={!s.ready||!s.canConfigure} title={`X ${stackCheckStart.x} mm · Y ${stackCheckStart.y} mm · heading ${stackCheckStart.heading}°`} onClick={()=>s.startRun({mode:'competition',source:'source',layout:'match',physics:'physics',start:stackCheckStart,crazy:false,overrides:{}})}>Check the first stack</button>}
       <button onClick={()=>s.setPanel('timing')}>Time analysis</button></div>
     {s.stepAnalysis.length>0&&<><h3>Run analysis</h3><p>5 ms simulation step · pose sampled every 50 ms. Overlap is estimated from the time each step’s logs cover.</p>
       <div className="table-scroll"><table><thead><tr><th>Step</th><th>Ended</th><th>Distance driven</th><th>Position error</th><th>Longest action</th><th>Result</th></tr></thead>
@@ -92,12 +94,12 @@ function AutoPanel({ s }: { s: Studio }) {
           <td>{f2(a.groundMm,1)} mm</td><td>{a.positionError===null?'—':f2(a.positionError,1)+' mm'}</td>
           <td>{a.dominant?a.dominant.tag+' '+f2(a.dominant.duration)+' s':'—'}</td><td className={a.failures.length?'bad':''}>{a.codes.join(' / ')||'—'}{a.collisions.length?' · contacts '+a.collisions.length:''}</td></tr>)}</tbody></table></div>
       <div className="dialog-actions"><button onClick={()=>download('voss-auto-report.json',s.stepAnalysis)}>Export analysis JSON</button></div></>}
-    <h3>Reference controller</h3><p>An independent controller written from the V32 data sheet, on the same virtual hardware. Runs the old 13-step route or single actions.</p>
+    {isV32Program&&<><h3>Reference controller (V32 only)</h3><p>An independent controller written from the V32 data sheet, on the same virtual hardware. Runs the old 13-step route or single actions.</p>
     <div className="dialog-actions"><select aria-label="Reference test" value={options.referenceCase} onChange={e=>s.setOptions(o=>({...o,referenceCase:e.target.value as ReferenceCase}))}>
       <option value="full">13-step reference route</option><option value="forward">Forward 1 ft</option><option value="reverse">Reverse 0.5 ft</option>
       <option value="turn">Right turn 90°</option><option value="arc">10″ arc</option><option value="invalidArc">7″ (illegal radius)</option>
     </select><button onClick={()=>s.startRun({mode:'diagnostic',source:'reference'})} disabled={!s.source||s.busy}>Run reference</button>
-    <button onClick={()=>{s.reset();s.setOptions(o=>({...o,source:'source',overrides:{}}))}}>Back to the program</button></div>
+    <button onClick={()=>{s.reset();s.setOptions(o=>({...o,source:'source',overrides:{}}))}}>Back to the program</button></div></>}
   </>
 }
 
@@ -129,7 +131,7 @@ function TunePanel({ s }: { s: Studio }) {
   const { options, canConfigure } = s
   return <>
     <p>An override replaces the value every time the program sets that variable. Leave a box empty to use the program’s own value. To search many values automatically, use <button className="link" onClick={()=>s.setPanel('sweep')}>PID sweep</button>.</p>
-    <div className="form-grid">{Object.entries(tuneFields).map(([key,label])=><label key={key}>{label} <code>{key}</code><input type="number" step="any" placeholder="program value" value={options.overrides[key]??''} disabled={!canConfigure} onChange={e=>{
+    <div className="form-grid">{Object.entries(tuneFields).map(([key,label])=><label key={key} title={weakInSim[key]}>{label} <code>{key}</code><small className={weakInSim[key]||s.source?.program.assignments?.[key]!==1?'warn-text':''}>{weakInSim[key]?'little effect in the simulator · ':''}{assignmentNote(s.source?.program,key)}</small><input type="number" step="any" placeholder="program value" value={options.overrides[key]??''} disabled={!canConfigure} onChange={e=>{
       const overrides={...options.overrides};if(e.target.value==='')delete overrides[key];else overrides[key]=Number(e.target.value)
       s.setOptions(o=>({...o,overrides,source:Object.keys(overrides).length?'experiment':'source'}))
     }}/></label>)}</div>
@@ -192,7 +194,7 @@ function RulesPanel() {
 function SettingsPanel({ s }: { s: Studio }) {
   return <>
     <div className="form-grid"><label>Quality<select value={s.quality} onChange={e=>s.setQuality(e.target.value as typeof s.quality)}>{(Object.keys(qualityLabels) as (keyof typeof qualityLabels)[]).map(q=><option key={q} value={q}>{qualityLabels[q]}</option>)}</select></label>
-      <label>Simulation speed<select value={s.speed} onChange={e=>s.setSpeed(+e.target.value)}>{[.25,.5,1,2,4].map(v=><option key={v} value={v}>{v}×</option>)}</select></label>
+      <label>Speed<select value={s.speed} onChange={e=>s.setSpeed(+e.target.value)}>{[.25,.5,1,2,4].map(v=><option key={v} value={v}>{v}×</option>)}</select></label>
       <label>3D view height<input type="range" min="310" max="820" value={s.sceneSize} onChange={e=>s.setSceneSize(+e.target.value)}/></label></div>
     <div className="dialog-actions"><button className="primary" onClick={()=>s.saveSettings()}>Save settings</button><button onClick={()=>s.setHideInspector(v=>!v)}>Show or hide the inspector</button></div>
     <p>Settings and replays are stored in this browser (IndexedDB). Export JSON to move them to another browser.</p>

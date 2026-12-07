@@ -4,7 +4,7 @@ import { steps as evenSteps } from '../core/jobs'
 import { benchSupport, benchTests } from '../core/testbench'
 import { download } from '../core/storage'
 import { f2 } from '../ui/Telemetry'
-import { fileInput, Metric, profileLabels } from './shared'
+import { assignmentNote, fileInput, Metric, profileLabels, usesLine, weakInSim } from './shared'
 import type { Studio } from './useStudio'
 
 const pct = (n: number) => f2(n * 100, 0) + '%'
@@ -14,6 +14,7 @@ export function TimingPanel({ s }: { s: Studio }) {
   const max = t ? Math.max(t.total, t.limitS) : 15
   return <>
     <p>Runs the whole route once without the 15 s cut-off, then shows where the time goes and which neighbouring steps use different mechanisms, so they could run together in an AND group. Uses the current start, physics and robot profile.</p>
+    <p className="uses">{usesLine(s.options)}</p>
     <div className="dialog-actions"><button className="primary" disabled={!s.ready||s.busy} onClick={s.analyzeTiming}>{s.busy?'Running…':'Analyze timing'}</button>
       {s.timing&&<button onClick={()=>s.openReplay(s.timing!.replay)}>Open this run</button>}</div>
     {t&&<>
@@ -84,13 +85,15 @@ export function SweepPanel({ s }: { s: Studio }) {
       <label>To<input type="number" step="any" value={v.values.at(-1)??0} onChange={e=>setVar(i,{max:Number(e.target.value)})}/></label>
       <label>Values<input type="number" min="1" max="9" value={v.values.length} onChange={e=>setVar(i,{count:Number(e.target.value)})}/></label>
       <button onClick={()=>s.setSweepVars(list=>list.filter((_,k)=>k!==i))}>Remove</button>
-      <small className="mono">{v.values.join(', ')}</small>
+      <small className="mono">{v.values.join(', ')}{v.name&&s.source?' · '+assignmentNote(s.source.program,v.name):''}</small>
+      {weakInSim[v.name]&&<small className="warn-text">{weakInSim[v.name]}</small>}
     </div>)}</div>
     <datalist id="sweep-names">{known.map(n=><option key={n} value={n}/>)}</datalist>
     <div className="dialog-actions">
       <button onClick={()=>s.setSweepVars(list=>[...list,{name:'',values:[0]}])} disabled={vars.length>=4}>Add variable</button>
       <label className="inline">Runs per combination<input type="number" min="1" max="10" value={s.sweepSeeds} onChange={e=>s.setSweepSeeds(Math.max(1,Math.min(10,Number(e.target.value))))}/></label>
     </div>
+    <p className="uses">{usesLine(s.options)}</p>
     <p className={runs>600?'bad':'muted'}>{total} combinations × {s.sweepSeeds} = {runs} runs{runs>600?' (limit 600)':''}. Runs in parallel in the background; you can keep using the simulator.</p>
     <div className="dialog-actions"><button className="primary" disabled={!s.ready||!!s.job||runs<1||runs>600} onClick={s.runSweep}>Start sweep</button>
       {s.job?.kind==='sweep'&&<button onClick={s.stopJobs}>Stop</button>}
@@ -140,6 +143,7 @@ export function RealPanel({ s }: { s: Studio }) {
       </>}
       <h3>Calibrate the simulator</h3>
       <p>Adjusts the chosen robot-profile values, one at a time, until the simulated step times match this real run as closely as possible (physics mode, about {(1+3*s.calibKeys.length*2)} runs). Nothing changes until you apply the result.</p>
+      <p className="uses">{usesLine({...s.options,physics:'physics'})}</p>
       <div className="bench-list">{s.calibrationKeys.map(k=><label key={k}><input type="checkbox" checked={s.calibKeys.includes(k)} onChange={()=>s.setCalibKeys(v=>v.includes(k)?v.filter(x=>x!==k):[...v,k] as CalibrationKey[])}/>
         <b>{profileLabels[k]}</b><small>now {s.options.profile[k]} · allowed {calibrationLimits[k].join('–')}</small></label>)}</div>
       <div className="dialog-actions"><button className="primary" disabled={!s.ready||!!s.job||!s.calibKeys.length} onClick={s.runCalibration}>Calibrate</button>

@@ -16,6 +16,8 @@ export type Program = {
   procedures: Record<string, Procedure>; events: Block[]; route?: Block;
   issues: Issue[]; counts: { active: number; disabled: number; supported: number };
   fingerprints: Record<string, string>;
+  /** How many reachable, enabled blocks set each variable (by name). Blocks programs only. */
+  assignments?: Record<string, number>;
 }
 const MAX_IMPORT = 5 * 1024 * 1024
 const MAX_BLOCKS = 48000
@@ -88,6 +90,7 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
   const events: Block[] = []
   const issues: Issue[] = []
   const counts = { active: 0, disabled: 0, supported: 0 }
+  const assignments: Record<string, number> = Object.create(null)
   let decoded = 0
   const input = (el: Element) => element(el, 'block') ?? element(el, 'shadow')
   function decode(el: Element, inherited = false, depth = 0): Block {
@@ -148,6 +151,7 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
       seen.add(b)
       if (b.disabled) { counts.disabled++; continue }
       counts.active++
+      if (b.type === 'v5_variables_set_variable') assignments[b.field.VARIABLE] = (assignments[b.field.VARIABLE] ?? 0) + 1
       let reason = ''
       if (!known.has(b.type)) reason = 'Block type not supported yet'
       if (b.type === 'procedures_call') {
@@ -177,7 +181,7 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
   if (!route) issues.push({ id: '', type: 'entrypoint', owner: name, reason: 'No enabled Autonomous entry' })
   const hash = await sha256(bytes)
   registerProgram(hash, route && deriveRoute(route, procedures), !issues.some(i => i.type === 'device'))
-  return { name, hash, format: String(obj.fileFormat), version: String(obj.appVersion ?? ''), kind: 'blocks', devices, motors: motorSpecs, variables, procedures, events, route, issues, counts, fingerprints }
+  return { name, hash, format: String(obj.fileFormat), version: String(obj.appVersion ?? ''), kind: 'blocks', devices, motors: motorSpecs, variables, procedures, events, route, issues, counts, fingerprints, assignments }
 }
 /** Constant value of a block input, or NaN when it depends on runtime state. */
 function literal(b?: Block): number {

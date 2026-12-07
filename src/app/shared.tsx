@@ -58,6 +58,21 @@ export const gamepadMap: Record<number,string> = {4:'ButtonL1',6:'ButtonL2',5:'B
 export const routeShort = ['ArcPath + Lift + Intake','Lift 1','Reverse + Out','Turn −60° + Home','Drive + Pick 3','Turn 125°','Drive + Lift 2','Reverse + Out','Turn −43.5° + Home','Drive + Pick 4','Turn 120°','Drive 1 ft','Reverse + Out']
 
 export const emptyFrames: Frame[] = []
+/** Variables the simulator barely reacts to, with the reason. */
+export const weakInSim: Record<string,string> = {
+  tuneHeadKp: 'Little effect here: both drive sides are identical, so the simulated robot never drifts off heading. Set Left side response to about 0.97 in Robot setup to give it something to correct.',
+  tuneDriveKp: 'Little effect here: drive speed is set mostly by the decel profile (pidDecelK), as on the real robot.',
+}
+/** "set in N places" hint for a program variable. */
+export function assignmentNote(program: { assignments?: Record<string, number> } | undefined, name: string) {
+  const n = program?.assignments?.[name]
+  if (n === undefined) return program?.assignments ? 'never set by the program: an override has no effect' : ''
+  return n === 1 ? 'set in 1 place' : 'set in ' + n + ' places: the override replaces all of them'
+}
+const layoutNames = { relative:'Relative route (empty field)', match:'Match field', skills:'Skills field' } as const
+/** One line saying which field, physics and start a background run will use. */
+export const usesLine = (o: { layout: keyof typeof layoutNames; physics: string; start: Pose }) =>
+  'Uses: ' + layoutNames[o.layout] + ' · ' + (o.physics==='physics'?'Physics':'Kinematic') + ' · start ' + Math.round(o.start.x) + ', ' + Math.round(o.start.y) + ' mm, ' + Math.round(o.start.heading) + '°'
 export const wrapDegrees = (angle:number) => (angle%360+360)%360
 export const setText = (error:unknown) => error instanceof Error ? error.message : String(error)
 export const fileInput = (ref:{current:HTMLInputElement|null}) => ref.current?.click()

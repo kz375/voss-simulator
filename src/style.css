@@ -280,3 +280,5 @@ tr.over td:nth-child(6){color:#e08585}
 details{margin:8px 0}summary{cursor:pointer;color:var(--muted)}
 @media(max-width:680px){.sweep-row{grid-template-columns:1fr 1fr}}
 .warn-text{color:#d8b673}
+.uses{font:12px var(--mono);color:#86b9c8;margin:6px 0}
+.form-grid label small.warn-text{color:#d8b673}

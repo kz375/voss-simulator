@@ -3,8 +3,8 @@ import { pathToFileURL } from 'node:url'
 
 const offlineFile = process.env.VOSS_TEST_OFFLINE_HTML
 
-test('双击离线网页即可运行 V32 并使用批量模拟', async ({page,context})=>{
-  test.skip(!offlineFile,'指定 VOSS_TEST_OFFLINE_HTML 以测试已打包的离线网页')
+test('the single-file offline page runs V36, saves a replay and runs a worker batch', async ({page,context})=>{
+  test.skip(!offlineFile,'Set VOSS_TEST_OFFLINE_HTML to test the packaged offline page')
   if(!offlineFile)return
   const errors: string[] = []
   const networkRequests: string[] = []
@@ -15,18 +15,24 @@ test('双击离线网页即可运行 V32 并使用批量模拟', async ({page,co
   await expect(page.getByTestId('app-version')).toHaveText('v0.2.0')
   await expect(page.getByTestId('held-preload')).toBeVisible({timeout:20000})
   await expect(page.getByTestId('viewport')).toHaveAttribute('data-field-contacts','true')
-  await page.getByLabel('仿真速度').selectOption('4')
-  await page.getByRole('button',{name:'运行',exact:true}).click()
+  await page.getByLabel('Simulation speed').selectOption('4')
+  await page.getByRole('button',{name:'Run',exact:true}).click()
   await expect(page.getByTestId('held-preload')).toBeHidden({timeout:25000})
-  await expect(page.getByTestId('held-stack')).toBeVisible({timeout:30000})
-  await page.getByRole('button',{name:'停止',exact:true}).click()
-  await page.getByRole('button',{name:'保存回放',exact:true}).click()
-  await expect(page.getByText('回放已保存')).toBeVisible()
-  await page.getByRole('button',{name:'批量测试'}).click()
-  await page.getByLabel('模拟次数').fill('2')
-  await page.getByRole('button',{name:'运行批量模拟'}).click()
-  await expect(page.getByText('批量模拟完成')).toBeVisible({timeout:25000})
+  await page.getByRole('button',{name:'Stop',exact:true}).click()
+  await page.getByRole('button',{name:'Save replay',exact:true}).click()
+  await expect(page.getByText('Replay saved')).toBeVisible()
+  await page.getByRole('button',{name:'Batch test'}).click()
+  await page.getByLabel('Runs',{exact:true}).fill('2')
+  await page.getByRole('button',{name:'Run batch'}).click()
+  await expect(page.getByText('Batch finished')).toBeVisible({timeout:60000})
   await expect(page.getByText('2 / 2',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Close',exact:true}).click()
+  await page.getByRole('button',{name:'PID sweep'}).click()
+  await page.getByRole('button',{name:'Remove'}).nth(0).click()
+  await page.getByRole('button',{name:'Remove'}).nth(0).click()
+  await page.getByLabel('Runs per combination').fill('1')
+  await page.getByRole('button',{name:'Start sweep'}).click()
+  await expect(page.getByText('Best so far')).toBeVisible({timeout:90000})
   expect(errors).toEqual([])
   expect(networkRequests).toEqual([])
 })

@@ -19,7 +19,7 @@ VOSS 0.2.0 默认内置 **Override V36 with testing PID**（`public/reference/v3
 - 传感器安装位置（Distance12、Distance16、Optical6、GPS14）可在 Robot setup 里填写。
 - 碰撞：车身离地 25 mm；碰撞分为意外撞击 / 轻碰 / 正常接触三类。
 - 代码结构：`src/app/useStudio.ts`（状态和操作）、`src/app/App.tsx`（布局）、`src/app/panels.tsx` 与 `src/app/tools.tsx`（各面板）、`src/core/`（仿真核心，新增 `timing.ts`、`testbench.ts`、`realrun.ts`、`jobs.ts`）。
-- `e2e/` 里的浏览器测试还是旧的中文界面文字，CI 不运行它们，需要时再更新。
+- `e2e/` 浏览器测试已改成英文界面，CI 里会跑（`e2e` 任务），也会打包离线单文件版并在断网状态下打开测试。
 
 ## 修改流程
 

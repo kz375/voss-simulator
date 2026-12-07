@@ -77,9 +77,9 @@
   "uncalibrated":{
     "status":"UNKNOWN","pdfPages":[11,12],
     "items":[
-      "V36 imuScale（手转 10 圈墙面测试，顺/逆时针各一次）",
-      "V36 pidMmPerTurn（直行 1219 mm，往返各 3 次）",
-      "V36 轮距 330 / 377 mm（原地 360° 的左右轮圈数）",
-      "GPS14 安装偏移","实测物理距离系数","独立转向响应曲线","纵横向摩擦与打滑","升降圈数到 Claw 高度","静态及升高的重心","V32 起点与场地目标相对位姿","各端口实际电机 SKU 和额定瓦数","Intake/Ratchet 位置与负载重复性","真实 V5 调度延迟","完整 VEXcode 生成 Python"]
+      "V36 imuScale (turn the robot 10 times by hand against a wall, once each way)",
+      "V36 pidMmPerTurn (drive 1219 mm, 3 times each way)",
+      "V36 track width 330 or 377 mm (wheel turns during a 360° spin)",
+      "GPS14 mounting offset","Measured distance per turn","Turn response curve","Friction and wheel slip","Lift turns to claw height","Center of mass, lift down and up","Real start pose relative to the field","Motor model and wattage on each port","Intake and ratchet repeatability under load","Real V5 scheduling delay","Full VEXcode-generated Python"]
   }
 }
