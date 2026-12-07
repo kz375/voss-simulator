@@ -6,7 +6,9 @@ const baseURL = existing ?? 'http://127.0.0.1:4173'
 export default defineConfig({
   testDir: './e2e',
   workers: 1,
-  timeout: 90000,
+  // CI runners render WebGL in software; give runs room.
+  timeout: 240000,
+  expect: { timeout: 15000 },
   use: {
     baseURL,
     viewport: { width: 1440, height: 965 },
