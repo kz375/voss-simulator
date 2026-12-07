@@ -81,10 +81,12 @@ export function useStudio(){
     ? (benchRun?undefined:legacyRoute)
     : routeForSource(isReplay?result?.hash:source?.program.hash)
   const stackCheckStart=source?.program.hash===v32.sources.legacyBlocks?firstStackCheckStart:competitionStackCheckStart
-  const steps = useMemo(()=>benchRun ? ['Reference · '+activeOptions.referenceCase]
+  const benchIds=activeOptions.bench?.join(',')
+  const steps = useMemo(()=>benchIds ? benchTests.filter(t=>benchIds.split(',').includes(t.id)).flatMap(t=>t.calls.map(c=>t.id+' '+c.proc+(c.args.length?'('+c.args.join(', ')+')':'')))
+    : benchRun ? ['Reference · '+activeOptions.referenceCase]
     : route===legacyRoute ? routeShort
     : route ? route.steps.map(step=>String(step[0]))
-    : [...new Map([...stepMap.values()].map(a=>[a.step,a.label])).values()],[route,stepMap,benchRun,activeOptions.referenceCase])
+    : [...new Map([...stepMap.values()].map(a=>[a.step,a.label])).values()],[route,stepMap,benchRun,activeOptions.referenceCase,benchIds])
   const stepAnalysis=useMemo(()=>result?analyzeSteps(result):[],[result])
   const cmpStats=useMemo(()=>batchStats(batchRows),[batchRows])
   const ideal=useMemo(()=>route?idealRoute(route):undefined,[route])
@@ -140,7 +142,7 @@ export function useStudio(){
     setPhase('idle');setShown(undefined);setFrames([]);setResult(undefined);setActiveStep(0);setArmStepper(0);setError('')
     pressed.current.clear();setHeld([]);setVirtual({Axis1:0,Axis3:0});setSelectedCollision(undefined);setPickingStart(undefined)
   },[])
-  const startRun=useCallback(async (override?: Partial<Options>)=>{
+  const startRun=useCallback(async (override?: Partial<Options>, persist=true)=>{
     if(!source||((override?.source??options.source)!=='reference'&&source.program.issues.length))return
     reset()
     const token=generation.current
@@ -150,7 +152,7 @@ export function useStudio(){
       if(token!==generation.current){s.dispose();return}
       for(const id of breakpoints)s.runtime.breakpoints.add(id)
       sim.current=s;setPhase('running');capture(s)
-      if(override)setOptions(o=>({...o,...override,bench:undefined,limitS:undefined}))
+      if(override&&persist)setOptions(o=>({...o,...override,bench:undefined,limitS:undefined}))
       if(override?.mode!=='driver')setPanel(undefined)
     }catch(e){setError(setText(e))}
     finally{setBusy(false)}
@@ -324,7 +326,7 @@ export function useStudio(){
   const runBench=()=>{
     if(!benchPick.length)return
     setBench(undefined)
-    void startRun({mode:'diagnostic',source:'source',layout:'relative',bench:benchPick,limitS:300})
+    void startRun({mode:'diagnostic',source:'source',layout:'relative',bench:benchPick,limitS:300},false)
   }
   useEffect(()=>{
     if(phase==='done'&&result?.options.bench?.length&&result!==bench?.replay)setBench({results:benchResults(result),replay:result})

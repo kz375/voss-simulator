@@ -279,3 +279,4 @@ tr.best td{color:#8fc79e}
 tr.over td:nth-child(6){color:#e08585}
 details{margin:8px 0}summary{cursor:pointer;color:var(--muted)}
 @media(max-width:680px){.sweep-row{grid-template-columns:1fr 1fr}}
+.warn-text{color:#d8b673}

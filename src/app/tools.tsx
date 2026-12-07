@@ -68,6 +68,9 @@ export function SweepPanel({ s }: { s: Studio }) {
   const known = s.source ? Object.values(s.source.program.variables) : []
   const rows = [...s.sweepRows].sort((a,b)=>a.score-b.score)
   const best = rows[0]
+  // A best value sitting on the end of its range means the real optimum may lie outside it.
+  const edges = best ? vars.filter(v=>v.values.length>1&&best.values[v.name]!==undefined&&(best.values[v.name]===v.values[0]||best.values[v.name]===v.values.at(-1)))
+    .map(v=>v.name+(best.values[v.name]===v.values[0]?' (lowest)':' (highest)')) : []
   const setVar = (i: number, patch: Partial<{name:string;min:number;max:number;count:number}>) => s.setSweepVars(list=>list.map((v,k)=>{
     if(k!==i)return v
     const min=patch.min??v.values[0]??0, max=patch.max??v.values.at(-1)??0, count=patch.count??v.values.length
@@ -94,7 +97,8 @@ export function SweepPanel({ s }: { s: Studio }) {
       {best&&<button onClick={()=>{s.setOptions(o=>({...o,overrides:{...o.overrides,...best.values},source:'experiment'}));s.setPanel('tune')}}>Try the best in PID lab</button>}
       {rows.length>0&&<button onClick={()=>download('voss-pid-sweep.json',rows)}>Export</button>}</div>
     {s.job?.kind==='sweep'&&<><progress value={s.job.done} max={s.job.total}/><p>{s.job.done} / {s.job.total} combinations</p></>}
-    {best&&<div className="info-box"><b>Best so far</b><span className="mono">{Object.entries(best.values).map(([k,v])=>k+' = '+v).join('   ')}</span><span>{f2(best.meanS)} s average · finishes {pct(best.finishRate)} · {f2(best.failsPerRun,1)} failed actions per run</span></div>}
+    {best&&<div className="info-box"><b>Best so far</b><span className="mono">{Object.entries(best.values).map(([k,v])=>k+' = '+v).join('   ')}</span><span>{f2(best.meanS)} s average · finishes {pct(best.finishRate)} · {f2(best.failsPerRun,1)} failed actions per run</span>
+      {edges.length>0&&!s.job&&<span className="warn-text">At the edge of its range: {edges.join(', ')}. Widen that end of the range and sweep again; the best value may lie beyond it.</span>}</div>}
     {rows.length>0&&<div className="table-scroll"><table><thead><tr><th>#</th>{Object.keys(rows[0].values).map(k=><th key={k}>{k}</th>)}<th>Score</th><th>Avg time</th><th>Worst</th><th>Finished</th><th>Fails/run</th><th>Hits/run</th></tr></thead><tbody>
       {rows.slice(0,30).map((r,i)=><tr key={i} className={i===0?'best':''}><td>{i+1}</td>{Object.values(r.values).map((v,k)=><td key={k}>{v}</td>)}<td><b>{f2(r.score)}</b></td><td>{f2(r.meanS)} s</td><td>{f2(r.worstS)} s</td><td>{pct(r.finishRate)}</td><td>{f2(r.failsPerRun,1)}</td><td>{f2(r.hitsPerRun,1)}</td></tr>)}
     </tbody></table></div>}
