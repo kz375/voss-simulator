@@ -18,7 +18,7 @@ export const chassisHeight = 66
 /** Lowest point of the chassis frame. Matches the drawn frame (channels sit on the wheel axles), so low goal bases pass underneath. */
 export const chassisClearance = 25
 const chassisTop = 126
-const chassisZ = (chassisClearance + chassisTop) / 2, chassisTall = chassisTop - chassisClearance
+const chassisZ0 = (chassisClearance + chassisTop) / 2, chassisTall0 = chassisTop - chassisClearance
 export const preloadId = 'preload'
 export type PreloadAlliance = 'red' | 'blue'
 const intakeRollerRadius=21
@@ -38,6 +38,8 @@ export function createPreloadPin(profile: Profile, pose: Pose, lift: number, all
 
 export function robotFixtures(profile: Profile, layout: Layout): Fixture[] {
   const { widthMm: w, lengthMm: l } = profile
+  const dbg = (globalThis as { __vossClearance?: number }).__vossClearance
+  const chassisZ = dbg === undefined ? chassisZ0 : (dbg + chassisTop) / 2, chassisTall = dbg === undefined ? chassisTall0 : chassisTop - dbg
   if (layout === 'relative') return [box('底盘',0,0,chassisZ,w,l,chassisTall)]
   const y = l * .21
   return [

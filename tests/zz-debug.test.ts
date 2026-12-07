@@ -4,7 +4,8 @@ import { parseBlocks } from '../src/core/blocks'
 import { firstStackCheckStart } from '../src/core/model'
 import { Simulation } from '../src/core/simulation'
 
-test('debug first stack grab', async () => {
+test.each([6, 15, 25])('debug first stack grab clearance %i', async (clr) => {
+  (globalThis as any).__vossClearance = clr
   const program = await parseBlocks(new Uint8Array(readFileSync('public/reference/v32-legacy.v5blocks')))
   const s = await Simulation.create(program, { layout: 'match', start: firstStackCheckStart })
   const out: string[] = []
@@ -18,7 +19,7 @@ test('debug first stack grab', async () => {
     }
     out.push('collisions: ' + s.hardware.collisions.filter(c => c.time < 8).map(c => `${c.time.toFixed(2)} ${c.with}/${c.part} ${c.impulseNs?.toFixed(2)} ${c.approachMmps?.toFixed(0)}`).join('; '))
     out.push('logs: ' + s.runtime.logs.map(l => `${l.time.toFixed(2)} ${l.tag} ${l.code}`).join('; '))
-    console.log(out.join('\n'))
+    console.log('CLEARANCE '+clr+'\n'+out.filter((l,i)=>i>=14||l.startsWith('6.')).join('\n'))
   } finally { s.dispose() }
   expect(true).toBe(true)
 })
