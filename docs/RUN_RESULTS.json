@@ -1,0 +1,4597 @@
+{
+  "source": "af1463963a127bac0b83f53db8b8e3c4f7ab9a18b9ee44329af57f1b903c50ed",
+  "imported": {
+    "counts": {
+      "active": 7019,
+      "disabled": 5,
+      "supported": 7019
+    },
+    "procedures": 39,
+    "events": 20,
+    "issues": []
+  },
+  "results": {
+    "Normal competition": {
+      "duration": 15,
+      "completed": false,
+      "status": "15 s 截止",
+      "collisions": 0,
+      "slot": 11,
+      "failures": 0,
+      "final": {
+        "x": 1219.8126411437988,
+        "y": 211.42629623413086,
+        "heading": 165.69719285778842
+      },
+      "odom": {
+        "x": 1237.5894519076485,
+        "y": 214.06778131419935,
+        "heading": 165.69719285778842
+      },
+      "sourceOdom": {
+        "x": 1237.5891339692957,
+        "y": 214.0663262885295
+      },
+      "score": null,
+      "finalDrift": 17.971990550908522,
+      "maxDrift": 18.270290708620625,
+      "maxErrorMm": 587.6800000000001,
+      "maxHeadingError": 125.0134242269371,
+      "wallS": 0.117199792,
+      "longest": [
+        {
+          "step": 10,
+          "started": 11.81,
+          "ended": 14.6,
+          "elapsed": 2.789999999999999,
+          "cancelled": false,
+          "groundMm": 582.2122927836631,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1219.8126411437988,
+            "y": 211.42629623413086,
+            "heading": 111.4898094646345
+          },
+          "odom": {
+            "x": 1237.5894519076485,
+            "y": 214.06778131419935,
+            "heading": 111.4898094646345
+          },
+          "positionError": 21.26904008098258,
+          "headingError": 0.010190535365495634,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.584999999999999,
+            "code": 2
+          },
+          "overlapLowerBound": 1.0600000000000005,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 4.505,
+          "ended": 7.045,
+          "elapsed": 2.54,
+          "cancelled": false,
+          "groundMm": 422.26989015788445,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 580.7944631576538,
+            "y": 633.0503308773041,
+            "heading": 29.986575773062896
+          },
+          "odom": {
+            "x": 589.9444904806423,
+            "y": 641.045372728639,
+            "heading": 29.986575773062896
+          },
+          "positionError": 19.134771584419635,
+          "headingError": 0.013424226937104322,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.585,
+            "code": 2
+          },
+          "overlapLowerBound": 0.8600000000000003,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 1,
+          "started": 0,
+          "ended": 2.115,
+          "elapsed": 2.115,
+          "cancelled": false,
+          "groundMm": 689.1041665979537,
+          "theoreticalMm": 701.302267006,
+          "pose": {
+            "x": 517.4526071548462,
+            "y": 268.8052439689636,
+            "heading": 89.99042602648103
+          },
+          "odom": {
+            "x": 525.9232904476344,
+            "y": 271.9602318176791,
+            "heading": 89.99042602648103
+          },
+          "positionError": 17.48092985185163,
+          "headingError": 0.00957397351896816,
+          "dominant": {
+            "tag": "AR",
+            "duration": 2.095,
+            "code": 1
+          },
+          "overlapLowerBound": 1.0050000000000003,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "LF 2",
+            "AR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 7.045,
+          "ended": 8.94,
+          "elapsed": 1.8949999999999996,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 580.7944631576538,
+            "y": 633.0503308773041,
+            "heading": 153.89167909724176
+          },
+          "odom": {
+            "x": 589.9444904806428,
+            "y": 641.0453727286388,
+            "heading": 153.89167909724176
+          },
+          "positionError": 19.134771584419635,
+          "headingError": 1.108320902758237,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.8949999999999996,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "started": 0,
+          "ended": 2.115,
+          "elapsed": 2.115,
+          "cancelled": false,
+          "groundMm": 689.1041665979537,
+          "theoreticalMm": 701.302267006,
+          "pose": {
+            "x": 517.4526071548462,
+            "y": 268.8052439689636,
+            "heading": 89.99042602648103
+          },
+          "odom": {
+            "x": 525.9232904476344,
+            "y": 271.9602318176791,
+            "heading": 89.99042602648103
+          },
+          "positionError": 17.48092985185163,
+          "headingError": 0.00957397351896816,
+          "dominant": {
+            "tag": "AR",
+            "duration": 2.095,
+            "code": 1
+          },
+          "overlapLowerBound": 1.0050000000000003,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "LF 2",
+            "AR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 2,
+          "started": 2.115,
+          "ended": 2.435,
+          "elapsed": 0.31999999999999984,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 517.4526071548462,
+            "y": 268.8052439689636,
+            "heading": 89.99042602648103
+          },
+          "odom": {
+            "x": 525.9232935873092,
+            "y": 271.9602318182037,
+            "heading": 89.99042602648103
+          },
+          "positionError": 17.48092985185163,
+          "headingError": 0.00957397351896816,
+          "dominant": {
+            "tag": "LF",
+            "duration": 0.3200000000000003,
+            "code": 2
+          },
+          "overlapLowerBound": 4.440892098500626e-16,
+          "failures": [],
+          "codes": [
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 3,
+          "started": 2.435,
+          "ended": 3.0300000000000002,
+          "elapsed": 0.5950000000000002,
+          "cancelled": false,
+          "groundMm": 150.24876680064608,
+          "theoreticalMm": -152.4,
+          "pose": {
+            "x": 367.2038412094116,
+            "y": 268.79332304000854,
+            "heading": 89.99924461243995
+          },
+          "odom": {
+            "x": 373.5500165742306,
+            "y": 271.94796437123284,
+            "heading": 89.99924461243995
+          },
+          "positionError": 15.699159055050728,
+          "headingError": 0.0007553875600478932,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.5949999999999998,
+            "code": 1
+          },
+          "overlapLowerBound": 0.4199999999999995,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 4,
+          "started": 3.0300000000000002,
+          "ended": 4.505,
+          "elapsed": 1.4749999999999996,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 367.2038412094116,
+            "y": 268.79332304000854,
+            "heading": 31.353739764076067
+          },
+          "odom": {
+            "x": 373.5498002534332,
+            "y": 271.9479506202871,
+            "heading": 31.353739764076067
+          },
+          "positionError": 15.699159055050728,
+          "headingError": -1.3537397640760673,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.4450000000000003,
+            "code": 1
+          },
+          "overlapLowerBound": 0.3150000000000013,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 4.505,
+          "ended": 7.045,
+          "elapsed": 2.54,
+          "cancelled": false,
+          "groundMm": 422.26989015788445,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 580.7944631576538,
+            "y": 633.0503308773041,
+            "heading": 29.986575773062896
+          },
+          "odom": {
+            "x": 589.9444904806423,
+            "y": 641.045372728639,
+            "heading": 29.986575773062896
+          },
+          "positionError": 19.134771584419635,
+          "headingError": 0.013424226937104322,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.585,
+            "code": 2
+          },
+          "overlapLowerBound": 0.8600000000000003,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 7.045,
+          "ended": 8.94,
+          "elapsed": 1.8949999999999996,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 580.7944631576538,
+            "y": 633.0503308773041,
+            "heading": 153.89167909724176
+          },
+          "odom": {
+            "x": 589.9444904806428,
+            "y": 641.0453727286388,
+            "heading": 153.89167909724176
+          },
+          "positionError": 19.134771584419635,
+          "headingError": 1.108320902758237,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.8949999999999996,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 7,
+          "started": 8.94,
+          "ended": 9.845,
+          "elapsed": 0.9050000000000011,
+          "cancelled": false,
+          "groundMm": 428.22752021986685,
+          "theoreticalMm": 435.28,
+          "pose": {
+            "x": 763.8824006915092,
+            "y": 245.94274997711182,
+            "heading": 155.0109350594994
+          },
+          "odom": {
+            "x": 775.3377668410402,
+            "y": 249.01172832886965,
+            "heading": 155.0109350594994
+          },
+          "positionError": 15.129580493406882,
+          "headingError": -0.010935059499388444,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.8699999999999992,
+            "code": 1
+          },
+          "overlapLowerBound": 0.35999999999999766,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "DR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 8,
+          "started": 9.845,
+          "ended": 10.515,
+          "elapsed": 0.6699999999999999,
+          "cancelled": false,
+          "groundMm": 200.37410486577392,
+          "theoreticalMm": -204.8,
+          "pose": {
+            "x": 679.2149788141251,
+            "y": 427.5499963760376,
+            "heading": 155.00032320906973
+          },
+          "odom": {
+            "x": 689.4873907955873,
+            "y": 433.15689752520353,
+            "heading": 155.00032320906973
+          },
+          "positionError": 15.971718979597764,
+          "headingError": -0.0003232090697338208,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.6699999999999999,
+            "code": 1
+          },
+          "overlapLowerBound": 0.41999999999999993,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 9,
+          "started": 10.515,
+          "ended": 11.81,
+          "elapsed": 1.295,
+          "cancelled": false,
+          "groundMm": 0.001708201970814116,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 679.2142635583878,
+            "y": 427.55154609680176,
+            "heading": 112.89142639271472
+          },
+          "odom": {
+            "x": 689.4865726476287,
+            "y": 433.1586267031408,
+            "heading": 112.89142639271472
+          },
+          "positionError": 15.971154287402308,
+          "headingError": -1.3914263927147204,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.2699999999999996,
+            "code": 1
+          },
+          "overlapLowerBound": 0.5700000000000003,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 10,
+          "started": 11.81,
+          "ended": 14.6,
+          "elapsed": 2.789999999999999,
+          "cancelled": false,
+          "groundMm": 582.2122927836631,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1219.8126411437988,
+            "y": 211.42629623413086,
+            "heading": 111.4898094646345
+          },
+          "odom": {
+            "x": 1237.5894519076485,
+            "y": 214.06778131419935,
+            "heading": 111.4898094646345
+          },
+          "positionError": 21.26904008098258,
+          "headingError": 0.010190535365495634,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.584999999999999,
+            "code": 2
+          },
+          "overlapLowerBound": 1.0600000000000005,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 11,
+          "started": 14.6,
+          "ended": 15,
+          "elapsed": 0.40000000000000036,
+          "cancelled": true,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 1219.8126411437988,
+            "y": 211.42629623413086,
+            "heading": 165.69719285778842
+          },
+          "odom": {
+            "x": 1237.5894519076485,
+            "y": 214.06778131419935,
+            "heading": 165.69719285778842
+          },
+          "positionError": 21.26904008098258,
+          "headingError": 65.80280714221158,
+          "dominant": null,
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [],
+          "collisions": []
+        }
+      ]
+    },
+    "Normal diagnostic": {
+      "duration": 17.81,
+      "completed": true,
+      "status": "路线已执行",
+      "collisions": 0,
+      "slot": 13,
+      "failures": 0,
+      "final": {
+        "x": 1143.3973109722137,
+        "y": 147.2092056274414,
+        "heading": 231.49969473404644
+      },
+      "odom": {
+        "x": 1160.5168980166463,
+        "y": 149.31542322388032,
+        "heading": 231.49969473404644
+      },
+      "sourceOdom": {
+        "x": 1160.51607016029,
+        "y": 149.3136345842167
+      },
+      "score": null,
+      "finalDrift": 17.24866409712512,
+      "maxDrift": 18.270290708620625,
+      "maxErrorMm": 587.6800000000001,
+      "maxHeadingError": 125.0134242269371,
+      "wallS": 0.07309216600000001,
+      "longest": [
+        {
+          "step": 10,
+          "started": 11.81,
+          "ended": 14.6,
+          "elapsed": 2.789999999999999,
+          "cancelled": false,
+          "groundMm": 582.2122927836631,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1219.8126411437988,
+            "y": 211.42629623413086,
+            "heading": 111.4898094646345
+          },
+          "odom": {
+            "x": 1237.5894519076485,
+            "y": 214.06778131419935,
+            "heading": 111.4898094646345
+          },
+          "positionError": 21.26904008098258,
+          "headingError": 0.010190535365495634,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.584999999999999,
+            "code": 2
+          },
+          "overlapLowerBound": 1.0600000000000005,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 4.505,
+          "ended": 7.045,
+          "elapsed": 2.54,
+          "cancelled": false,
+          "groundMm": 422.26989015788445,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 580.7944631576538,
+            "y": 633.0503308773041,
+            "heading": 29.986575773062896
+          },
+          "odom": {
+            "x": 589.9444904806423,
+            "y": 641.045372728639,
+            "heading": 29.986575773062896
+          },
+          "positionError": 19.134771584419635,
+          "headingError": 0.013424226937104322,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.585,
+            "code": 2
+          },
+          "overlapLowerBound": 0.8600000000000003,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 1,
+          "started": 0,
+          "ended": 2.115,
+          "elapsed": 2.115,
+          "cancelled": false,
+          "groundMm": 689.1041665979537,
+          "theoreticalMm": 701.302267006,
+          "pose": {
+            "x": 517.4526071548462,
+            "y": 268.8052439689636,
+            "heading": 89.99042602648103
+          },
+          "odom": {
+            "x": 525.9232904476344,
+            "y": 271.9602318176791,
+            "heading": 89.99042602648103
+          },
+          "positionError": 17.48092985185163,
+          "headingError": 0.00957397351896816,
+          "dominant": {
+            "tag": "AR",
+            "duration": 2.095,
+            "code": 1
+          },
+          "overlapLowerBound": 1.0050000000000003,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "LF 2",
+            "AR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 7.045,
+          "ended": 8.94,
+          "elapsed": 1.8949999999999996,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 580.7944631576538,
+            "y": 633.0503308773041,
+            "heading": 153.89167909724176
+          },
+          "odom": {
+            "x": 589.9444904806428,
+            "y": 641.0453727286388,
+            "heading": 153.89167909724176
+          },
+          "positionError": 19.134771584419635,
+          "headingError": 1.108320902758237,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.8949999999999996,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "started": 0,
+          "ended": 2.115,
+          "elapsed": 2.115,
+          "cancelled": false,
+          "groundMm": 689.1041665979537,
+          "theoreticalMm": 701.302267006,
+          "pose": {
+            "x": 517.4526071548462,
+            "y": 268.8052439689636,
+            "heading": 89.99042602648103
+          },
+          "odom": {
+            "x": 525.9232904476344,
+            "y": 271.9602318176791,
+            "heading": 89.99042602648103
+          },
+          "positionError": 17.48092985185163,
+          "headingError": 0.00957397351896816,
+          "dominant": {
+            "tag": "AR",
+            "duration": 2.095,
+            "code": 1
+          },
+          "overlapLowerBound": 1.0050000000000003,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "LF 2",
+            "AR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 2,
+          "started": 2.115,
+          "ended": 2.435,
+          "elapsed": 0.31999999999999984,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 517.4526071548462,
+            "y": 268.8052439689636,
+            "heading": 89.99042602648103
+          },
+          "odom": {
+            "x": 525.9232935873092,
+            "y": 271.9602318182037,
+            "heading": 89.99042602648103
+          },
+          "positionError": 17.48092985185163,
+          "headingError": 0.00957397351896816,
+          "dominant": {
+            "tag": "LF",
+            "duration": 0.3200000000000003,
+            "code": 2
+          },
+          "overlapLowerBound": 4.440892098500626e-16,
+          "failures": [],
+          "codes": [
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 3,
+          "started": 2.435,
+          "ended": 3.0300000000000002,
+          "elapsed": 0.5950000000000002,
+          "cancelled": false,
+          "groundMm": 150.24876680064608,
+          "theoreticalMm": -152.4,
+          "pose": {
+            "x": 367.2038412094116,
+            "y": 268.79332304000854,
+            "heading": 89.99924461243995
+          },
+          "odom": {
+            "x": 373.5500165742306,
+            "y": 271.94796437123284,
+            "heading": 89.99924461243995
+          },
+          "positionError": 15.699159055050728,
+          "headingError": 0.0007553875600478932,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.5949999999999998,
+            "code": 1
+          },
+          "overlapLowerBound": 0.4199999999999995,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 4,
+          "started": 3.0300000000000002,
+          "ended": 4.505,
+          "elapsed": 1.4749999999999996,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 367.2038412094116,
+            "y": 268.79332304000854,
+            "heading": 31.353739764076067
+          },
+          "odom": {
+            "x": 373.5498002534332,
+            "y": 271.9479506202871,
+            "heading": 31.353739764076067
+          },
+          "positionError": 15.699159055050728,
+          "headingError": -1.3537397640760673,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.4450000000000003,
+            "code": 1
+          },
+          "overlapLowerBound": 0.3150000000000013,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 4.505,
+          "ended": 7.045,
+          "elapsed": 2.54,
+          "cancelled": false,
+          "groundMm": 422.26989015788445,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 580.7944631576538,
+            "y": 633.0503308773041,
+            "heading": 29.986575773062896
+          },
+          "odom": {
+            "x": 589.9444904806423,
+            "y": 641.045372728639,
+            "heading": 29.986575773062896
+          },
+          "positionError": 19.134771584419635,
+          "headingError": 0.013424226937104322,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.585,
+            "code": 2
+          },
+          "overlapLowerBound": 0.8600000000000003,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 7.045,
+          "ended": 8.94,
+          "elapsed": 1.8949999999999996,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 580.7944631576538,
+            "y": 633.0503308773041,
+            "heading": 153.89167909724176
+          },
+          "odom": {
+            "x": 589.9444904806428,
+            "y": 641.0453727286388,
+            "heading": 153.89167909724176
+          },
+          "positionError": 19.134771584419635,
+          "headingError": 1.108320902758237,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.8949999999999996,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 7,
+          "started": 8.94,
+          "ended": 9.845,
+          "elapsed": 0.9050000000000011,
+          "cancelled": false,
+          "groundMm": 428.22752021986685,
+          "theoreticalMm": 435.28,
+          "pose": {
+            "x": 763.8824006915092,
+            "y": 245.94274997711182,
+            "heading": 155.0109350594994
+          },
+          "odom": {
+            "x": 775.3377668410402,
+            "y": 249.01172832886965,
+            "heading": 155.0109350594994
+          },
+          "positionError": 15.129580493406882,
+          "headingError": -0.010935059499388444,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.8699999999999992,
+            "code": 1
+          },
+          "overlapLowerBound": 0.35999999999999766,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "DR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 8,
+          "started": 9.845,
+          "ended": 10.515,
+          "elapsed": 0.6699999999999999,
+          "cancelled": false,
+          "groundMm": 200.37410486577392,
+          "theoreticalMm": -204.8,
+          "pose": {
+            "x": 679.2149788141251,
+            "y": 427.5499963760376,
+            "heading": 155.00032320906973
+          },
+          "odom": {
+            "x": 689.4873907955873,
+            "y": 433.15689752520353,
+            "heading": 155.00032320906973
+          },
+          "positionError": 15.971718979597764,
+          "headingError": -0.0003232090697338208,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.6699999999999999,
+            "code": 1
+          },
+          "overlapLowerBound": 0.41999999999999993,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 9,
+          "started": 10.515,
+          "ended": 11.81,
+          "elapsed": 1.295,
+          "cancelled": false,
+          "groundMm": 0.001708201970814116,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 679.2142635583878,
+            "y": 427.55154609680176,
+            "heading": 112.89142639271472
+          },
+          "odom": {
+            "x": 689.4865726476287,
+            "y": 433.1586267031408,
+            "heading": 112.89142639271472
+          },
+          "positionError": 15.971154287402308,
+          "headingError": -1.3914263927147204,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.2699999999999996,
+            "code": 1
+          },
+          "overlapLowerBound": 0.5700000000000003,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 10,
+          "started": 11.81,
+          "ended": 14.6,
+          "elapsed": 2.789999999999999,
+          "cancelled": false,
+          "groundMm": 582.2122927836631,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1219.8126411437988,
+            "y": 211.42629623413086,
+            "heading": 111.4898094646345
+          },
+          "odom": {
+            "x": 1237.5894519076485,
+            "y": 214.06778131419935,
+            "heading": 111.4898094646345
+          },
+          "positionError": 21.26904008098258,
+          "headingError": 0.010190535365495634,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.584999999999999,
+            "code": 2
+          },
+          "overlapLowerBound": 1.0600000000000005,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 11,
+          "started": 14.6,
+          "ended": 16.42,
+          "elapsed": 1.820000000000002,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 1219.8126411437988,
+            "y": 211.42629623413086,
+            "heading": 230.09956026837096
+          },
+          "odom": {
+            "x": 1237.5894519076496,
+            "y": 214.06778131420134,
+            "heading": 230.09956026837096
+          },
+          "positionError": 21.26904008098258,
+          "headingError": 1.4004397316290351,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.8200000000000003,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 12,
+          "started": 16.42,
+          "ended": 17.14,
+          "elapsed": 0.7199999999999989,
+          "cancelled": false,
+          "groundMm": 300.1744128673381,
+          "theoreticalMm": 304.8,
+          "pose": {
+            "x": 986.5935689210892,
+            "y": 22.45716094970703,
+            "heading": 231.48743556190988
+          },
+          "odom": {
+            "x": 1001.5221426167763,
+            "y": 22.821672848117522,
+            "heading": 231.48743556190988
+          },
+          "positionError": 16.58427855623372,
+          "headingError": 0.01256443809012353,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.7199999999999989,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 13,
+          "started": 17.14,
+          "ended": 17.81,
+          "elapsed": 0.6699999999999982,
+          "cancelled": false,
+          "groundMm": 200.37614716938378,
+          "theoreticalMm": -204.8,
+          "pose": {
+            "x": 1143.3973109722137,
+            "y": 147.2092056274414,
+            "heading": 231.49969473404644
+          },
+          "odom": {
+            "x": 1160.5168980166463,
+            "y": 149.31542322388032,
+            "heading": 231.49969473404644
+          },
+          "positionError": 21.00130052824465,
+          "headingError": 0.00030526595355695463,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.6699999999999982,
+            "code": 1
+          },
+          "overlapLowerBound": 0.41999999999999815,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        }
+      ]
+    },
+    "Crazy competition": {
+      "duration": 15,
+      "completed": false,
+      "status": "15 s 截止",
+      "collisions": 0,
+      "slot": 11,
+      "failures": 0,
+      "final": {
+        "x": 1204.4894194602966,
+        "y": 383.24657917022705,
+        "heading": 229.62942679258276
+      },
+      "odom": {
+        "x": 1239.4036463192638,
+        "y": 196.4752015190817,
+        "heading": 229.62942679258276
+      },
+      "sourceOdom": {
+        "x": 1239.40403439159,
+        "y": 196.4753040803061
+      },
+      "score": null,
+      "finalDrift": 190.00671237318477,
+      "maxDrift": 196.21144240399516,
+      "maxErrorMm": 586.9377392687817,
+      "maxHeadingError": 124.63008359724427,
+      "wallS": 0.06350237499999997,
+      "longest": [
+        {
+          "step": 10,
+          "started": 10.52,
+          "ended": 13.305,
+          "elapsed": 2.785,
+          "cancelled": false,
+          "groundMm": 588.5926950524179,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1204.4894194602966,
+            "y": 383.24657917022705,
+            "heading": 111.49876354393189
+          },
+          "odom": {
+            "x": 1239.4036463192647,
+            "y": 196.47520151908208,
+            "heading": 111.49876354393189
+          },
+          "positionError": 163.3324863614488,
+          "headingError": 0.0012364560681135117,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.5850000000000009,
+            "code": 2
+          },
+          "overlapLowerBound": 0.7850000000000019,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 3.575,
+          "ended": 6.125,
+          "elapsed": 2.55,
+          "cancelled": false,
+          "groundMm": 427.8659663069956,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 554.1925227642059,
+            "y": 817.3980032652617,
+            "heading": 30.041234049083073
+          },
+          "odom": {
+            "x": 587.6321388491018,
+            "y": 630.2761963731743,
+            "heading": 30.041234049083073
+          },
+          "positionError": 174.2872706095142,
+          "headingError": -0.04123404908307293,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.585,
+            "code": 2
+          },
+          "overlapLowerBound": 0.6350000000000007,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 6.125,
+          "ended": 7.95,
+          "elapsed": 1.8250000000000002,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 554.1925227642059,
+            "y": 817.3980032652617,
+            "heading": 153.67425045312484
+          },
+          "odom": {
+            "x": 587.6321388491015,
+            "y": 630.2761963731741,
+            "heading": 153.67425045312484
+          },
+          "positionError": 174.2872706095142,
+          "headingError": 1.3257495468751586,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.825000000000001,
+            "code": 1
+          },
+          "overlapLowerBound": 8.881784197001252e-16,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 11,
+          "started": 13.305,
+          "ended": 15,
+          "elapsed": 1.6950000000000003,
+          "cancelled": true,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 1204.4894194602966,
+            "y": 383.24657917022705,
+            "heading": 229.62942679258276
+          },
+          "odom": {
+            "x": 1239.4036463192638,
+            "y": 196.4752015190817,
+            "heading": 229.62942679258276
+          },
+          "positionError": 163.3324863614488,
+          "headingError": 1.8705732074172374,
+          "dominant": null,
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [],
+          "collisions": []
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "started": 0,
+          "ended": 1.29,
+          "elapsed": 1.29,
+          "cancelled": false,
+          "groundMm": 740.2412435504605,
+          "theoreticalMm": 701.302267006,
+          "pose": {
+            "x": 487.68235206604004,
+            "y": 449.64895486831665,
+            "heading": 88.79264901229965
+          },
+          "odom": {
+            "x": 523.0202411573194,
+            "y": 262.81642548174244,
+            "heading": 88.79264901229965
+          },
+          "positionError": 177.35806528163866,
+          "headingError": 1.2073509877003517,
+          "dominant": {
+            "tag": "AR",
+            "duration": 1.27,
+            "code": 1
+          },
+          "overlapLowerBound": 1.0050000000000003,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "LF 2",
+            "AR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 2,
+          "started": 1.29,
+          "ended": 1.61,
+          "elapsed": 0.32000000000000006,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 487.68235206604004,
+            "y": 449.64895486831665,
+            "heading": 88.79264901229965
+          },
+          "odom": {
+            "x": 523.0202485131894,
+            "y": 262.8164256367701,
+            "heading": 88.79264901229965
+          },
+          "positionError": 177.35806528163866,
+          "headingError": 1.2073509877003517,
+          "dominant": {
+            "tag": "LF",
+            "duration": 0.31999999999999984,
+            "code": 2
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 3,
+          "started": 1.61,
+          "ended": 2.115,
+          "elapsed": 0.5050000000000001,
+          "cancelled": false,
+          "groundMm": 150.73015398033158,
+          "theoreticalMm": -152.4,
+          "pose": {
+            "x": 336.9639015197754,
+            "y": 447.9398512840271,
+            "heading": 89.82737060601289
+          },
+          "odom": {
+            "x": 370.5599911415412,
+            "y": 261.10108158121017,
+            "heading": 89.82737060601289
+          },
+          "positionError": 175.2848523149232,
+          "headingError": 0.17262939398710841,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.5050000000000003,
+            "code": 1
+          },
+          "overlapLowerBound": 0.4200000000000006,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 4,
+          "started": 2.115,
+          "ended": 3.575,
+          "elapsed": 1.46,
+          "cancelled": false,
+          "groundMm": 0.736233048463987,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 337.33893394470215,
+            "y": 448.5649847984314,
+            "heading": 31.28078744805282
+          },
+          "odom": {
+            "x": 370.93960461461694,
+            "y": 261.7353025422699,
+            "heading": 31.28078744805282
+          },
+          "positionError": 175.79977595457592,
+          "headingError": -1.2807874480528199,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.4350000000000005,
+            "code": 1
+          },
+          "overlapLowerBound": 0.3200000000000012,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 3.575,
+          "ended": 6.125,
+          "elapsed": 2.55,
+          "cancelled": false,
+          "groundMm": 427.8659663069956,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 554.1925227642059,
+            "y": 817.3980032652617,
+            "heading": 30.041234049083073
+          },
+          "odom": {
+            "x": 587.6321388491018,
+            "y": 630.2761963731743,
+            "heading": 30.041234049083073
+          },
+          "positionError": 174.2872706095142,
+          "headingError": -0.04123404908307293,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.585,
+            "code": 2
+          },
+          "overlapLowerBound": 0.6350000000000007,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 6.125,
+          "ended": 7.95,
+          "elapsed": 1.8250000000000002,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 554.1925227642059,
+            "y": 817.3980032652617,
+            "heading": 153.67425045312484
+          },
+          "odom": {
+            "x": 587.6321388491015,
+            "y": 630.2761963731741,
+            "heading": 153.67425045312484
+          },
+          "positionError": 174.2872706095142,
+          "headingError": 1.3257495468751586,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.825000000000001,
+            "code": 1
+          },
+          "overlapLowerBound": 8.881784197001252e-16,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 7,
+          "started": 7.95,
+          "ended": 8.645,
+          "elapsed": 0.6949999999999994,
+          "cancelled": false,
+          "groundMm": 439.7056771765974,
+          "theoreticalMm": 435.28,
+          "pose": {
+            "x": 743.1952154636383,
+            "y": 420.3938627243042,
+            "heading": 154.96544378845545
+          },
+          "odom": {
+            "x": 777.055568028679,
+            "y": 232.39013499974922,
+            "heading": 154.96544378845545
+          },
+          "positionError": 170.76862835591297,
+          "headingError": 0.03455621154455457,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.6699999999999999,
+            "code": 1
+          },
+          "overlapLowerBound": 0.3700000000000001,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "DR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 8,
+          "started": 8.645,
+          "ended": 9.24,
+          "elapsed": 0.5950000000000006,
+          "cancelled": false,
+          "groundMm": 200.89138053133638,
+          "theoreticalMm": -204.8,
+          "pose": {
+            "x": 658.2448875904083,
+            "y": 602.4390840530396,
+            "heading": 154.997443824034
+          },
+          "odom": {
+            "x": 691.1569104961898,
+            "y": 416.46823858972346,
+            "heading": 154.997443824034
+          },
+          "positionError": 166.95647744926006,
+          "headingError": 0.0025561759659922245,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.5950000000000006,
+            "code": 1
+          },
+          "overlapLowerBound": 0.41999999999999993,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 9,
+          "started": 9.24,
+          "ended": 10.52,
+          "elapsed": 1.2799999999999994,
+          "cancelled": false,
+          "groundMm": 0.00011920928955078125,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 658.2448875904083,
+            "y": 602.4392032623291,
+            "heading": 112.85146483624692
+          },
+          "odom": {
+            "x": 691.1566950507998,
+            "y": 416.468650363533,
+            "heading": 112.85146483624692
+          },
+          "positionError": 166.95659438660465,
+          "headingError": -1.3514648362469188,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.2550000000000008,
+            "code": 1
+          },
+          "overlapLowerBound": 0.5700000000000021,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 10,
+          "started": 10.52,
+          "ended": 13.305,
+          "elapsed": 2.785,
+          "cancelled": false,
+          "groundMm": 588.5926950524179,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1204.4894194602966,
+            "y": 383.24657917022705,
+            "heading": 111.49876354393189
+          },
+          "odom": {
+            "x": 1239.4036463192647,
+            "y": 196.47520151908208,
+            "heading": 111.49876354393189
+          },
+          "positionError": 163.3324863614488,
+          "headingError": 0.0012364560681135117,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.5850000000000009,
+            "code": 2
+          },
+          "overlapLowerBound": 0.7850000000000019,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 11,
+          "started": 13.305,
+          "ended": 15,
+          "elapsed": 1.6950000000000003,
+          "cancelled": true,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 1204.4894194602966,
+            "y": 383.24657917022705,
+            "heading": 229.62942679258276
+          },
+          "odom": {
+            "x": 1239.4036463192638,
+            "y": 196.4752015190817,
+            "heading": 229.62942679258276
+          },
+          "positionError": 163.3324863614488,
+          "headingError": 1.8705732074172374,
+          "dominant": null,
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [],
+          "collisions": []
+        }
+      ]
+    },
+    "Crazy diagnostic": {
+      "duration": 16.26,
+      "completed": true,
+      "status": "路线已执行",
+      "collisions": 0,
+      "slot": 13,
+      "failures": 0,
+      "final": {
+        "x": 1121.3981902599335,
+        "y": 313.27296137809753,
+        "heading": 231.49130523849266
+      },
+      "odom": {
+        "x": 1158.4469307980119,
+        "y": 128.19888889961416,
+        "heading": 231.49130523849266
+      },
+      "sourceOdom": {
+        "x": 1158.445862148122,
+        "y": 128.19787004218682
+      },
+      "score": null,
+      "finalDrift": 188.74591778162718,
+      "maxDrift": 196.21144240399516,
+      "maxErrorMm": 586.9377392687817,
+      "maxHeadingError": 124.63008359724427,
+      "wallS": 0.065850416,
+      "longest": [
+        {
+          "step": 10,
+          "started": 10.52,
+          "ended": 13.305,
+          "elapsed": 2.785,
+          "cancelled": false,
+          "groundMm": 588.5926950524179,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1204.4894194602966,
+            "y": 383.24657917022705,
+            "heading": 111.49876354393189
+          },
+          "odom": {
+            "x": 1239.4036463192647,
+            "y": 196.47520151908208,
+            "heading": 111.49876354393189
+          },
+          "positionError": 163.3324863614488,
+          "headingError": 0.0012364560681135117,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.5850000000000009,
+            "code": 2
+          },
+          "overlapLowerBound": 0.7850000000000019,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 3.575,
+          "ended": 6.125,
+          "elapsed": 2.55,
+          "cancelled": false,
+          "groundMm": 427.8659663069956,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 554.1925227642059,
+            "y": 817.3980032652617,
+            "heading": 30.041234049083073
+          },
+          "odom": {
+            "x": 587.6321388491018,
+            "y": 630.2761963731743,
+            "heading": 30.041234049083073
+          },
+          "positionError": 174.2872706095142,
+          "headingError": -0.04123404908307293,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.585,
+            "code": 2
+          },
+          "overlapLowerBound": 0.6350000000000007,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 6.125,
+          "ended": 7.95,
+          "elapsed": 1.8250000000000002,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 554.1925227642059,
+            "y": 817.3980032652617,
+            "heading": 153.67425045312484
+          },
+          "odom": {
+            "x": 587.6321388491015,
+            "y": 630.2761963731741,
+            "heading": 153.67425045312484
+          },
+          "positionError": 174.2872706095142,
+          "headingError": 1.3257495468751586,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.825000000000001,
+            "code": 1
+          },
+          "overlapLowerBound": 8.881784197001252e-16,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 11,
+          "started": 13.305,
+          "ended": 15.1,
+          "elapsed": 1.795,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 1204.4894194602966,
+            "y": 383.24657917022705,
+            "heading": 230.11949680811182
+          },
+          "odom": {
+            "x": 1239.403646319264,
+            "y": 196.47520151908196,
+            "heading": 230.11949680811182
+          },
+          "positionError": 163.3324863614488,
+          "headingError": 1.380503191888181,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.7950000000000017,
+            "code": 1
+          },
+          "overlapLowerBound": 1.7763568394002505e-15,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "started": 0,
+          "ended": 1.29,
+          "elapsed": 1.29,
+          "cancelled": false,
+          "groundMm": 740.2412435504605,
+          "theoreticalMm": 701.302267006,
+          "pose": {
+            "x": 487.68235206604004,
+            "y": 449.64895486831665,
+            "heading": 88.79264901229965
+          },
+          "odom": {
+            "x": 523.0202411573194,
+            "y": 262.81642548174244,
+            "heading": 88.79264901229965
+          },
+          "positionError": 177.35806528163866,
+          "headingError": 1.2073509877003517,
+          "dominant": {
+            "tag": "AR",
+            "duration": 1.27,
+            "code": 1
+          },
+          "overlapLowerBound": 1.0050000000000003,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "LF 2",
+            "AR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 2,
+          "started": 1.29,
+          "ended": 1.61,
+          "elapsed": 0.32000000000000006,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 487.68235206604004,
+            "y": 449.64895486831665,
+            "heading": 88.79264901229965
+          },
+          "odom": {
+            "x": 523.0202485131894,
+            "y": 262.8164256367701,
+            "heading": 88.79264901229965
+          },
+          "positionError": 177.35806528163866,
+          "headingError": 1.2073509877003517,
+          "dominant": {
+            "tag": "LF",
+            "duration": 0.31999999999999984,
+            "code": 2
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 3,
+          "started": 1.61,
+          "ended": 2.115,
+          "elapsed": 0.5050000000000001,
+          "cancelled": false,
+          "groundMm": 150.73015398033158,
+          "theoreticalMm": -152.4,
+          "pose": {
+            "x": 336.9639015197754,
+            "y": 447.9398512840271,
+            "heading": 89.82737060601289
+          },
+          "odom": {
+            "x": 370.5599911415412,
+            "y": 261.10108158121017,
+            "heading": 89.82737060601289
+          },
+          "positionError": 175.2848523149232,
+          "headingError": 0.17262939398710841,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.5050000000000003,
+            "code": 1
+          },
+          "overlapLowerBound": 0.4200000000000006,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 4,
+          "started": 2.115,
+          "ended": 3.575,
+          "elapsed": 1.46,
+          "cancelled": false,
+          "groundMm": 0.736233048463987,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 337.33893394470215,
+            "y": 448.5649847984314,
+            "heading": 31.28078744805282
+          },
+          "odom": {
+            "x": 370.93960461461694,
+            "y": 261.7353025422699,
+            "heading": 31.28078744805282
+          },
+          "positionError": 175.79977595457592,
+          "headingError": -1.2807874480528199,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.4350000000000005,
+            "code": 1
+          },
+          "overlapLowerBound": 0.3200000000000012,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 3.575,
+          "ended": 6.125,
+          "elapsed": 2.55,
+          "cancelled": false,
+          "groundMm": 427.8659663069956,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 554.1925227642059,
+            "y": 817.3980032652617,
+            "heading": 30.041234049083073
+          },
+          "odom": {
+            "x": 587.6321388491018,
+            "y": 630.2761963731743,
+            "heading": 30.041234049083073
+          },
+          "positionError": 174.2872706095142,
+          "headingError": -0.04123404908307293,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.585,
+            "code": 2
+          },
+          "overlapLowerBound": 0.6350000000000007,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 6.125,
+          "ended": 7.95,
+          "elapsed": 1.8250000000000002,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 554.1925227642059,
+            "y": 817.3980032652617,
+            "heading": 153.67425045312484
+          },
+          "odom": {
+            "x": 587.6321388491015,
+            "y": 630.2761963731741,
+            "heading": 153.67425045312484
+          },
+          "positionError": 174.2872706095142,
+          "headingError": 1.3257495468751586,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.825000000000001,
+            "code": 1
+          },
+          "overlapLowerBound": 8.881784197001252e-16,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 7,
+          "started": 7.95,
+          "ended": 8.645,
+          "elapsed": 0.6949999999999994,
+          "cancelled": false,
+          "groundMm": 439.7056771765974,
+          "theoreticalMm": 435.28,
+          "pose": {
+            "x": 743.1952154636383,
+            "y": 420.3938627243042,
+            "heading": 154.96544378845545
+          },
+          "odom": {
+            "x": 777.055568028679,
+            "y": 232.39013499974922,
+            "heading": 154.96544378845545
+          },
+          "positionError": 170.76862835591297,
+          "headingError": 0.03455621154455457,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.6699999999999999,
+            "code": 1
+          },
+          "overlapLowerBound": 0.3700000000000001,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "DR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 8,
+          "started": 8.645,
+          "ended": 9.24,
+          "elapsed": 0.5950000000000006,
+          "cancelled": false,
+          "groundMm": 200.89138053133638,
+          "theoreticalMm": -204.8,
+          "pose": {
+            "x": 658.2448875904083,
+            "y": 602.4390840530396,
+            "heading": 154.997443824034
+          },
+          "odom": {
+            "x": 691.1569104961898,
+            "y": 416.46823858972346,
+            "heading": 154.997443824034
+          },
+          "positionError": 166.95647744926006,
+          "headingError": 0.0025561759659922245,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.5950000000000006,
+            "code": 1
+          },
+          "overlapLowerBound": 0.41999999999999993,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 9,
+          "started": 9.24,
+          "ended": 10.52,
+          "elapsed": 1.2799999999999994,
+          "cancelled": false,
+          "groundMm": 0.00011920928955078125,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 658.2448875904083,
+            "y": 602.4392032623291,
+            "heading": 112.85146483624692
+          },
+          "odom": {
+            "x": 691.1566950507998,
+            "y": 416.468650363533,
+            "heading": 112.85146483624692
+          },
+          "positionError": 166.95659438660465,
+          "headingError": -1.3514648362469188,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.2550000000000008,
+            "code": 1
+          },
+          "overlapLowerBound": 0.5700000000000021,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 10,
+          "started": 10.52,
+          "ended": 13.305,
+          "elapsed": 2.785,
+          "cancelled": false,
+          "groundMm": 588.5926950524179,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1204.4894194602966,
+            "y": 383.24657917022705,
+            "heading": 111.49876354393189
+          },
+          "odom": {
+            "x": 1239.4036463192647,
+            "y": 196.47520151908208,
+            "heading": 111.49876354393189
+          },
+          "positionError": 163.3324863614488,
+          "headingError": 0.0012364560681135117,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.5850000000000009,
+            "code": 2
+          },
+          "overlapLowerBound": 0.7850000000000019,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 11,
+          "started": 13.305,
+          "ended": 15.1,
+          "elapsed": 1.795,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 1204.4894194602966,
+            "y": 383.24657917022705,
+            "heading": 230.11949680811182
+          },
+          "odom": {
+            "x": 1239.403646319264,
+            "y": 196.47520151908196,
+            "heading": 230.11949680811182
+          },
+          "positionError": 163.3324863614488,
+          "headingError": 1.380503191888181,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.7950000000000017,
+            "code": 1
+          },
+          "overlapLowerBound": 1.7763568394002505e-15,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 12,
+          "started": 15.1,
+          "ended": 15.68,
+          "elapsed": 0.5800000000000001,
+          "cancelled": false,
+          "groundMm": 309.8736602852691,
+          "theoreticalMm": 304.8,
+          "pose": {
+            "x": 964.5876309275627,
+            "y": 188.2996940612793,
+            "heading": 231.38321702596983
+          },
+          "odom": {
+            "x": 999.887570025182,
+            "y": 1.8335294408916734,
+            "heading": 231.38321702596983
+          },
+          "positionError": 158.52844668546282,
+          "headingError": 0.11678297403017268,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.5799999999999983,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 13,
+          "started": 15.68,
+          "ended": 16.26,
+          "elapsed": 0.5800000000000018,
+          "cancelled": false,
+          "groundMm": 200.5190300156928,
+          "theoreticalMm": -204.8,
+          "pose": {
+            "x": 1121.3981902599335,
+            "y": 313.27296137809753,
+            "heading": 231.49130523849266
+          },
+          "odom": {
+            "x": 1158.4469307980119,
+            "y": 128.19888889961416,
+            "heading": 231.49130523849266
+          },
+          "positionError": 156.87104850731265,
+          "headingError": 0.008694761507342719,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.5800000000000018,
+            "code": 1
+          },
+          "overlapLowerBound": 0.4200000000000017,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        }
+      ]
+    },
+    "Normal kinematic": {
+      "duration": 17.495,
+      "completed": true,
+      "status": "路线已执行",
+      "collisions": 0,
+      "slot": 13,
+      "failures": 0,
+      "final": {
+        "x": 1202.526477145046,
+        "y": 159.47828767864291,
+        "heading": 231.49361006325833
+      },
+      "odom": {
+        "x": 1159.2961679717303,
+        "y": 153.83036461389693,
+        "heading": 231.49361006325833
+      },
+      "sourceOdom": {
+        "x": 1159.2912801237235,
+        "y": 153.80072018403266
+      },
+      "score": null,
+      "finalDrift": 43.59769106461678,
+      "maxDrift": 46.78647001897859,
+      "maxErrorMm": 576.4300000000003,
+      "maxHeadingError": 123.90723711058328,
+      "wallS": 0.022532540999999982,
+      "longest": [
+        {
+          "step": 10,
+          "started": 11.595,
+          "ended": 14.31,
+          "elapsed": 2.715,
+          "cancelled": false,
+          "groundMm": 603.4809136009226,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1281.886188073992,
+            "y": 226.5976890742262,
+            "heading": 111.51306668006244
+          },
+          "odom": {
+            "x": 1235.799834046584,
+            "y": 218.53408260459298,
+            "heading": 111.51306668006244
+          },
+          "positionError": 44.53714554688062,
+          "headingError": -0.01306668006243683,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.5399999999999991,
+            "code": 2
+          },
+          "overlapLowerBound": 1.0399999999999974,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 4.4350000000000005,
+          "ended": 6.875,
+          "elapsed": 2.4399999999999995,
+          "cancelled": false,
+          "groundMm": 439.0394037182102,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 617.2513159153254,
+            "y": 664.671898257174,
+            "heading": 30.02861156806233
+          },
+          "odom": {
+            "x": 595.0803508148401,
+            "y": 640.844047772786,
+            "heading": 30.02861156806233
+          },
+          "positionError": 29.457953911076267,
+          "headingError": -0.028611568062331116,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.54,
+            "code": 2
+          },
+          "overlapLowerBound": 0.8649999999999993,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 1,
+          "started": 0,
+          "ended": 2.09,
+          "elapsed": 2.09,
+          "cancelled": false,
+          "groundMm": 724.1745181400365,
+          "theoreticalMm": 701.302267006,
+          "pose": {
+            "x": 549.103075422898,
+            "y": 285.73594122804695,
+            "heading": 90.00019892566405
+          },
+          "odom": {
+            "x": 529.3819512776087,
+            "y": 275.5475318861146,
+            "heading": 90.00019892566405
+          },
+          "positionError": 18.48016253531001,
+          "headingError": -0.00019892566405133039,
+          "dominant": {
+            "tag": "AR",
+            "duration": 2.07,
+            "code": 1
+          },
+          "overlapLowerBound": 0.9100000000000001,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "LF 2",
+            "AR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 6.875,
+          "ended": 8.695,
+          "elapsed": 1.8200000000000003,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 617.2513159153254,
+            "y": 664.671898257174,
+            "heading": 153.56749619290648
+          },
+          "odom": {
+            "x": 595.0803508148396,
+            "y": 640.8440477727868,
+            "heading": 153.56749619290648
+          },
+          "positionError": 29.457953911076267,
+          "headingError": 1.432503807093525,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.8200000000000003,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "started": 0,
+          "ended": 2.09,
+          "elapsed": 2.09,
+          "cancelled": false,
+          "groundMm": 724.1745181400365,
+          "theoreticalMm": 701.302267006,
+          "pose": {
+            "x": 549.103075422898,
+            "y": 285.73594122804695,
+            "heading": 90.00019892566405
+          },
+          "odom": {
+            "x": 529.3819512776087,
+            "y": 275.5475318861146,
+            "heading": 90.00019892566405
+          },
+          "positionError": 18.48016253531001,
+          "headingError": -0.00019892566405133039,
+          "dominant": {
+            "tag": "AR",
+            "duration": 2.07,
+            "code": 1
+          },
+          "overlapLowerBound": 0.9100000000000001,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "LF 2",
+            "AR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 2,
+          "started": 2.09,
+          "ended": 2.36,
+          "elapsed": 0.27,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 549.103075422898,
+            "y": 285.73594122804695,
+            "heading": 90.00019892566405
+          },
+          "odom": {
+            "x": 529.3819512776087,
+            "y": 275.5475318861146,
+            "heading": 90.00019892566405
+          },
+          "positionError": 18.48016253531001,
+          "headingError": -0.00019892566405133039,
+          "dominant": {
+            "tag": "LF",
+            "duration": 0.27000000000000046,
+            "code": 2
+          },
+          "overlapLowerBound": 4.440892098500626e-16,
+          "failures": [],
+          "codes": [
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 3,
+          "started": 2.36,
+          "ended": 2.93,
+          "elapsed": 0.5700000000000003,
+          "cancelled": false,
+          "groundMm": 153.57233721360512,
+          "theoreticalMm": -152.4,
+          "pose": {
+            "x": 395.53073820958076,
+            "y": 285.73620746958534,
+            "heading": 90.00002345692748
+          },
+          "odom": {
+            "x": 381.33663905397475,
+            "y": 275.54778870444824,
+            "heading": 90.00002345692748
+          },
+          "positionError": 17.422515704044372,
+          "headingError": -0.00002345692747951489,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.5699999999999994,
+            "code": 1
+          },
+          "overlapLowerBound": 0.3699999999999992,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 4,
+          "started": 2.93,
+          "ended": 4.4350000000000005,
+          "elapsed": 1.5050000000000003,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 395.53073820958076,
+            "y": 285.73620746958534,
+            "heading": 30.93612034059106
+          },
+          "odom": {
+            "x": 381.3366390539751,
+            "y": 275.54778870444835,
+            "heading": 30.93612034059106
+          },
+          "positionError": 17.422515704044372,
+          "headingError": -0.9361203405910601,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.4699999999999998,
+            "code": 1
+          },
+          "overlapLowerBound": 0.25999999999999934,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 4.4350000000000005,
+          "ended": 6.875,
+          "elapsed": 2.4399999999999995,
+          "cancelled": false,
+          "groundMm": 439.0394037182102,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 617.2513159153254,
+            "y": 664.671898257174,
+            "heading": 30.02861156806233
+          },
+          "odom": {
+            "x": 595.0803508148401,
+            "y": 640.844047772786,
+            "heading": 30.02861156806233
+          },
+          "positionError": 29.457953911076267,
+          "headingError": -0.028611568062331116,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.54,
+            "code": 2
+          },
+          "overlapLowerBound": 0.8649999999999993,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 6.875,
+          "ended": 8.695,
+          "elapsed": 1.8200000000000003,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 617.2513159153254,
+            "y": 664.671898257174,
+            "heading": 153.56749619290648
+          },
+          "odom": {
+            "x": 595.0803508148396,
+            "y": 640.8440477727868,
+            "heading": 153.56749619290648
+          },
+          "positionError": 29.457953911076267,
+          "headingError": 1.432503807093525,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.8200000000000003,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 7,
+          "started": 8.695,
+          "ended": 9.6,
+          "elapsed": 0.9049999999999994,
+          "cancelled": false,
+          "groundMm": 446.67499396860967,
+          "theoreticalMm": 435.28,
+          "pose": {
+            "x": 809.5715003357229,
+            "y": 261.5299166600456,
+            "heading": 154.95621697510566
+          },
+          "odom": {
+            "x": 780.4857617299192,
+            "y": 252.2143079307323,
+            "heading": 154.95621697510566
+          },
+          "positionError": 33.42701135743766,
+          "headingError": 0.043783024894338496,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.870000000000001,
+            "code": 1
+          },
+          "overlapLowerBound": 0.33500000000000263,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "DR 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 8,
+          "started": 9.6,
+          "ended": 10.27,
+          "elapsed": 0.6699999999999999,
+          "cancelled": false,
+          "groundMm": 208.39953825249222,
+          "theoreticalMm": -204.8,
+          "pose": {
+            "x": 721.433439173824,
+            "y": 450.3738947074913,
+            "heading": 154.99670823142375
+          },
+          "odom": {
+            "x": 695.5197110664677,
+            "y": 434.26181968821453,
+            "heading": 154.99670823142375
+          },
+          "positionError": 32.90246130364493,
+          "headingError": 0.003291768576247023,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.6699999999999999,
+            "code": 1
+          },
+          "overlapLowerBound": 0.370000000000001,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 9,
+          "started": 10.27,
+          "ended": 11.595,
+          "elapsed": 1.325000000000001,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 721.433439173824,
+            "y": 450.3738947074913,
+            "heading": 112.43973334895509
+          },
+          "odom": {
+            "x": 695.5197110664686,
+            "y": 434.2618196882135,
+            "heading": 112.43973334895509
+          },
+          "positionError": 32.90246130364493,
+          "headingError": -0.9397333489550874,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.295,
+            "code": 1
+          },
+          "overlapLowerBound": 0.5149999999999988,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1",
+            "AND 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 10,
+          "started": 11.595,
+          "ended": 14.31,
+          "elapsed": 2.715,
+          "cancelled": false,
+          "groundMm": 603.4809136009226,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1281.886188073992,
+            "y": 226.5976890742262,
+            "heading": 111.51306668006244
+          },
+          "odom": {
+            "x": 1235.799834046584,
+            "y": 218.53408260459298,
+            "heading": 111.51306668006244
+          },
+          "positionError": 44.53714554688062,
+          "headingError": -0.01306668006243683,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.5399999999999991,
+            "code": 2
+          },
+          "overlapLowerBound": 1.0399999999999974,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 11,
+          "started": 14.31,
+          "ended": 16.105,
+          "elapsed": 1.795,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 1281.886188073992,
+            "y": 226.5976890742262,
+            "heading": 230.084278319148
+          },
+          "odom": {
+            "x": 1235.7998340465836,
+            "y": 218.5340826045926,
+            "heading": 230.084278319148
+          },
+          "positionError": 44.53714554688062,
+          "headingError": 1.4157216808519877,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.7950000000000017,
+            "code": 1
+          },
+          "overlapLowerBound": 1.7763568394002505e-15,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 12,
+          "started": 16.105,
+          "ended": 16.825,
+          "elapsed": 0.7199999999999989,
+          "cancelled": false,
+          "groundMm": 312.3130484135718,
+          "theoreticalMm": 304.8,
+          "pose": {
+            "x": 1039.5175034420397,
+            "y": 29.63824867164078,
+            "heading": 231.41500898287404
+          },
+          "odom": {
+            "x": 1002.1539124007734,
+            "y": 28.663142414721904,
+            "heading": 231.41500898287404
+          },
+          "positionError": 40.77042267084446,
+          "headingError": 0.08499101712595802,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.7199999999999989,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 13,
+          "started": 16.825,
+          "ended": 17.495,
+          "elapsed": 0.6700000000000017,
+          "cancelled": false,
+          "groundMm": 208.39953825249586,
+          "theoreticalMm": -204.8,
+          "pose": {
+            "x": 1202.526477145046,
+            "y": 159.47828767864291,
+            "heading": 231.49361006325833
+          },
+          "odom": {
+            "x": 1159.2961679717303,
+            "y": 153.83036461389693,
+            "heading": 231.49361006325833
+          },
+          "positionError": 43.34214061957987,
+          "headingError": 0.006389936741669544,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.6700000000000017,
+            "code": 1
+          },
+          "overlapLowerBound": 0.370000000000001,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        }
+      ]
+    },
+    "Reference diagnostic": {
+      "duration": 16.72,
+      "completed": true,
+      "status": "路线已执行",
+      "collisions": 0,
+      "slot": 13,
+      "failures": 0,
+      "final": {
+        "x": 1204.6330386565796,
+        "y": 161.91331936537654,
+        "heading": 231.49416252719715
+      },
+      "odom": {
+        "x": 1161.300812159293,
+        "y": 156.08373987492675,
+        "heading": 231.49416252719715
+      },
+      "sourceOdom": {
+        "x": 0,
+        "y": 0
+      },
+      "score": null,
+      "finalDrift": 43.722601137713966,
+      "maxDrift": 46.92571229936507,
+      "maxErrorMm": 692.393002165301,
+      "maxHeadingError": 123.89032723664411,
+      "wallS": 0.006122416000000044,
+      "longest": [
+        {
+          "step": 10,
+          "started": 10.96,
+          "ended": 13.665000000000001,
+          "elapsed": 2.705,
+          "cancelled": false,
+          "groundMm": 603.4809136009203,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1284.1639592929232,
+            "y": 228.82363117587045,
+            "heading": 111.52077857129738
+          },
+          "odom": {
+            "x": 1237.9662616901983,
+            "y": 220.58984644405322,
+            "heading": 111.52077857129738
+          },
+          "positionError": 47.01915775735785,
+          "headingError": -0.020778571297384474,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.549999999999999,
+            "code": 2
+          },
+          "overlapLowerBound": 1.0199999999999978,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 4.14,
+          "ended": 6.595,
+          "elapsed": 2.455,
+          "cancelled": false,
+          "groundMm": 434.3714037182108,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 620.4422677810685,
+            "y": 668.5686284100303,
+            "heading": 31.10967276335589
+          },
+          "odom": {
+            "x": 598.1309471478883,
+            "y": 644.5147653789039,
+            "heading": 31.10967276335589
+          },
+          "positionError": 34.34467040499823,
+          "headingError": -1.1096727633558885,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.5499999999999998,
+            "code": 2
+          },
+          "overlapLowerBound": 0.8449999999999998,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 1,
+          "started": 0,
+          "ended": 2.005,
+          "elapsed": 2.005,
+          "cancelled": false,
+          "groundMm": 723.2852997257116,
+          "theoreticalMm": 701.302267006,
+          "pose": {
+            "x": 550.9986162795367,
+            "y": 290.40074927129314,
+            "heading": 89.99989758387075
+          },
+          "odom": {
+            "x": 531.179910402557,
+            "y": 279.96100960419216,
+            "heading": 89.99989758387075
+          },
+          "positionError": 22.42028743356882,
+          "headingError": 0.00010241612925199206,
+          "dominant": {
+            "tag": "AR",
+            "duration": 2,
+            "code": 1
+          },
+          "overlapLowerBound": 0.9450000000000003,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "LF 2",
+            "AR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 6.595,
+          "ended": 8.32,
+          "elapsed": 1.7250000000000005,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 620.4422677810685,
+            "y": 668.5686284100303,
+            "heading": 153.68770742936888
+          },
+          "odom": {
+            "x": 598.130947147886,
+            "y": 644.5147653789052,
+            "heading": 153.68770742936888
+          },
+          "positionError": 34.34467040499823,
+          "headingError": 1.312292570631115,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.7249999999999996,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "started": 0,
+          "ended": 2.005,
+          "elapsed": 2.005,
+          "cancelled": false,
+          "groundMm": 723.2852997257116,
+          "theoreticalMm": 701.302267006,
+          "pose": {
+            "x": 550.9986162795367,
+            "y": 290.40074927129314,
+            "heading": 89.99989758387075
+          },
+          "odom": {
+            "x": 531.179910402557,
+            "y": 279.96100960419216,
+            "heading": 89.99989758387075
+          },
+          "positionError": 22.42028743356882,
+          "headingError": 0.00010241612925199206,
+          "dominant": {
+            "tag": "AR",
+            "duration": 2,
+            "code": 1
+          },
+          "overlapLowerBound": 0.9450000000000003,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "LF 2",
+            "AR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 2,
+          "started": 2.005,
+          "ended": 2.2800000000000002,
+          "elapsed": 0.27500000000000036,
+          "cancelled": false,
+          "groundMm": 9.336000000000013,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 541.6626162795503,
+            "y": 290.40073329355164,
+            "heading": 89.99990630277149
+          },
+          "odom": {
+            "x": 522.17991040257,
+            "y": 279.96099420148505,
+            "heading": 89.99990630277149
+          },
+          "positionError": 15.526192874045304,
+          "headingError": 0.0000936972285074944,
+          "dominant": {
+            "tag": "LF",
+            "duration": 0.27500000000000036,
+            "code": 2
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 3,
+          "started": 2.2800000000000002,
+          "ended": 2.835,
+          "elapsed": 0.5549999999999997,
+          "cancelled": false,
+          "groundMm": 144.23633721360454,
+          "theoreticalMm": -152.4,
+          "pose": {
+            "x": 397.42627906600814,
+            "y": 290.40061219783956,
+            "heading": 87.65885548752937
+          },
+          "odom": {
+            "x": 383.1345981787188,
+            "y": 279.9608773822399,
+            "heading": 87.65885548752937
+          },
+          "positionError": 21.453321179120454,
+          "headingError": 2.3411445124706347,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.5499999999999998,
+            "code": 1
+          },
+          "overlapLowerBound": 0.1200000000000001,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 4,
+          "started": 2.835,
+          "ended": 4.14,
+          "elapsed": 1.3049999999999997,
+          "cancelled": false,
+          "groundMm": 4.668000000000006,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 399.8623620186041,
+            "y": 294.382536629655,
+            "heading": 31.425984663761717
+          },
+          "odom": {
+            "x": 385.4830072845678,
+            "y": 283.7994936266137,
+            "heading": 31.425984663761717
+          },
+          "positionError": 25.808628582290087,
+          "headingError": -1.4259846637617173,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.2999999999999998,
+            "code": 1
+          },
+          "overlapLowerBound": 0.5950000000000006,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 5,
+          "started": 4.14,
+          "ended": 6.595,
+          "elapsed": 2.455,
+          "cancelled": false,
+          "groundMm": 434.3714037182108,
+          "theoreticalMm": 426.72,
+          "pose": {
+            "x": 620.4422677810685,
+            "y": 668.5686284100303,
+            "heading": 31.10967276335589
+          },
+          "odom": {
+            "x": 598.1309471478883,
+            "y": 644.5147653789039,
+            "heading": 31.10967276335589
+          },
+          "positionError": 34.34467040499823,
+          "headingError": -1.1096727633558885,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.5499999999999998,
+            "code": 2
+          },
+          "overlapLowerBound": 0.8449999999999998,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 6,
+          "started": 6.595,
+          "ended": 8.32,
+          "elapsed": 1.7250000000000005,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 620.4422677810685,
+            "y": 668.5686284100303,
+            "heading": 153.68770742936888
+          },
+          "odom": {
+            "x": 598.130947147886,
+            "y": 644.5147653789052,
+            "heading": 153.68770742936888
+          },
+          "positionError": 34.34467040499823,
+          "headingError": 1.312292570631115,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.7249999999999996,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 7,
+          "started": 8.32,
+          "ended": 9.175,
+          "elapsed": 0.8550000000000004,
+          "cancelled": false,
+          "groundMm": 458.3449939686095,
+          "theoreticalMm": 435.28,
+          "pose": {
+            "x": 807.5266923463705,
+            "y": 275.856931519148,
+            "heading": 154.96415930241412
+          },
+          "odom": {
+            "x": 778.4863987456553,
+            "y": 265.9386425542032,
+            "heading": 154.96415930241412
+          },
+          "positionError": 37.914131278450455,
+          "headingError": 0.03584069758588271,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.8499999999999996,
+            "code": 1
+          },
+          "overlapLowerBound": 0.3699999999999992,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 8,
+          "started": 9.175,
+          "ended": 9.83,
+          "elapsed": 0.6549999999999994,
+          "cancelled": false,
+          "groundMm": 196.72953825249078,
+          "theoreticalMm": -204.8,
+          "pose": {
+            "x": 724.3330166245607,
+            "y": 454.1300997551252,
+            "heading": 152.73404620659582
+          },
+          "odom": {
+            "x": 698.286839883324,
+            "y": 437.79580988654004,
+            "heading": 152.73404620659582
+          },
+          "positionError": 37.03199535370597,
+          "headingError": 2.2659537934041794,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.6500000000000004,
+            "code": 1
+          },
+          "overlapLowerBound": 0.120000000000001,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 9,
+          "started": 9.83,
+          "ended": 10.96,
+          "elapsed": 1.1300000000000008,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 724.3330166245607,
+            "y": 454.1300997551252,
+            "heading": 112.99435941635542
+          },
+          "odom": {
+            "x": 698.2868398833239,
+            "y": 437.7958098865406,
+            "heading": 112.99435941635542
+          },
+          "positionError": 37.03199535370597,
+          "headingError": -1.4943594163554224,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.125,
+            "code": 1
+          },
+          "overlapLowerBound": 0.8449999999999989,
+          "failures": [],
+          "codes": [
+            "LF 2",
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 10,
+          "started": 10.96,
+          "ended": 13.665000000000001,
+          "elapsed": 2.705,
+          "cancelled": false,
+          "groundMm": 603.4809136009203,
+          "theoreticalMm": 587.68,
+          "pose": {
+            "x": 1284.1639592929232,
+            "y": 228.82363117587045,
+            "heading": 111.52077857129738
+          },
+          "odom": {
+            "x": 1237.9662616901983,
+            "y": 220.58984644405322,
+            "heading": 111.52077857129738
+          },
+          "positionError": 47.01915775735785,
+          "headingError": -0.020778571297384474,
+          "dominant": {
+            "tag": "IN",
+            "duration": 1.549999999999999,
+            "code": 2
+          },
+          "overlapLowerBound": 1.0199999999999978,
+          "failures": [],
+          "codes": [
+            "DR 1",
+            "IN 2",
+            "LF 2"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 11,
+          "started": 13.665000000000001,
+          "ended": 15.365,
+          "elapsed": 1.6999999999999993,
+          "cancelled": false,
+          "groundMm": 0,
+          "theoreticalMm": 0,
+          "pose": {
+            "x": 1284.1639592929232,
+            "y": 228.82363117587045,
+            "heading": 230.2066794019302
+          },
+          "odom": {
+            "x": 1237.9662616901983,
+            "y": 220.58984644405265,
+            "heading": 230.2066794019302
+          },
+          "positionError": 47.01915775735785,
+          "headingError": 1.293320598069812,
+          "dominant": {
+            "tag": "TN",
+            "duration": 1.700000000000001,
+            "code": 1
+          },
+          "overlapLowerBound": 1.7763568394002505e-15,
+          "failures": [],
+          "codes": [
+            "TN 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 12,
+          "started": 15.365,
+          "ended": 16.065,
+          "elapsed": 0.7000000000000011,
+          "cancelled": false,
+          "groundMm": 312.31304841356996,
+          "theoreticalMm": 304.8,
+          "pose": {
+            "x": 1041.616608045717,
+            "y": 32.08263874114698,
+            "heading": 231.4223571733157
+          },
+          "odom": {
+            "x": 1004.1513944538631,
+            "y": 30.925506126549905,
+            "heading": 231.4223571733157
+          },
+          "positionError": 42.70747925603112,
+          "headingError": 0.077642826684297,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.6999999999999993,
+            "code": 1
+          },
+          "overlapLowerBound": 0,
+          "failures": [],
+          "codes": [
+            "DR 1"
+          ],
+          "collisions": []
+        },
+        {
+          "step": 13,
+          "started": 16.065,
+          "ended": 16.72,
+          "elapsed": 0.6549999999999976,
+          "cancelled": false,
+          "groundMm": 208.39953825249677,
+          "theoreticalMm": -204.8,
+          "pose": {
+            "x": 1204.6330386565796,
+            "y": 161.91331936537654,
+            "heading": 231.49416252719715
+          },
+          "odom": {
+            "x": 1161.300812159293,
+            "y": 156.08373987492675,
+            "heading": 231.49416252719715
+          },
+          "positionError": 45.42963534247659,
+          "headingError": 0.005837472802852517,
+          "dominant": {
+            "tag": "DR",
+            "duration": 0.6499999999999986,
+            "code": 1
+          },
+          "overlapLowerBound": 0.120000000000001,
+          "failures": [],
+          "codes": [
+            "IN 2",
+            "DR 1"
+          ],
+          "collisions": []
+        }
+      ]
+    }
+  },
+  "batch": {
+    "count": 100,
+    "wallS": 5.0234905,
+    "stats": {
+      "mean": 17.90105,
+      "median": 17.935,
+      "p95": 18.165,
+      "max": 18.330000000000002,
+      "completed": 0,
+      "collisionRate": 0,
+      "success": 1,
+      "worst": {
+        "seed": 60,
+        "duration": 18.330000000000002,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 39.98020374344172,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      "failureReasons": {}
+    },
+    "rows": [
+      {
+        "seed": 32,
+        "duration": 17.82,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 40.911058817154405,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 33,
+        "duration": 18.005,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 14.958565960168027,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 34,
+        "duration": 17.825,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 34.00665715634498,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 35,
+        "duration": 17.87,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 19.883402662176394,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 36,
+        "duration": 17.615000000000002,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 17.034956176319632,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 37,
+        "duration": 18.145,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 34.41030917057224,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 38,
+        "duration": 17.595,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 1.3201491697327397,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 39,
+        "duration": 17.845,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 49.458932536604145,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 40,
+        "duration": 17.73,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 16.238035665573353,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 41,
+        "duration": 17.89,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 65.67227764006061,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 42,
+        "duration": 17.815,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 33.30482176236909,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 43,
+        "duration": 18.005,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 17.89072818752688,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 44,
+        "duration": 17.79,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 28.082544282119716,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 45,
+        "duration": 17.975,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 18.81693829909578,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 46,
+        "duration": 18.145,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 40.142896894929926,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 47,
+        "duration": 17.815,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 8.688543685092622,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 48,
+        "duration": 17.98,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 54.340918145247606,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 49,
+        "duration": 18.23,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 19.795140624043036,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 50,
+        "duration": 17.61,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 15.215856775324381,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 51,
+        "duration": 17.915,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 35.096394980739014,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 52,
+        "duration": 17.8,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 7.631447717242878,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 53,
+        "duration": 17.95,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 51.837953053556,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 54,
+        "duration": 17.59,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 21.388070182985544,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 55,
+        "duration": 18.03,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 68.87682218268158,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 56,
+        "duration": 17.485,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 18.257713422194385,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 57,
+        "duration": 17.645,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 30.461250561086256,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 58,
+        "duration": 17.97,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 26.766469542901707,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 59,
+        "duration": 17.585,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 13.507161149542146,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 60,
+        "duration": 18.330000000000002,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 39.98020374344172,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 61,
+        "duration": 18.11,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 5.26652730677825,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 62,
+        "duration": 18.09,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 55.37884677231601,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 63,
+        "duration": 17.86,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 21.434660551367593,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 64,
+        "duration": 18.125,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 16.453172419154292,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 65,
+        "duration": 17.895,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 37.89138549174228,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 66,
+        "duration": 17.935,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 15.079129600026405,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 67,
+        "duration": 18.12,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 55.0464969315229,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 68,
+        "duration": 17.805,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 17.51690161577671,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 69,
+        "duration": 18.06,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 45.75416461649078,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 70,
+        "duration": 18.07,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 14.246621454851438,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 71,
+        "duration": 17.54,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 26.809256725127057,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 72,
+        "duration": 18.015,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 25.50772779960638,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 73,
+        "duration": 17.89,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 9.517726862619911,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 74,
+        "duration": 17.785,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 40.73862098775328,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 75,
+        "duration": 17.585,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 8.238009231539179,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 76,
+        "duration": 18.135,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 56.35855167754245,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 77,
+        "duration": 17.935,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 24.685204671517223,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 78,
+        "duration": 17.94,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 20.120668700893685,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 79,
+        "duration": 18.080000000000002,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 41.73513176625094,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 80,
+        "duration": 17.865000000000002,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 26.640068520963116,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 81,
+        "duration": 18.11,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 32.080035506528965,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 82,
+        "duration": 17.935,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 11.16545456797881,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 83,
+        "duration": 17.845,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 45.65764839482905,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 84,
+        "duration": 18.065,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 11.549580800220896,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 85,
+        "duration": 17.91,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 24.064162515979557,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 86,
+        "duration": 17.755,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 26.16103038470922,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 87,
+        "duration": 17.66,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 10.208767546468922,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 88,
+        "duration": 18.165,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 42.28503596179624,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 89,
+        "duration": 17.665,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 13.907635432773777,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 90,
+        "duration": 17.990000000000002,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 59.11256071071255,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 91,
+        "duration": 17.765,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 29.176070561579674,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 92,
+        "duration": 17.615000000000002,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 38.8532770535577,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 93,
+        "duration": 17.775000000000002,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 19.837593205719116,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 94,
+        "duration": 17.765,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 21.86328529705357,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 95,
+        "duration": 17.95,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 31.211203905312374,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 96,
+        "duration": 18.085,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 5.573276130787635,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 97,
+        "duration": 18.155,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 46.61525212782776,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 98,
+        "duration": 17.835,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 11.704879996670078,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 99,
+        "duration": 17.95,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 62.34189648986427,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 100,
+        "duration": 18.2,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 28.338683758045338,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 101,
+        "duration": 17.635,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 14.158389790395567,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 102,
+        "duration": 17.975,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 45.37629390505816,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 103,
+        "duration": 17.78,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 20.217843446043084,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 104,
+        "duration": 17.885,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 38.815999843612936,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 105,
+        "duration": 17.78,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 13.275759980946708,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 106,
+        "duration": 17.990000000000002,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 52.48914449892303,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 107,
+        "duration": 17.645,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 17.184941837081993,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 108,
+        "duration": 17.775000000000002,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 18.82854473547237,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 109,
+        "duration": 17.97,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 32.038247289243785,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 110,
+        "duration": 17.59,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 4.074481136184277,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 111,
+        "duration": 17.67,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 47.87910443087045,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 112,
+        "duration": 18.18,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 15.957484214442136,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 113,
+        "duration": 18.005,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 64.12001455549367,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 114,
+        "duration": 18.02,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 32.36164674542318,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 115,
+        "duration": 18.16,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 36.31222375766904,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 116,
+        "duration": 17.915,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 25.999788035411395,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 117,
+        "duration": 18.105,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 19.764116717374705,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 118,
+        "duration": 18.025000000000002,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 38.042839183449246,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 119,
+        "duration": 17.94,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 6.168420494485003,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 120,
+        "duration": 18.02,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 52.36418688001027,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 121,
+        "duration": 18.185,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 17.47657171369359,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 122,
+        "duration": 17.565,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 17.972488114231556,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 123,
+        "duration": 17.915,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 33.64255928940115,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 124,
+        "duration": 17.94,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 9.718995696880832,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 125,
+        "duration": 18.09,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 50.12265671211358,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 126,
+        "duration": 17.635,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 20.916365909682956,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 127,
+        "duration": 18.145,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 45.26635503610671,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 128,
+        "duration": 17.635,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 16.583079162119223,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 129,
+        "duration": 17.96,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 31.765469782069427,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 130,
+        "duration": 17.97,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 23.989061625063698,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      },
+      {
+        "seed": 131,
+        "duration": 17.96,
+        "failures": 0,
+        "collisions": 0,
+        "completed": true,
+        "endError": 14.37759036214281,
+        "score": null,
+        "status": "路线已执行",
+        "reasons": []
+      }
+    ]
+  },
+  "calibration": {
+    "lift": {
+      "turnsPerS": 1.2995940460081192,
+      "offsetS": 0.029802165764265087,
+      "rmseS": 0.011164341004521985,
+      "count": 3
+    },
+    "intake": {
+      "turnsPerS": 2.7777777777777772,
+      "offsetS": 0.11999999999999988,
+      "rmseS": 3.925231146709438e-17,
+      "count": 2
+    }
+  },
+  "environment": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "runUtc": "2026-11-24T01:16:58.461Z"
+  }
+}

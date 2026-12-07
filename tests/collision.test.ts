@@ -1,0 +1,223 @@
+import { readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, test } from 'vitest'
+import { parseBlocks, type Program } from '../src/core/blocks'
+import { preloadId } from '../src/core/collision'
+import { goals, halfField, loaders, nestedPinOffsetMm, startingPieces } from '../src/core/field'
+import { defaultProfile, firstStackCheckStart, origin } from '../src/core/model'
+import { Hardware, preparePhysics } from '../src/core/plant'
+import { defaults, DT, Simulation, headless, v32PreloadAlliance } from '../src/core/simulation'
+import { readReplay } from '../src/core/storage'
+
+let program: Program
+beforeAll(async () => {
+  program = await parseBlocks(new Uint8Array(readFileSync('public/reference/v32-legacy.v5blocks')))
+})
+
+describe('Match 实体碰撞', () => {
+  test('开局叠放赛件两秒内不被碰撞解算弹散', async () => {
+    const placed = startingPieces('match')
+    const s = await Simulation.create(program, { layout:'match', mode:'driver' })
+    try {
+      const pieces = s.frame.pieces
+      expect(pieces).toHaveLength(73)
+      const maxDrift = Math.max(...pieces.map((p,i)=>Math.hypot(p.x-placed[i].x,p.y-placed[i].y)))
+      expect(maxDrift).toBeLessThan(5)
+      expect(pieces.filter(p=>p.goal)).toHaveLength(5)
+      expect(pieces.filter(p=>p.stackOn)).toHaveLength(16)
+      expect(s.hardware.collisions).toEqual([])
+    } finally { s.dispose() }
+  })
+
+  test.each(['goal','loader'] as const)('接触 %s 阻挡真实位移并记录接触点', async type => {
+    const g = goals[4], l = loaders[0]
+    const start = type==='goal' ? { x:g.x, y:g.y-500, heading:0 } : { x:-halfField+543, y:l.y, heading:-90 }
+    const r = await headless(program, { layout:'match', source:'reference', referenceCase:'forward', mode:'diagnostic', start })
+    const hit = r.collisions.find(c=>c.with===(type==='goal'?g.id:'Loader 1'))
+    expect(hit?.part).toBe('夹爪')
+    expect(hit?.point).toBeDefined()
+    expect(r.final.odom.y-r.final.local.y).toBeGreaterThan(30)
+    expect(r.frames.some(frame=>Math.abs(frame.time-hit!.time)<1e-8)).toBe(true)
+    expect(readReplay(JSON.parse(JSON.stringify(r))).collisions).toEqual(r.collisions)
+  })
+
+  test('空走廊没有宽相位接近误报', async () => {
+    const r = await headless(program, { layout:'match', source:'reference', referenceCase:'forward',
+      mode:'diagnostic', start:{ x:-1380, y:-160, heading:0 } })
+    expect(r.final.local.y).toBeGreaterThan(265)
+    expect(r.collisions).toEqual([])
+  })
+
+  test('升高夹爪会接触 Toggle 并在到达围栏之前停住', async () => {
+    await preparePhysics()
+    const start = { x:-halfField+570, y:0, heading:-90 }
+    const hw = new Hardware(defaultProfile, start, 'physics', 'match')
+    try {
+      hw.motor('Motor4').spin(1)
+      hw.motor('Motor9').spin(-1)
+      const raiseSteps = 365
+      for (let i=0; i<raiseSteps; i++) hw.update(DT, i*DT, -1)
+      hw.motor('Motor4').finish()
+      hw.motor('Motor9').finish()
+      hw.motor('PIDLeft2').spin(-1)
+      hw.motor('PIDLeft10').spin(-1)
+      hw.motor('PIDRight11').spin(1)
+      hw.motor('PIDRight17').spin(1)
+      for (let i=0; i<245; i++) hw.update(DT, (i+raiseSteps)*DT, i*DT)
+      expect(hw.collisions.map(c=>[c.with,c.part])).toEqual([['Toggle 1','夹爪']])
+      expect(hw.pose.x - defaultProfile.lengthMm/2).toBeGreaterThan(-halfField+20)
+    } finally { hw.dispose() }
+  })
+
+  test('同一围栏的高速冲量明显大于低速冲量，车体都停在场内', async () => {
+    await preparePhysics()
+    const wallImpact=(pct:number)=>{
+      const h=new Hardware(defaultProfile,{x:0,y:halfField-630,heading:0},'physics','match')
+      try {
+        for(let i=0;i<400;i++)h.update(DT,i*DT,-1)
+        for(const motor of ['PIDLeft2','PIDLeft10','PIDRight11','PIDRight17']){
+          h.motor(motor).setVelocity(pct)
+          h.motor(motor).spin(motor.startsWith('PIDLeft')?-1:1)
+        }
+        for(let i=0;i<480;i++)h.update(DT,(400+i)*DT,(i+1)*DT)
+        expect(h.pose.y+defaultProfile.lengthMm/2).toBeLessThan(halfField)
+        expect(h.collisions).toHaveLength(1)
+        expect(h.collisions[0].with).toBe('North wall')
+        return h.collisions[0]
+      } finally {h.dispose()}
+    }
+    const slow=wallImpact(25), fast=wallImpact(90)
+    expect(slow.approachMmps).toBeGreaterThan(300)
+    expect(fast.approachMmps).toBeGreaterThan(1100)
+    expect(fast.impulseNs).toBeGreaterThan(2*slow.impulseNs!)
+    expect(fast.impulseNs).toBeLessThan(12)
+  })
+
+  test('开局嵌套的 Pin 受冲量后能从杯口脱离', async () => {
+    await preparePhysics()
+    const h=new Hardware(defaultProfile,{x:-885,y:-790,heading:0},'physics','match')
+    try {
+      for(let i=0;i<400;i++)h.update(DT,i*DT,-1)
+      const pin=h.pieces.find(p=>p.id==='p23')!
+      const cup=h.pieces.find(p=>p.id===pin.stackOn)!
+      const start={x:cup.x,y:cup.y}
+      expect(cup.kind).toBe('cup')
+      h.world!.forEachRigidBody(body=>{
+        const p=body.translation()
+        if(Math.hypot(p.x-pin.x/1000,p.y-pin.z/1000,p.z+pin.y/1000)<.001){
+          body.applyImpulse({x:.065,y:.12,z:0},true)
+        }
+      })
+      for(let i=0;i<160;i++)h.update(DT,(400+i)*DT,(i+1)*DT)
+      expect(pin.stackOn).toBeUndefined()
+      expect(Math.hypot(pin.x-cup.x,pin.y-cup.y)).toBeGreaterThan(90)
+      expect(Math.hypot(start.x-cup.x,start.y-cup.y)).toBeLessThan(50)
+    } finally {h.dispose()}
+  })
+
+  test('夹爪能在实际场地吸入、抬起并释放开局 Pin/Cup stack', async () => {
+    await preparePhysics()
+    const cupStart=startingPieces('match').find(p=>p.id==='c22')!
+    const h=new Hardware(defaultProfile,{x:cupStart.x+292,y:cupStart.y,heading:270},'physics','match')
+    try {
+      for(let i=0;i<400;i++)h.update(DT,i*DT,-1)
+      h.motor('Motor3').spin(1)
+      for(let i=0;i<45;i++)h.update(DT,(400+i)*DT,(i+1)*DT)
+      const cup=h.pieces.find(p=>p.id==='c22')!, pin=h.pieces.find(p=>p.id==='p23')!
+      expect(cup.held).toBe(true)
+      expect(pin.held).toBe(true)
+      expect(pin.stackOn).toBe(cup.id)
+      const lowerZ=cup.z
+      h.motor('Motor4').spin(1)
+      h.motor('Motor9').spin(-1)
+      for(let i=0;i<60;i++)h.update(DT,(445+i)*DT,(46+i)*DT)
+      expect(cup.z-lowerZ).toBeGreaterThan(35)
+      expect(pin.z-cup.z).toBeCloseTo(nestedPinOffsetMm)
+      h.motor('Motor3').spin(-1)
+      for(let i=0;i<30;i++)h.update(DT,(505+i)*DT,(106+i)*DT)
+      expect(cup.held).toBe(false)
+      expect(pin.held).toBe(false)
+    } finally {h.dispose()}
+  })
+
+  test('实际 15 秒程序检测到 Goal 和赛件，碰撞后赛件移动和旋转', async () => {
+    const placed = startingPieces('match')
+    const r = await headless(program, { layout:'match' })
+    expect(r.duration).toBe(15)
+    expect(r.collisions.some(c=>c.with==='G1')).toBe(true)
+    expect(r.collisions.some(c=>c.with.startsWith('c'))).toBe(true)
+    const moved = r.final.pieces.filter(p=>{
+      const start=placed.find(piece=>piece.id===p.id)
+      return start&&Math.hypot(p.x-start.x,p.y-start.y)>40
+    })
+    expect(moved.length).toBeGreaterThan(0)
+    expect(moved.some(p=>p.orientation && Math.abs(p.orientation.x)+Math.abs(p.orientation.z)>.05)).toBe(true)
+    expect(r.final.pieces.every(p=>Math.abs(p.x)<halfField && Math.abs(p.y)<halfField)).toBe(true)
+    expect(r.collisions.every(c=>c.point && c.time>=0 && c.time<=15)).toBe(true)
+    expect(r.collisions.every(c=>c.impulseNs!>0 && c.approachMmps!>=0)).toBe(true)
+  })
+
+  test('车身抵住中央 Goal 时，升降被固定几何挡住并保持平稳', async () => {
+    const s=await Simulation.create(program,{layout:'match',start:origin})
+    try {
+      s.step(1320)
+      expect(s.hardware.collisions.some(c=>c.with==='G9')).toBe(true)
+      expect(s.hardware.lift).toBeGreaterThan(.40)
+      expect(s.hardware.lift).toBeLessThan(.49)
+      const blocked=s.hardware.lift
+      let previous=s.hardware.pose
+      for(let i=0;i<60;i++){
+        s.step()
+        const next=s.hardware.pose
+        expect(Math.hypot(next.x-previous.x,next.y-previous.y)).toBeLessThan(8)
+        previous=next
+      }
+      expect(s.hardware.lift).toBeCloseTo(blocked,3)
+    } finally {s.dispose()}
+  })
+
+  test('V32 在首抓验证起点用原程序完成第 5 步 Stack 抓取', async () => {
+    const s=await Simulation.create(program,{layout:'match',start:firstStackCheckStart})
+    try {
+      s.step(1600)
+      const picked=s.frames.find(f=>f.step===5&&f.pieces.some(p=>p.id==='p23'&&p.held&&p.stackOn==='c22'))
+      expect(picked?.pieces.find(p=>p.id==='c22')?.held).toBe(true)
+      expect(picked!.time).toBeGreaterThan(4)
+      expect(picked!.time).toBeLessThan(8)
+    } finally {s.dispose()}
+  })
+
+  test('V32 开局只持有一颗预装 Pin，随升降移动并在第 3 步释放', async () => {
+    const s=await Simulation.create(program,{layout:'match',start:firstStackCheckStart})
+    try {
+      const initial=s.frame.pieces.filter(p=>p.held)
+      expect(initial).toEqual([expect.objectContaining({id:preloadId,kind:'pin',color:'red',bottom:'yellow'})])
+      expect(s.frame.pieces).toHaveLength(startingPieces('match').length+1)
+      s.step(380)
+      const raised=s.frame.pieces.find(p=>p.id===preloadId)!
+      expect(raised.held).toBe(true)
+      expect(raised.z).toBeGreaterThan(initial[0].z+60)
+      expect(Math.hypot(raised.x-initial[0].x,raised.y-initial[0].y)).toBeGreaterThan(100)
+      s.step(200)
+      const release=s.frames.find(f=>f.pieces.some(p=>p.id===preloadId&&!p.held))
+      expect(release?.step).toBe(3)
+      expect(s.frame.pieces.find(p=>p.id===preloadId)?.held).toBe(false)
+      s.stop()
+      expect(readReplay(JSON.parse(JSON.stringify(s.result()))).frames[0].pieces.filter(p=>p.held)).toEqual(initial)
+    } finally {s.dispose()}
+  })
+
+  test('Match 蓝方和 Skills 使用对应预装颜色，独立台架维持空夹爪', () => {
+    const start={x:1320,y:0,heading:270}
+    expect(v32PreloadAlliance({...defaults,layout:'match',start},program.hash)).toBe('blue')
+    expect(v32PreloadAlliance({...defaults,layout:'skills',start},program.hash)).toBe('red')
+    expect(v32PreloadAlliance({...defaults,layout:'match',source:'reference',referenceCase:'turn'},program.hash)).toBeUndefined()
+  })
+
+  test('旧回放中的碰撞条目继续可读', async () => {
+    const r = await headless(program, { layout:'match', source:'reference', referenceCase:'forward',
+      mode:'diagnostic', start:{ x:0, y:halfField-410, heading:0 } })
+    const previous = r.collisions.map(({time,with:id})=>({time,with:id}))
+    expect(previous.length).toBeGreaterThan(0)
+    expect(readReplay({...r,version:'0.1.0',collisions:previous}).collisions).toEqual(previous)
+  })
+})

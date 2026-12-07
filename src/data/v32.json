@@ -1,0 +1,80 @@
+{
+  "sources": {
+    "pdf": "Override V32 机器人完整数据（模拟器用），2026-11-23，12 页",
+    "blocks": "982ed1641050804c136afa13c7b1342c5e80c84450c6790f101023c9400620c6",
+    "legacyBlocks": "af1463963a127bac0b83f53db8b8e3c4f7ab9a18b9ee44329af57f1b903c50ed",
+    "field": "VEX Override 2.1, Appendix A"
+  },
+  "hardware": {
+    "lengthMm": {"value":508,"status":"MEASURED","pages":[1]},
+    "widthMm": {"value":381,"status":"MEASURED","pages":[1]},
+    "massKg": {"value":5.08,"status":"MEASURED","pages":[1]},
+    "physicalTrackMm": {"value":317.5,"status":"MEASURED","pages":[1]},
+    "wheelbaseMm": {"value":292.1,"status":"MEASURED","pages":[1]},
+    "wheelDiameterMm": {"value":82.55,"status":"CONFIRMED","pages":[3]},
+    "wheelCircumferenceMm":{"value":259.34,"status":"THEORETICAL","pages":[3]},
+    "wheelRatio":{"value":0.6,"status":"CONFIRMED","pages":[3]},
+    "physicalMmPerTurn":{"value":155.6,"status":"THEORETICAL","pages":[3]},
+    "unloadedMmPerSec":{"value":1556,"status":"THEORETICAL","pages":[3]},
+    "controllerMmPerTurn":{"value":150,"status":"SOURCE_CODE","pages":[3]},
+    "arcTrackMm":{"value":377,"status":"SOURCE_CODE","pages":[1,5]},
+    "nominalMotorWatts":{"value":null,"status":"UNKNOWN","pages":[1,12]}
+  },
+  "devices":[
+    ["PIDLeft2",2,600,false,"Drive",-1],["PIDLeft10",10,600,false,"Drive",-1],
+    ["PIDRight11",11,600,false,"Drive",1],["PIDRight17",17,600,false,"Drive",1],
+    ["Motor4",4,100,false,"Lift",1],["Motor9",9,100,false,"Lift",-1],
+    ["Motor3",3,200,false,"Intake",1],["Motor1",1,200,false,"Aux",1],
+    ["Motor6",6,100,false,"Aux",1],["Motor8",8,100,false,"Aux",1],["Motor5",5,100,false,"Aux",1]
+  ],
+  "deviceSource":{"status":"SOURCE_CODE","pdfPages":[1,2],"tuple":["name","port","nominalRPM","reverse","resource","mechanicalSign"],"brain":"V5","inertialPort":21,"bumper":"H","controller":"Controller1"},
+  "reference":{
+    "status":"SOURCE_CODE","pdfPages":[3,4,5,8,9],
+    "normal":{"waitS":0.02,"driveKp":0.085,"driveCap":55,"driveDecel":0.19,"turnNearCap":11,"arcCap":50,"arcLat":500,"arcDecel":6.65,"driverVolts":11,"driverTemperaturePct":60},
+    "crazy":{"waitS":0.01,"driveKp":0.2,"driveCap":80,"driveDecel":0.28,"turnNearCap":12,"arcCap":80,"arcLat":3000,"arcDecel":22.4,"driverVolts":12,"driverTemperaturePct":90},
+    "drive":{"ki":0,"kd":0.012,"reverseCap":40,"minimum":8,"shortMinimum":10,"shortMm":76.2,"toleranceMm":6,"shortToleranceMm":5,"speedToleranceMmS":35,"settleS":0.06,"timeoutS":7,"stallWindowS":0.45,"stallMm":3,"syncTurns":0.12,"headingKp":0.9,"encoderTrimKp":0.16},
+    "turn":{"kp":0.55,"ki":0,"kd":0.08,"cap":45,"nearDeg":16,"minimum":6,"toleranceDeg":1.5,"angularToleranceDegS":10,"settleS":0.06,"filterS":0.06,"timeoutS":5},
+    "arc":{"headingKp":2.5,"trimLimit":20,"blendMm":50,"radiusUpperMm":5081,"toleranceMm":6,"speedToleranceMmS":35,"settleS":0.06},
+    "odometryS":0.025,"brainScreenS":0.25,"assumedLoopOverheadS":0.005,"soloAutoS":15
+  },
+  "mechanisms":{
+    "status":"SOURCE_CODE","pdfPages":[6,7,9],
+    "liftLevels":{"0":0,"1":0.35,"2":0.669,"3":1.111,"4":1.447,"-1":0.1,"-2":0.419,"-3":0.767,"-4":1.238},
+    "liftMaxTurns":1.875,"liftToleranceTurns":0.08,"liftSyncTurns":0.12,"bumperSeekPct":30,"bumperSeekS":0.5,"bumperDebounceS":0.3,
+    "intakeInPct":100,"intakeOutPct":70,"maxIntakeTurns":10,"liftHistoricalTurnsPerS":1.26,"intakeHistoricalTurnsPerS":2.6,
+    "knownConflicts":["PDF p9 表内 R1 60%，p7 写 Driver 100%，以 R1 的实际设备调用为准。","PDF p10 第10步动作说明第3层，但 DriveAndPick 会向 ElevatorToRun 转发 level=4。"]
+  },
+  "competitionRoute": {
+    "arcStep": 1,
+    "steps":[
+      ["IntakeMove(1)",0,0],["ArcPath + ElevatorTo(2)",792.822438,90],["ElevatorTo(1)",0,0],
+      ["IntakeMove(-1)",0,0],["PIDDrive(-0.5, 0)",-152.4,0],["TurnPID(-60) + Home",0,-60],
+      ["DriveAndPick(1.4, 110, 3)",536.72,0],["TurnPID(130)",0,130],["PIDDrive(1.1, 100) + ElevatorTo(2)",435.28,0],
+      ["IntakeMove(-1)",0,0],["PIDDrive(-1, 0)",-304.8,0]
+    ],
+    "arcSegments":[{"lengthMm":50,"turnDeg":0,"pct":55},{"lengthMm":398.982267006,"turnDeg":90,"radiusMm":254,"pct":55},{"lengthMm":343.84,"turnDeg":0,"pct":55}]
+  },
+  "route": {
+    "status":"SOURCE_CODE","pdfPages":[9,10],"units":"mm, deg, ft, turn, %",
+    "steps":[
+      ["ArcPath + Lift + Intake",701.302267006,90],["ElevatorTo(1)",0,0],["DriveAndIntake(-0.5, 0, -0.2)",-152.4,0],
+      ["TurnPID(-60) + Home",0,-60],["DriveAndPick(1.4, 0, 3)",426.72,0],["TurnPID(125)",0,125],
+      ["PIDDrive(1.1, 100) + Lift",435.28,0],["DriveAndIntake(-1, 100, -0.2)",-204.8,0],["TurnPID(-43.5) + Home",0,-43.5],
+      ["DriveAndPick(1.6, 100, 4)",587.68,0],["TurnPID(120)",0,120],["PIDDrive(1, 0)",304.8,0],["DriveAndIntake(-1, 100, -0.2)",-204.8,0]
+    ],
+    "arcSegments":[{"lengthMm":24,"turnDeg":0,"pct":55},{"lengthMm":398.982267006,"turnDeg":90,"radiusMm":254,"pct":55},{"lengthMm":278.32,"turnDeg":0,"pct":55}]
+  },
+  "historical":{
+    "status":"MEASURED","pdfPages":[7,8,10,11],"version":"旧路线，完整旧版程序及测量方式未知",
+    "forwardMm":[[304.8,5.7,0.82],[426.7,2.66,1.22],[435.3,4.59,0.99],[587.7,3.95,1.4]],
+    "reverseAbsMm":[[152.4,0.35,0.8],[204.8,2.32,0.89],[204.8,0.7,0.86]],
+    "turnDeg":[[-60,0.3,1.63],[125,0.29,2.15],[-43.5,0.89,1.73],[120,0.25,1.85]],
+    "arc":{"radiusMm":177.8,"effectiveTrackMm":330,"distanceMm":733.6,"elapsedS":2.29,"errorMm":0.61,"requestPct":50,"correctionDeg":11.31,"correctionS":1.12},
+    "liftTurns":[[0.35,0.31],[0.67,0.53],[1.45,1.15]],"intakeTurns":[[1,0.48],[4,1.56]],"ratchetTurns":0.19,"andOverheadS":0.3,
+    "auto":{"elapsedS":23.49,"failed":6,"maxHeadingErrorDeg":9.1,"estimatedXMm":1123,"estimatedYMm":100}
+  },
+  "uncalibrated":{
+    "status":"UNKNOWN","pdfPages":[11,12],
+    "items":["实测物理距离系数","独立转向响应曲线","纵横向摩擦与打滑","升降圈数到 Claw 高度","静态及升高的重心","V32 起点与场地目标相对位姿","各端口实际电机 SKU 和额定瓦数","Intake/Ratchet 位置与负载重复性","真实 V5 调度延迟","完整 VEXcode 生成 Python"]
+  }
+}

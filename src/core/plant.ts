@@ -1,0 +1,479 @@
+import type RAPIER from '@dimforge/rapier3d-compat'
+import { DEG, clamp, localToField, midpoint, motors, type MotorSpec, type Pose, type Profile } from './model'
+import { goalSeatOffset, goals, halfField, wall, nestedPinOffsetMm, startingPieces, type Layout, type Piece } from './field'
+import { chassisHeight, convexSections, createPreloadPin, fieldFixtures, fieldMaterial, intakeGeometry, intakeHeldHeight, pieceOrientation, pieceShapes, robotFixtures, type Collision, type Fixture, type PreloadAlliance, type Shape } from './collision'
+
+const gravity = 9.81
+const impactWindowS = .035
+const newContactGapS = .045
+const maxLiftTurns = 1.92
+const liftClearanceM = .00035
+
+let ready: Promise<void> | undefined
+let engine:typeof RAPIER | undefined
+export const preparePhysics = () => ready ??= import('@dimforge/rapier3d-compat').then(async module=>{
+  await module.default.init()
+  engine=module.default
+}).catch(error=>{ready=undefined;throw error})
+export type Brake = 'coast' | 'brake' | 'hold'
+export type PhysicsMode = 'kinematic' | 'physics'
+export type SampleMotor = { turns: number; rpm: number; command: number; mode: string; temp: number; load: number; current: number; watts: number; done: boolean }
+export class Motor {
+  turns = 0
+  zero = 0
+  rps = 0
+  pct = 100
+  torqueLimit = 1
+  command = 0
+  mode: 'velocity' | 'voltage' | 'stopped' = 'stopped'
+  brake: Brake = 'coast'
+  target?: number
+  deadline = Infinity
+  timeoutS = Infinity
+  status: 'idle' | 'moving' | 'done' | 'timeout' = 'idle'
+  load = 0
+  temp = 22
+  current = 0
+  watts = 0
+  constructor(public readonly spec: MotorSpec) {}
+  get sign() { return this.spec.reverse ? -1 : 1 }
+  get position() { return (this.turns - this.zero) * this.sign }
+  get velocity() { return this.rps * this.sign }
+  setPosition(turns: number) { this.zero = this.turns - turns * this.sign }
+  setVelocity(pct: number) {
+    this.pct = clamp(pct, -100, 100)
+    if (this.mode === 'velocity') this.command = Math.sign(this.command || 1) * Math.abs(this.pct)
+  }
+  setMaxTorque(pct: number) { this.torqueLimit = clamp(pct / 100, 0, 1) }
+  spin(dir: number, voltage?: number) {
+    this.command = voltage === undefined ? dir * this.pct : dir * voltage
+    this.mode = voltage === undefined ? 'velocity' : 'voltage'
+    this.target = undefined
+    this.status = 'moving'
+  }
+  spinFor(dir: number, turns: number, time: number) {
+    this.spin(dir * Math.sign(turns || 1))
+    this.target = this.turns + turns * dir * this.sign
+    this.deadline = time + this.timeoutS
+    if (!turns) this.finish('done')
+  }
+  finish(status: Motor['status'] = 'idle') {
+    this.command = 0
+    this.mode = 'stopped'
+    this.target = undefined
+    this.status = status
+  }
+  isDone() { return this.target === undefined }
+  advance(dt: number, now: number, parameters: { maxRps: number; tau: number; voltage: number; low?: number; high?: number }) {
+    const { maxRps, tau, voltage, low = -Infinity, high = Infinity } = parameters
+    if (this.target !== undefined && now >= this.deadline - 1e-8) this.finish('timeout')
+    const effort = this.mode === 'voltage' ? clamp(this.command / voltage, -1, 1) : this.command / 100
+    const powered = this.mode !== 'stopped' && this.torqueLimit > 0
+    const target = (powered ? effort * this.sign : 0) * maxRps
+    const blend = this.mode === 'stopped' && this.brake !== 'coast' ? Math.min(tau, 0.012) : tau
+    const response = powered ? this.torqueLimit : 1
+    this.rps += (target - this.rps) * (blend <= 0 ? 1 : -Math.expm1(-dt * response / blend))
+    const proposed = this.turns + this.rps * dt
+    if (this.target !== undefined && (this.target - this.turns) * (this.target - proposed) <= 0 && this.target >= low && this.target <= high) {
+      this.turns = this.target
+      this.rps = 0
+      this.finish('done')
+    } else {
+      this.turns = clamp(proposed, low, high)
+      if (this.turns !== proposed) this.rps = 0
+    }
+    this.load = clamp(Math.abs(target - this.rps) / Math.max(maxRps, 0.001), 0, 1)
+    this.current = Math.abs(effort) * this.torqueLimit * (0.14 + 1.65 * this.load)
+    this.watts = this.current * voltage
+    this.temp = clamp(this.temp + dt * (this.watts * 0.031 - (this.temp - 22) * 0.018), 0, 100)
+  }
+  sample(): SampleMotor {
+    return { turns: this.position, rpm: this.velocity * 60, command: this.command, mode: this.mode, temp: this.temp, load: this.load, current: this.current, watts: this.watts, done: this.isDone() }
+  }
+}
+
+export class Hardware {
+  readonly motors = new Map<string, Motor>()
+  world?: RAPIER.World
+  robot?: RAPIER.RigidBody
+  private solid = new Map<number, string>()
+  private bodies = new Map<string, RAPIER.RigidBody>()
+  private robotParts: { collider: RAPIER.Collider; fixture: Fixture }[] = []
+  private forceEvents?: RAPIER.EventQueue
+  private partByHandle = new Map<number, Fixture>()
+  private opticalLights = new Map<string,number>()
+  private lastContact = new Map<string, { last: number; hit: Collision }>()
+  pieces: Piece[]
+  collisions: Collision[] = []
+  pose: Pose
+  lift = 0
+  private previousLift = 0
+  bumper = true
+  bumperPressed = false
+  calibrationUntil = 0
+  inertialZero: number
+  inertialBias = 0
+  angularDegS = 0
+  groundDistanceMm = 0
+  intakeReverseAt?: number
+  lastIntakeDir = 0
+  axes: Record<string, number> = { Axis1: 0, Axis3: 0 }
+  buttons = new Set<string>()
+  constructor(readonly profile: Profile, readonly start: Pose, readonly mode: PhysicsMode, readonly layout: Layout, specs = motors) {
+    for (const spec of specs) this.motors.set(spec.name, new Motor(spec))
+    this.pose = { ...start }
+    this.inertialZero = start.heading
+    this.pieces = startingPieces(layout)
+    if (mode === 'physics') this.makeWorld()
+  }
+  private colliders(shape: Shape) {
+    const R = engine!
+    if (shape.shape === 'box') return [R.ColliderDesc.cuboid(shape.width/2000, shape.height/2000, shape.length/2000)]
+    return convexSections(shape).map(vertices => {
+      const collider = R.ColliderDesc.convexHull(vertices)
+      if (!collider) throw new Error('碰撞几何无效')
+      return collider
+    })
+  }
+  private surface(desc: RAPIER.ColliderDesc, material: { friction: number; restitution: number }) {
+    return desc.setFriction(material.friction).setRestitution(material.restitution)
+      .setRestitutionCombineRule(engine!.CoefficientCombineRule.Min)
+  }
+  private makeWorld() {
+    const p = this.profile
+    if (!engine) throw new Error('Rapier 物理引擎还未初始化')
+    const R = engine
+    const world = this.world = new R.World({ x: 0, y: -gravity, z: 0 })
+    world.createCollider(this.surface(R.ColliderDesc.cuboid(6, .03, 6).setTranslation(0, -.03, 0),fieldMaterial.foam))
+    if (this.layout !== 'relative') {
+      this.forceEvents = new R.EventQueue(true)
+      world.maxCcdSubsteps = 3
+      world.numSolverIterations = 6
+      world.integrationParameters.normalizedAllowedLinearError = .00035
+      world.integrationParameters.normalizedPredictionDistance = .006
+      for (const f of fieldFixtures()) {
+        const material = f.id.endsWith('wall') ? fieldMaterial.rail : fieldMaterial.fixture
+        for (const desc of this.colliders(f)) {
+          const collider = world.createCollider(this.surface(desc,material).setTranslation(f.x/1000, f.z/1000, -f.y/1000))
+          this.solid.set(collider.handle, f.id)
+        }
+      }
+      for (const piece of this.pieces) this.createPiece(piece)
+    }
+    const angle = -this.pose.heading * DEG
+    const desc = R.RigidBodyDesc.dynamic()
+      .setTranslation(this.pose.x / 1000, chassisHeight / 1000, -this.pose.y / 1000)
+      .enabledTranslations(true, false, true).enabledRotations(false, true, false)
+      .setCanSleep(false).setCcdEnabled(true)
+      .setRotation({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) })
+    if(this.layout!=='relative'){
+      // Keep the measured mass and the original chassis inertia with the open frame.
+      const w=p.widthMm/1000,l=p.lengthMm/1000,h=.12,k=p.massKg/12
+      desc.setAdditionalMassProperties(p.massKg,{x:0,y:0,z:0},
+        {x:k*(l*l+h*h),y:k*(w*w+l*l),z:k*(w*w+h*h)},{x:0,y:0,z:0,w:1})
+    }
+    this.robot = world.createRigidBody(desc)
+    for (const fixture of robotFixtures(p, this.layout)) {
+      const base = fixture.id==='底盘'
+      for (const part of this.colliders(fixture)) {
+        const shape = this.surface(part,base?fieldMaterial.body:fieldMaterial.mechanism)
+          .setTranslation(fixture.x/1000, (fixture.z-chassisHeight)/1000, -fixture.y/1000)
+          .setMass(this.layout==='relative'&&base ? p.massKg : 0)
+        if (this.forceEvents) shape.setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(.1)
+        const collider = world.createCollider(shape,this.robot)
+        this.robotParts.push({ fixture, collider })
+        this.partByHandle.set(collider.handle,fixture)
+      }
+    }
+  }
+  private createPiece(piece: Piece) {
+    const world = this.world!
+    const R = engine!
+    const desc = R.RigidBodyDesc.dynamic()
+      .setTranslation(piece.x/1000, piece.z/1000, -piece.y/1000)
+      .setRotation(pieceOrientation(piece)).setLinearDamping(.14).setAngularDamping(.48).setCcdEnabled(true)
+    const body = world.createRigidBody(desc)
+    const material = fieldMaterial[piece.kind]
+    const shapes = pieceShapes(piece.kind).flatMap(shape=>this.colliders(shape))
+    for (const shape of shapes) {
+      const collider=world.createCollider(this.surface(shape,material).setMass(material.mass/shapes.length),body)
+      this.solid.set(collider.handle,piece.id)
+    }
+    this.bodies.set(piece.id, body)
+  }
+  loadPreload(alliance: PreloadAlliance) {
+    const pin=createPreloadPin(this.profile,this.pose,this.lift,alliance)
+    this.createPiece(pin)
+    this.bodies.get(pin.id)!.setEnabled(false)
+    this.pieces.push(pin)
+  }
+  private recordContacts(time: number, dt: number, velocity: RAPIER.Vector, yawRate: number, liftRate: number) {
+    if (time<0 || !this.forceEvents) return
+    const world = this.world!
+    const touching = new Map<string,{ hit: Collision; total: number; strongest: number }>()
+    this.forceEvents.drainContactForceEvents(event=>{
+      let a=event.collider1(), b=event.collider2()
+      if (!this.partByHandle.has(a)) [a,b]=[b,a]
+      const fixture=this.partByHandle.get(a), id=this.solid.get(b)
+      if (!fixture || !id) return
+      const impulse=event.totalForceMagnitude()*dt
+      const existing=touching.get(id)
+      if (existing && existing.strongest>=impulse) { existing.total+=impulse; return }
+      const hit: Collision={time,with:id,part:fixture.id}
+      let bestDistance=Infinity
+      world.contactPair(world.getCollider(a),world.getCollider(b),manifold=>{
+        const normal=manifold.normal()
+        for (let i=0;i<manifold.numSolverContacts();i++) {
+          const distance=manifold.solverContactDist(i)
+          if (distance>=bestDistance) continue
+          const p=manifold.solverContactPoint(i)
+          if (!p) continue
+          bestDistance=distance
+          hit.point={x:p.x*1000,y:-p.z*1000,z:p.y*1000}
+          const dx=p.x-this.pose.x/1000, dz=p.z+this.pose.y/1000
+          hit.approachMmps=Math.abs((velocity.x+yawRate*dz)*normal.x +
+            (fixture.moving?liftRate:0)*normal.y + (velocity.z-yawRate*dx)*normal.z)*1000
+        }
+      })
+      touching.set(id,{hit,total:(existing?.total??0)+impulse,strongest:impulse})
+    })
+    const after=this.robot!.linvel()
+    const momentumChange=this.profile.massKg*Math.hypot(velocity.x-after.x,velocity.z-after.z)
+    const totalWeight=[...touching.values()].reduce((sum,sample)=>sum+sample.total,0)
+    if(momentumChange<.0001||totalWeight<=0)return
+    // CCD may solve a partial time step. Use the actual planar momentum change
+    // and use the event magnitudes only to distribute it across simultaneous contacts.
+    for (const [id,{hit,total}] of touching) {
+      const impulse=momentumChange*total/totalWeight
+      if(impulse<.0001)continue
+      const active=this.lastContact.get(id)
+      if (!active || time-active.last>newContactGapS) {
+        if (this.collisions.length>=1000) continue
+        hit.impulseNs=impulse
+        this.collisions.push(hit)
+        this.lastContact.set(id,{last:time,hit})
+      } else {
+        active.last=time
+        if (time-active.hit.time<=impactWindowS+1e-8) active.hit.impulseNs=(active.hit.impulseNs??0)+impulse
+      }
+    }
+  }
+  motor(name: string) {
+    const motor = this.motors.get(name)
+    if (!motor) throw new Error('虚拟设备未配置 · ' + name)
+    return motor
+  }
+  encoderSides() {
+    return {
+      left: -(this.motor('PIDLeft2').position + this.motor('PIDLeft10').position) / 2,
+      right: (this.motor('PIDRight11').position + this.motor('PIDRight17').position) / 2,
+    }
+  }
+  private sensorRay(localX: number, localY: number, z: number, headingOffset: number, rangeMm: number) {
+    if (!this.world || !this.robot || this.layout === 'relative') return undefined
+    const origin = localToField({x:localX,y:localY,heading:headingOffset},this.pose)
+    const ray = new engine!.Ray({x:origin.x/1000,y:z/1000,z:-origin.y/1000},
+      {x:Math.sin(origin.heading*DEG),y:0,z:-Math.cos(origin.heading*DEG)})
+    const hit = this.world.castRay(ray,rangeMm/1000,true,undefined,undefined,undefined,this.robot)
+    return hit ? {distanceMm:hit.timeOfImpact*1000,object:this.solid.get(hit.collider.handle)} : undefined
+  }
+  distanceMm(name: string) {
+    // The project uses Distance12 for forward clearance and labels Distance16 as side telemetry.
+    const hit = name === 'Distance16'
+      ? this.sensorRay(this.profile.widthMm/2,0,130,90,2000)
+      : this.sensorRay(0,this.profile.lengthMm/2,130,0,2000)
+    return hit && Math.max(20,hit.distanceMm)
+  }
+  gps() {
+    // The simulated feature tracks the chassis center in the field coordinate system.
+    const {x,y,heading} = this.pose
+    return {x,y,heading:(heading%360+360)%360,
+      quality:this.world && this.layout!=='relative' && Math.max(Math.abs(x),Math.abs(y))<halfField ? 100 : 0}
+  }
+  setOpticalLight(name: string, pct: number) { this.opticalLights.set(name,clamp(pct,0,100)) }
+  optical(name: string) {
+    // Sample around the height of the Toggle face. The sensor's mount and response are estimates.
+    const range = 100
+    const hit = this.sensorRay(0,this.profile.lengthMm/2,wall.height+31,0,range)
+    if (!hit) return {found:false,hue:0,brightness:0}
+    const piece = this.pieces.find(p=>p.id===hit.object)
+    const color = piece?.color ?? (hit.object==='Toggle 2'?'red':hit.object?.startsWith('Toggle ')?'yellow':'neutral')
+    const hue = {red:0,blue:220,yellow:50,neutral:0}[color]
+    const brightness = (this.opticalLights.get(name)??0)*(1-hit.distanceMm/range)
+    return {found:true,hue,brightness}
+  }
+  rotation(time: number) { return time < this.calibrationUntil ? 0 : this.pose.heading - this.inertialZero + this.inertialBias }
+  heading(time: number) { const rot = this.rotation(time); return (rot % 360 + 360) % 360 }
+  calibrate(time: number) { this.calibrationUntil = time + 0.8; this.inertialZero = this.pose.heading; this.inertialBias = 0 }
+  stopAll() {
+    for (const motor of this.motors.values()) { motor.brake = 'brake'; motor.finish(); motor.rps = 0 }
+    this.robot?.setLinvel({ x: 0, y: 0, z: 0 }, true)
+    this.robot?.setAngvel({ x: 0, y: 0, z: 0 }, true)
+  }
+  private liftBounds(dt: number): [number,number] {
+    const world = this.world
+    if (!world || this.layout === 'relative') return [0,maxLiftTurns]
+    const liftMotors = [this.motor('Motor4'),this.motor('Motor9')]
+    if (liftMotors.every(motor => motor.mode === 'stopped' && Math.abs(motor.rps) < 1e-6)) return [0,maxLiftTurns]
+
+    const metersPerTurn = this.profile.liftTravelMmPerTurn / 1000
+    const travel = Math.max(this.profile.liftRps,...liftMotors.map(motor => Math.abs(motor.rps))) * dt
+    const sweep = (direction: number, available: number) => {
+      let distance = Math.min(travel,available) * metersPerTurn
+      for (const {collider,fixture} of this.robotParts) {
+        if (!fixture.moving || distance <= 0) continue
+        const hit = world.castShape(collider.translation(),collider.rotation(),{x:0,y:direction,z:0},
+          collider.shape,liftClearanceM,distance,false,engine!.QueryFilterFlags.ONLY_FIXED)
+        if (hit) distance = Math.min(distance,hit.time_of_impact)
+      }
+      return distance >= Math.min(travel,available) * metersPerTurn ? available : distance / metersPerTurn
+    }
+    // Compound colliders move relative to the chassis. Sweep them before updating that transform.
+    return [this.lift-sweep(-1,this.lift),this.lift+sweep(1,maxLiftTurns-this.lift)]
+  }
+  update(dt: number, now: number, matchTime: number) {
+    const p = this.profile
+    const kin = this.mode === 'kinematic'
+    const battery = p.batteryVolts
+    const initialLift4 = this.motor('Motor4').turns, initialLift9 = this.motor('Motor9').turns
+    const [liftFloor,liftCeiling] = this.liftBounds(dt)
+    for (const [name, motor] of this.motors) {
+      let maxRps = motor.spec.rpm / 60, tau = kin ? 0 : 0.045, low = -Infinity, high = Infinity
+      if (motor.spec.resource === 'Drive') {
+        maxRps *= motor.spec.sign < 0 ? p.leftEfficiency : p.rightEfficiency
+        tau = kin ? 0 : p.driveTauS
+      }
+      if (name === 'Motor4' || name === 'Motor9') {
+        maxRps = p.liftRps
+        const current = motor.turns
+        low = current - (name === 'Motor4' ? this.lift-liftFloor : liftCeiling-this.lift)
+        high = current + (name === 'Motor4' ? liftCeiling-this.lift : this.lift-liftFloor)
+      }
+      if (name === 'Motor3') {
+        maxRps = p.intakeRps
+        const dir = Math.sign(motor.command)
+        if (dir < 0 && this.lastIntakeDir >= 0) this.intakeReverseAt ??= motor.turns
+        if (dir > 0 && this.lastIntakeDir <= 0) this.intakeReverseAt = undefined
+        if (dir) this.lastIntakeDir = dir
+        if (dir <= 0 && this.intakeReverseAt !== undefined) low = this.intakeReverseAt - p.ratchetTurns
+      }
+      motor.advance(dt, now, { maxRps, tau, voltage: battery, low, high })
+    }
+    this.lift = clamp(this.lift + ((this.motor('Motor4').turns - initialLift4) - (this.motor('Motor9').turns - initialLift9)) / 2, 0, maxLiftTurns)
+    const pressed = this.lift <= p.bottomSwitchTurns
+    this.bumperPressed = pressed && !this.bumper
+    this.bumper = pressed
+    const left = -(this.motor('PIDLeft2').rps + this.motor('PIDLeft10').rps) / 2
+    const right = (this.motor('PIDRight11').rps + this.motor('PIDRight17').rps) / 2
+    const past = this.pose
+    const tireScale = p.physicalMmPerTurn * (kin ? 1 : p.traction)
+    const linear = (left + right) * tireScale / 2
+    const yawRad = (left - right) * tireScale / (kin ? p.kinematicTrackMm : p.physicalTrackMm) * (kin ? 1 : p.scrubRatio)
+    if (this.world && this.robot) {
+      const yaw = this.pose.heading * DEG
+      const rVel = this.robot.linvel()
+      const robotForward = rVel.x * Math.sin(yaw) - rVel.z * Math.cos(yaw)
+      const robotLateral = rVel.x * Math.cos(yaw) + rVel.z * Math.sin(yaw)
+      const grip = this.layout==='relative'?11:p.traction*gravity
+      const forwardDelta = clamp(linear / 1000 - robotForward, -grip * dt, grip * dt)
+      const sideDelta = clamp(-robotLateral, -0.95 * dt, 0.95 * dt)
+      this.robot.applyImpulse({
+        x: p.massKg * (forwardDelta * Math.sin(yaw) + sideDelta * Math.cos(yaw)),
+        y: 0,
+        z: p.massKg * (-forwardDelta * Math.cos(yaw) + sideDelta * Math.sin(yaw)),
+      }, true)
+      const inertia = p.massKg * ((p.widthMm / 1000) ** 2 + (p.lengthMm / 1000) ** 2) / 12
+      const yawLimit = this.layout==='relative'?48:grip*p.massKg*p.physicalTrackMm/(2000*inertia)
+      const yawDelta = clamp(-yawRad - this.robot.angvel().y, -yawLimit * dt, yawLimit * dt)
+      this.robot.applyTorqueImpulse({ x: 0, y: inertia * yawDelta, z: 0 }, true)
+      const liftRate=(this.lift-this.previousLift)*p.liftTravelMmPerTurn/(1000*dt)
+      for (const { collider, fixture } of this.robotParts) {
+        if (fixture.moving && this.lift !== this.previousLift) {
+          collider.setTranslationWrtParent({ x: fixture.x/1000, y: (fixture.z - chassisHeight + this.lift*p.liftTravelMmPerTurn)/1000, z: -fixture.y/1000 })
+        }
+      }
+      this.previousLift = this.lift
+      const impactVelocity=this.robot.linvel(), impactYawRate=this.robot.angvel().y
+      this.world.timestep = dt
+      this.world.step(this.forceEvents)
+      const tr = this.robot.translation(), r = this.robot.rotation()
+      const wrapped = -Math.atan2(2 * r.w * r.y, 1 - 2 * r.y * r.y) / DEG
+      const continuous = past.heading + ((wrapped - past.heading + 180) % 360 + 360) % 360 - 180
+      this.pose = { x: tr.x * 1000, y: -tr.z * 1000, heading: continuous }
+      this.recordContacts(matchTime,dt,impactVelocity,impactYawRate,liftRate)
+      this.updatePieces(dt)
+    } else {
+      this.pose = midpoint(past, linear * dt, past.heading + yawRad * dt / DEG)
+    }
+    this.groundDistanceMm += Math.hypot(this.pose.x - past.x, this.pose.y - past.y)
+    this.angularDegS = (this.pose.heading - past.heading) / dt
+    this.inertialBias += p.inertialDriftDegS * dt
+  }
+  private updatePieces(dt: number) {
+    if(!this.pieces.length)return
+    const motor = this.motor('Motor3')
+    const yaw = this.pose.heading * DEG
+    const sin=Math.sin(yaw),cos=Math.cos(yaw)
+    const {tipY,gripY,armX,rollerRadius}=intakeGeometry(this.profile)
+    const liftMm=this.lift*this.profile.liftTravelMmPerTurn
+    const x=this.pose.x+gripY*sin,y=this.pose.y+gripY*cos
+    const held=this.pieces.find(p=>p.held&&!p.stackOn)
+    if (held) {
+      const release=motor.rps<-.12
+      const velocity=release?this.robot!.linvel():undefined
+      const ejection=.48*Math.min(1,Math.abs(motor.rps)/this.profile.intakeRps)
+      const members=this.pieces.filter(p=>p.held&&(p===held||p.stackOn===held.id))
+      for(const piece of members){
+        piece.x=x;piece.y=y;piece.z=intakeHeldHeight(held.kind,liftMm)+(piece===held?0:nestedPinOffsetMm)
+        piece.angle=this.pose.heading;piece.horizontal=false;piece.orientation=undefined
+        if(!velocity)continue
+        piece.held=false
+        const body=this.bodies.get(piece.id)!
+        body.setTranslation({x:x/1000,y:piece.z/1000,z:-y/1000},true)
+        body.setRotation(pieceOrientation(piece),true)
+        body.setLinvel({x:velocity.x+ejection*sin,y:0,z:velocity.z-ejection*cos},true)
+        body.setAngvel({x:0,y:this.robot!.angvel().y,z:0},true)
+        body.setEnabled(true)
+      }
+    }
+    const canGrab=!held&&motor.rps>.2&&dt>0
+    let candidate: Piece | undefined, candidateDistance=Infinity
+    for (const piece of this.pieces) {
+      if (piece.held) continue
+      const b = this.bodies.get(piece.id)!
+      const tr = b.translation(), rot = b.rotation()
+      piece.orientation = rot
+      piece.x = tr.x * 1000; piece.y = -tr.z * 1000; piece.z = tr.y * 1000
+      const vertical=Math.abs(1 - 2 * (rot.x ** 2 + rot.z ** 2))
+      piece.horizontal = vertical < 0.5
+      if (piece.horizontal) piece.angle = Math.atan2(2 * (rot.x * rot.y - rot.w * rot.z), -2 * (rot.y * rot.z + rot.w * rot.x)) / DEG
+      if (piece.kind==='pin') {
+        piece.goal=vertical>.91 ? goals.find(g=>Math.hypot(g.x-piece.x,g.y-piece.y)<15 &&
+          Math.abs(piece.z-g.height-goalSeatOffset)<7)?.id : undefined
+      }
+      if (piece.stackOn) {
+        const cup=this.pieces.find(p=>p.id===piece.stackOn)
+        if (!cup || cup.held || Math.hypot(cup.x-piece.x,cup.y-piece.y)>35 ||
+          Math.abs(piece.z-cup.z-nestedPinOffsetMm)>40) piece.stackOn=undefined
+      }
+      if(!canGrab)continue
+      const height=piece.horizontal?40:82.5
+      if(piece.z+height<liftMm+49||piece.z-height>liftMm+99)continue
+      const dx=piece.x-this.pose.x,dy=piece.y-this.pose.y
+      const forward=dx*sin+dy*cos,lateral=dx*cos-dy*sin
+      if(forward<tipY-28||forward>tipY+rollerRadius+42||Math.abs(lateral)>armX-rollerRadius+20)continue
+      const distance=Math.hypot(lateral,forward-gripY)+(piece.stackOn?25:0)
+      if(distance<candidateDistance){candidate=piece;candidateDistance=distance}
+    }
+    if (candidate) {
+      const nested=candidate.kind==='cup'?this.pieces.find(p=>p.stackOn===candidate.id):undefined
+      candidate.stackOn=undefined
+      candidate.goal=undefined
+      for(const piece of nested?[candidate,nested]:[candidate]){
+        piece.held=true
+        this.bodies.get(piece.id)!.setEnabled(false)
+      }
+    }
+  }
+  dispose() { this.forceEvents?.free(); this.forceEvents=undefined; this.world?.free(); this.world = undefined; this.robot = undefined }
+}

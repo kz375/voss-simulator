@@ -1,0 +1,236 @@
+import { routeSteps, type Program, type Scalar } from './blocks'
+import type { PreloadAlliance } from './collision'
+import { partialScore, type Layout, type Piece } from './field'
+import { defaultProfile, fieldToLocal, isV32Source, midpoint, origin, v32, type Pose, type Profile } from './model'
+import { Hardware, preparePhysics, type PhysicsMode, type SampleMotor } from './plant'
+import { Runtime, type Log, type Task } from './runtime'
+import {referenceProgram,type ReferenceCase} from './reference'
+
+export const DT = 0.005 // 200 Hz, preserves the 15/25 ms controller cadence.
+export const SIM_VERSION = '0.1.3'
+export type RunMode = 'competition' | 'diagnostic' | 'driver'
+export type Options = {
+  mode: RunMode; physics: PhysicsMode; layout: Layout; profile: Profile; start: Pose;
+  crazy: boolean; overrides: Record<string, number>; record: boolean; seed: number; source: 'source' | 'experiment' | 'reference'; referenceCase: ReferenceCase
+}
+export const defaults: Options = {
+  mode: 'competition', physics: 'physics', layout: 'relative', profile: defaultProfile, start: origin,
+  crazy: false, overrides: {}, record: true, seed: 32, source: 'source', referenceCase:'full',
+}
+export function v32PreloadAlliance(options: Options, hash: string | undefined): PreloadAlliance | undefined {
+  if(!isV32Source(hash)||options.mode==='driver'||options.physics!=='physics'||options.layout==='relative'||
+    (options.source==='reference'&&options.referenceCase!=='full'))return undefined
+  return options.layout==='match'&&options.start.x>0?'blue':'red'
+}
+export type Frame = {
+  time: number; pose: Pose; local: Pose; odom: Pose; distance: number; speed: number; headingRate: number; progress: number;
+  step: number; lift: number; bumper: boolean; inertia: number; mode: string; error: number;
+  headingError: number; target: number; headingTarget: number; left: number; right: number;
+  proportional: number | null; derivative: number | null; trim: number | null; arcSegment: number;
+  motors: Record<string, SampleMotor>; pieces: Piece[]; block: string; procedure: string;
+  motorOwners: Record<string, number>; vars: Record<string, Scalar>; logCount: number;
+}
+export type Replay = {
+  version: string; hash: string; program: string; options: Options; duration: number; frames: Frame[];
+  steps: { step: number; start: number; end?: number; cancelled?: boolean }[]; completed: boolean; status: string;
+  collisions: Hardware['collisions']; logs: Log[]; tasks: Task[]; score: ReturnType<typeof partialScore>;
+  reason: string; wallS: number; final: Frame;
+}
+
+export class Simulation {
+  options: Options
+  hardware: Hardware
+  runtime: Runtime
+  tick = 0
+  phaseTick = 0
+  frames: Frame[] = []
+  finished = false
+  status = '就绪'
+  reason = ''
+  odom: Pose = { x: 0, y: 0, heading: 0 }
+  private left0 = 0
+  private right0 = 0
+  private yaw0 = 0
+  private lastDistance = 0
+  private collisionFrames = 0
+  private speed = 0
+  private current?: Frame
+  private wallStart = performance.now()
+  private initialize() {
+    this.runtime.boot()
+    for (let i = 0; i < 400; i++) {
+      this.runtime.tick(i * DT, -1)
+      if (this.runtime.errored) throw new Error(this.runtime.fatal)
+      this.hardware.update(DT, (i + 1) * DT, -1)
+    }
+    this.tick = 400
+    const preload=v32PreloadAlliance(this.options,this.program.hash)
+    if(preload)this.hardware.loadPreload(preload)
+    this.runtime.startStage(this.options.mode === 'driver' ? 'driver' : 'auto', this.tick * DT)
+    if (this.options.mode === 'driver') this.status = 'Driver'
+    else this.status = '运行中'
+    const sides = this.hardware.encoderSides()
+    this.left0 = sides.left; this.right0 = sides.right
+    this.yaw0 = this.hardware.rotation(this.tick * DT)
+    this.hardware.groundDistanceMm = 0
+    this.capture()
+  }
+  static async create(program: Program, options: Partial<Options> = {}) {
+    const configuration = { ...defaults, ...options }
+    if (configuration.physics === 'physics') await preparePhysics()
+    if (configuration.source === 'reference' && configuration.mode === 'driver') throw new Error('Driver 请使用导入源码执行')
+    return new Simulation(configuration.source==='reference'?referenceProgram(program,configuration.referenceCase):program, configuration)
+  }
+  constructor(readonly program: Program, options: Options) {
+    if (program.issues.length) throw new Error('导入程序包含不受支持的功能 · ' + program.issues[0].reason)
+    this.options = structuredClone(options)
+    this.hardware = new Hardware(this.options.profile, this.options.start, this.options.physics, this.options.layout, program.motors)
+    this.runtime = new Runtime(program, this.hardware, routeSteps(program), { crazy: options.crazy, overrides: options.overrides })
+    try { this.initialize() } catch (error) { this.dispose(); throw error }
+  }
+  get time() { return this.phaseTick * DT }
+  get frame(): Frame { return this.snapshot() }
+  step(count = 1) {
+    for (let i = 0; !this.finished && i < count; i++) {
+      this.runtime.tick(this.tick * DT, this.time)
+      if (this.runtime.errored) { this.stop('执行错误', this.runtime.fatal); break }
+      if (this.runtime.pauseRequested) { this.capture(); break }
+      if (this.options.mode === 'diagnostic' && this.runtime.completed) { this.stop('路线已执行', 'Autonomous 入口已返回'); break }
+      const previousCollisions = this.hardware.collisions.length
+      this.hardware.update(DT, (this.tick + 1) * DT, this.time + DT)
+      const collisionFrame = previousCollisions !== this.hardware.collisions.length && this.collisionFrames < 128
+      if (collisionFrame) this.collisionFrames++
+      this.tick++; this.phaseTick++
+      if (this.phaseTick % 5 === 0) {
+        const s = this.hardware.encoderSides()
+        const scale = v32.hardware.controllerMmPerTurn.value
+        const travel = (s.left - this.left0 + s.right - this.right0) * scale / 2
+        this.odom = midpoint(this.odom, travel, this.hardware.rotation(this.tick * DT) - this.yaw0)
+        this.left0 = s.left; this.right0 = s.right
+      }
+      this.speed = (this.hardware.groundDistanceMm - this.lastDistance) / DT
+      this.lastDistance = this.hardware.groundDistanceMm
+      if (this.options.record && (this.phaseTick % 10 === 0 || collisionFrame)) this.capture()
+      const cap = this.options.mode === 'competition' ? 15 : 90
+      if (this.phaseTick >= Math.round(cap / DT)) {
+        this.stop(this.options.mode === 'competition' ? '15 s 截止' : '达到运行预算', '阶段时间限制')
+      }
+    }
+  }
+  stop(status = '已停止', reason = '用户停止') {
+    if (this.finished) return
+    this.finished = true
+    this.status = status
+    this.reason = reason
+    this.runtime.autoTime = this.time
+    this.runtime.cancel(reason)
+    this.capture()
+  }
+  private capture() {
+    this.current = this.snapshot()
+    if (this.options.record) {
+      if (this.frames.at(-1)?.time === this.time) this.frames[this.frames.length - 1] = this.current
+      else this.frames.push(this.current)
+    }
+  }
+  private snapshot(): Frame {
+    const h = this.hardware, r = this.runtime
+    const g = (name: string) => Number(r.get(name)) || 0
+    const isArc = Boolean(g('arcBusy') || (r.currentProcedure.startsWith('ArcPathRun') && g('arcResult') === 0 && g('arcTotal')))
+    const isTurn = !isArc && (r.currentProcedure.includes('Turn') || g('pidBusy') && g('pidMode') === 0)
+    const drive = isArc ? 'AR' : isTurn ? 'TN' : 'DR'
+    const leftMotor = h.motor('PIDLeft2'), rightMotor = h.motor('PIDRight11')
+    const source = Object.fromEntries(['pidTravel','pidErr','pidYawNow','pidTarget','routeTarget','arcS','arcSeg','arcTotal','arcResult','pidResult','elevatorTarget','elevatorState','intakeRequest','andFailed','andConflict','crazyStamp','stageStart','pidArmed','poseX','poseY'].map(name => [name, r.get(name)]))
+    const progress = isArc ? g('arcS') : g('pidTravel')
+    const headingTarget = isArc ? g('arcHd') : g('routeTarget')
+    const target = isArc ? g('arcTotal') : r.logs.at(-1)?.tag === 'DR' && !g('pidBusy') ? Number(r.logs.at(-1)?.target) : g('pidTravel') + g('error')
+    const error = isArc ? target - progress : g('error')
+    const p = { ...h.pose }
+    return {
+      time: this.time, pose: p, local: fieldToLocal(p, this.options.start), odom: { ...this.odom },
+      distance: h.groundDistanceMm, speed: this.speed, headingRate: h.angularDegS, progress,
+      step: r.currentStep, lift: h.lift, bumper: h.bumper, inertia: h.rotation(this.tick * DT), mode: drive,
+      error, headingError: headingTarget - h.rotation(this.tick * DT), target, headingTarget,
+      left: -leftMotor.command, right: rightMotor.command, proportional: !isArc && g('pidBusy') ? g('pidKp') * g('error') : null, derivative: !isArc && g('pidBusy') ? g('pidKd') * g('derivative') : null,
+      trim: r.names.has('pidTrim') ? g('pidTrim') : null, arcSegment: g('arcSeg'),
+      motors: Object.fromEntries([...h.motors].map(([key, m]) => [key, m.sample()])),
+      pieces: h.pieces.map(piece => ({ ...piece })), block: r.currentBlock, procedure: r.currentProcedure,
+      motorOwners: Object.fromEntries(r.resources), vars: source, logCount: r.logs.length,
+    }
+  }
+  result(): Replay {
+    const final = this.current ?? this.snapshot()
+    return {
+      version: SIM_VERSION, hash: this.program.hash, program: this.program.name, options: this.options,
+      duration: this.time, frames: this.frames, steps: [...this.runtime.steps.entries()].map(([step, value]) => ({ step, ...value })),
+      completed: this.runtime.completed, status: this.status, collisions: this.hardware.collisions,
+      logs: this.runtime.logs, tasks: this.runtime.tasks, score: partialScore(this.hardware.pieces, this.options.layout),
+      reason: this.reason, wallS: (performance.now() - this.wallStart) / 1000, final,
+    }
+  }
+  dispose() { this.hardware.dispose() }
+}
+
+export async function headless(program: Program, options: Partial<Options> = {}): Promise<Replay> {
+  const s = await Simulation.create(program, options)
+  try {
+    while (!s.finished) s.step(200)
+    return s.result()
+  } finally { s.dispose() }
+}
+
+export function rangeFor(seed: number) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+export const variability = {
+  startMm: 45, headingDeg: 3, batteryVolts: 0.45, efficiency: 0.035, traction: 0.035,
+  driftDegS: 0.15, liftRps: 0.09, intakeRps: 0.12, ratchetTurns: 0.025,
+}
+export function perturb(options: Options, seed: number): Options {
+  const rand = rangeFor(seed)
+  const delta = (n: number) => (rand() * 2 - 1) * n
+  const p = options.profile, start = options.start
+  return {
+    ...options, seed, record: false,
+    start: { x: start.x + delta(variability.startMm), y: start.y + delta(variability.startMm), heading: start.heading + delta(variability.headingDeg) },
+    profile: {
+      ...p, batteryVolts: p.batteryVolts + delta(variability.batteryVolts),
+      leftEfficiency: p.leftEfficiency + delta(variability.efficiency), rightEfficiency: p.rightEfficiency + delta(variability.efficiency),
+      traction: Math.max(0.01, Math.min(1, p.traction + delta(variability.traction))), inertialDriftDegS: p.inertialDriftDegS + delta(variability.driftDegS),
+      liftRps: Math.max(0.01, p.liftRps + delta(variability.liftRps)), intakeRps: Math.max(0.01, p.intakeRps + delta(variability.intakeRps)),
+      ratchetTurns: Math.max(0, p.ratchetTurns + delta(variability.ratchetTurns)),
+    },
+  }
+}
+export type BatchRow = { seed: number; duration: number; failures: number; completed: boolean; collisions: number; endError: number; score: Replay['score']; status: string; reasons: string[] }
+export async function batch(program: Program, options: Options, count: number, notify?: (row: BatchRow) => void) {
+  const rows: BatchRow[] = []
+  for (let i = 0; i < Math.min(500, Math.max(1, Math.trunc(count))); i++) {
+    const seed = (options.seed + i) >>> 0
+    const r = await headless(program, perturb(options, seed))
+    const row = { seed, duration: r.duration, failures: r.logs.filter(l => l.code < 0).length, collisions: r.collisions.length,
+      completed: r.completed, endError: Math.hypot(r.final.local.x - r.final.odom.x, r.final.local.y - r.final.odom.y),
+      score: r.score, status: r.status, reasons: r.logs.filter(l => l.code < 0).map(l => l.tag + ' ' + l.code) }
+    rows.push(row)
+    notify?.(row)
+  }
+  return rows
+}
+export function batchStats(rows: BatchRow[]) {
+  const sorted = rows.map(r => r.duration).sort((a,b) => a-b)
+  if (!rows.length) return undefined
+  const n = rows.length
+  const failureReasons: Record<string, number> = {}
+  for (const row of rows) for (const reason of row.reasons) failureReasons[reason] = (failureReasons[reason] ?? 0) + 1
+  return {
+    mean: sorted.reduce((a,b) => a+b, 0) / n, median: (sorted[Math.floor((n - 1) / 2)] + sorted[Math.ceil((n - 1) / 2)]) / 2,
+    p95: sorted[Math.ceil(n * .95) - 1], max: sorted.at(-1)!, completed: rows.filter(r => r.completed && r.duration <= 15).length / n,
+    collisionRate: rows.filter(r => r.collisions > 0).length / n, success: rows.filter(r => r.completed && !r.failures).length / n,
+    worst: [...rows].sort((a,b) => Number(a.completed) - Number(b.completed) || b.failures - a.failures || b.collisions - a.collisions || b.duration - a.duration || b.endError - a.endError)[0],
+    failureReasons,
+  }
+}

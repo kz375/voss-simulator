@@ -1,0 +1,211 @@
+import { DOMParser } from '@xmldom/xmldom'
+import { motors as v32Motors, type MotorSpec } from './model'
+
+export type Scalar = number | string | boolean
+export type Block = {
+  id: string; type: string; disabled: boolean; field: Record<string, string>; fieldId: Record<string, string>;
+  mutation: Record<string, string>; value: Record<string, Block | undefined>;
+  statement: Record<string, Block | undefined>; next?: Block
+}
+export type Procedure = { id: string; name: string; args: string[]; body?: Block }
+export type Device = { name: string; port: number[]; type: string; settings: Record<string, string> }
+export type Issue = { id: string; type: string; owner: string; reason: string }
+export type Program = {
+  name: string; hash: string; format: string; version: string; kind: 'blocks' | 'python';
+  devices: Device[]; motors: MotorSpec[]; variables: Record<string, string>;
+  procedures: Record<string, Procedure>; events: Block[]; route?: Block;
+  issues: Issue[]; counts: { active: number; disabled: number; supported: number };
+  fingerprints: Record<string, string>;
+}
+const MAX_IMPORT = 5 * 1024 * 1024
+const MAX_BLOCKS = 48000
+const known = new Set(`
+math_number math_number_string math_positive_number math_whole_number text comment_text argument_reporter_number
+procedures_call
+v5_variables_variable v5_variables_set_variable
+v5_operator_comparison v5_operator_math v5_operator_and_or v5_operator_not v5_operator_function v5_operator_join v5_operator_round
+v5_control_break v5_control_forever v5_control_if_then v5_control_if_then_else v5_control_if_elseif_else v5_control_repeat v5_control_wait
+v5_events_when_started v5_events_when_autonomous v5_events_when_driver v5_events_when_broadcasted v5_events_when_bumper
+v5_events_when_brain_screen v5_events_broadcast
+v5_motion_set_motor_velocity v5_motion_set_motor_stopping v5_motion_set_motor_timeout v5_motion_set_motor_torque v5_motion_spin
+v5_motion_spin_at_voltage v5_motion_spin_for v5_motion_stop_motor
+v5_sensing_position_of_motor v5_sensing_velocity_of_motor v5_sensing_temperature_of_motor v5_sensing_motor_is_done
+v5_sensing_pressing_controller v5_sensing_position_of_controller v5_sensing_pressing_bumper
+v5_sensing_calibrate_gyro v5_sensing_rotation_of_gyro v5_sensing_timer_value
+v5_sensing_distance_object_distance v5_sensing_distance_found_object
+v5_sensing_gps_position v5_sensing_gps_heading v5_sensing_gps_signal_quality
+v5_sensing_optical_set_light_power v5_sensing_optical_found_object v5_sensing_optical_hue v5_sensing_optical_brightness
+v5_other_comment v5_console_print v5_screen_print v5_screen_set_cursor v5_screen_set_font v5_screen_clear_all_rows`.trim().split(/\s+/))
+const children = (el: Element) => Array.from(el.childNodes).filter((n): n is Element => n.nodeType === 1)
+const element = (el: Element, name: string) => children(el).find(n => n.localName === name)
+const attributes = (el?: Element) => Object.fromEntries(Array.from(el?.attributes ?? []).map(a => [a.name, a.value]))
+const attr = (el: Element, key: string) => el.getAttribute(key) ?? ''
+function list(value = '[]'): string[] {
+  const items: unknown = JSON.parse(value)
+  if (!Array.isArray(items) || items.length > 64 || items.some(x => typeof x !== 'string')) throw new Error('My Block 参数格式无效')
+  return items
+}
+export const procedureIds = (b: Block) => list(b.mutation.argumentids)
+export const blockLabel = (b: Block) => (b.mutation.proccode ?? b.type).split(' %')[0]
+
+export async function sha256(bytes: Uint8Array<ArrayBuffer>) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('')
+}
+export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'program.v5blocks'): Promise<Program> {
+  if (bytes.byteLength > MAX_IMPORT || !bytes.byteLength) throw new Error('文件为空或超过 5 MiB')
+  const raw: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  if (!raw || typeof raw !== 'object') throw new Error('VEXcode 项目 JSON 无效')
+  const obj = raw as Record<string, unknown>
+  if (obj.mode !== 'Blocks' || obj.platform !== 'V5' || typeof obj.workspace !== 'string' ||
+      !Array.isArray(obj.robotConfig) || obj.robotConfig.length > 80 || !/^2\.\d+\.\d+$/.test(String(obj.fileFormat))) {
+    throw new Error('需要 VEXcode V5 Blocks 2.x JSON 工程')
+  }
+  if (/<!\s*(DOCTYPE|ENTITY)/i.test(obj.workspace)) throw new Error('不接受带 DTD 或自定义实体的 XML')
+  const xml = new DOMParser({ onError: (level, message) => { if (level !== 'warning') throw new Error(message) } }).parseFromString(obj.workspace, 'application/xml')
+  const root = xml.documentElement as unknown as Element
+  if (!root || root.localName !== 'xml') throw new Error('Blockly 工作区 XML 无效')
+  const devices: Device[] = obj.robotConfig.map((item: Record<string, unknown>) => {
+    if (!item || typeof item.name !== 'string' || !Array.isArray(item.port) || typeof item.deviceType !== 'string' || item.port.some(p => !Number.isInteger(p) || p < 1 || p > 21)) {
+      throw new Error('设备配置无效')
+    }
+    const setting = item.setting && typeof item.setting === 'object' ? item.setting : {}
+    return { name: item.name, port: item.port as number[], type: item.deviceType, settings: Object.fromEntries(Object.entries(setting).map(([key, val]) => [key, String(val)])) }
+  })
+  const sensorTypes = { DISTANCE:'Distance', GPS:'GPS', OPTICAL:'Optical' } as const
+  const motorSpecs: MotorSpec[] = devices.filter(d => d.type === 'Motor').map(d => {
+    const original = v32Motors.find(m => m.name === d.name)
+    const gear = { ratio6_1: 600, ratio18_1: 200, ratio36_1: 100 }[d.settings.gear]
+    if (!gear || !d.port.length) throw new Error('齿轮箱配置无效 · ' + d.name)
+    return { name: d.name, port: d.port[0], rpm: gear, reverse: d.settings.reversed === 'true', resource: original?.resource ?? 'Aux', sign: original?.sign ?? 1 }
+  })
+  if (new Set(motorSpecs.map(m => m.name)).size !== motorSpecs.length ||
+      new Set(motorSpecs.map(m => m.port)).size !== motorSpecs.length) throw new Error('电机名称或端口重复')
+  const variables = Object.fromEntries(children(element(root, 'variables') ?? root).filter(e => e.localName === 'variable').map(e => [attr(e, 'id'), e.textContent ?? '']))
+  const procedures: Record<string, Procedure> = Object.create(null)
+  const fingerprints: Record<string, string> = Object.create(null)
+  const events: Block[] = []
+  const issues: Issue[] = []
+  const counts = { active: 0, disabled: 0, supported: 0 }
+  let decoded = 0
+  const input = (el: Element) => element(el, 'block') ?? element(el, 'shadow')
+  function decode(el: Element, inherited = false, depth = 0): Block {
+    if (++decoded > MAX_BLOCKS || depth > 320) throw new Error('Blockly 工作区超出执行规格')
+    const id = attr(el, 'id') || '@' + decoded
+    const b: Block = {
+      id, type: attr(el, 'type'), disabled: inherited || attr(el, 'disabled') === 'true',
+      field: Object.create(null), fieldId: Object.create(null), mutation: {}, value: Object.create(null), statement: Object.create(null),
+    }
+    for (const child of children(el)) {
+      const name = attr(child, 'name')
+      switch (child.localName) {
+        case 'field': b.field[name] = child.textContent ?? ''; b.fieldId[name] = attr(child, 'id'); break
+        case 'mutation': b.mutation = attributes(child); break
+        case 'value':
+        case 'statement': {
+          const value = input(child)
+          if (value) (child.localName === 'value' ? b.value : b.statement)[name] = decode(value, b.disabled, depth + 1)
+          break
+        }
+        case 'next': {
+          const n = input(child)
+          if (n) b.next = decode(n, inherited, depth + 1)
+        }
+      }
+    }
+    fingerprints[id] = JSON.stringify([b.type, b.disabled, b.field, b.mutation, Object.values(b.value).map(x => x?.id), Object.values(b.statement).map(x => x?.id), b.next?.id])
+    return b
+  }
+
+  for (const el of children(root).filter(e => e.localName === 'block')) {
+    const type = attr(el, 'type')
+    if (type === 'procedures_definition') {
+      if (attr(el, 'disabled') === 'true') continue
+      const section = element(el, 'statement')
+      const proto = section && input(section)
+      const mutation = attributes(proto && element(proto, 'mutation'))
+      const id = mutation.proceduredefid
+      if (!id || Object.hasOwn(procedures, id)) throw new Error('My Block 定义缺失或重复')
+      const next = element(el, 'next')
+      const first = next && input(next)
+      procedures[id] = { id, name: mutation.proccode, args: list(mutation.argumentids), body: first && decode(first) }
+    } else if (type.startsWith('v5_events_when_')) {
+      events.push(decode(el))
+    }
+  }
+  // Detached stacks are present in V32's workspace but are never launched by VEXcode.
+  const route = events.filter(e => !e.disabled && e.type === 'v5_events_when_autonomous')
+    .sort((a, b) => routeWeight(b.next) - routeWeight(a.next))[0]
+  const seen = new Set<Block>(), visited = new Set<string>()
+  const requiredDrivers = new Set(v32Motors.filter(m => m.resource !== 'Aux').map(m => m.name))
+  for (const name of requiredDrivers) {
+    if (!motorSpecs.some(m => m.name === name)) issues.push({ id: name, type: 'device', owner: 'V32', reason: '缺少当前 V32 机构映射需要的电机' })
+  }
+  function visit(node: Block | undefined, owner: string) {
+    for (let b = node; b; b = b.next) {
+      if (seen.has(b)) return
+      seen.add(b)
+      if (b.disabled) { counts.disabled++; continue }
+      counts.active++
+      let reason = ''
+      if (!known.has(b.type)) reason = '积木类型未实现'
+      if (b.type === 'procedures_call') {
+        const id = b.mutation.proceduredefid
+        if (!procedures[id]) reason = '找不到对应的 My Block'
+        else if (!visited.has(id)) { visited.add(id); visit(procedures[id].body, procedures[id].name) }
+        list(b.mutation.argumentids)
+      }
+      if (b.field.MOTOR && !motorSpecs.some(m => m.name === b!.field.MOTOR)) reason = '电机名称不在工程设备表中'
+      const lengthReading = b.type === 'v5_sensing_distance_object_distance' || b.type === 'v5_sensing_gps_position'
+      const units = lengthReading ? ['mm','in'] : ['pct','rpm','rev','deg','dps']
+      if ((lengthReading || b.field.UNITS) && !units.includes(b.field.UNITS)) reason = '单位未实现'
+      if (b.type === 'v5_sensing_gps_position' && !['X','Y'].includes(b.field.POSITION)) reason = 'GPS 位置轴未实现'
+      for (const [field,type] of Object.entries(sensorTypes)) {
+        if (b.type.startsWith('v5_sensing_'+field.toLowerCase()+'_') &&
+            !devices.some(d=>d.name===b!.field[field] && d.type===type)) reason = '传感器不在工程设备表中 · ' + type
+      }
+      if (b.field.DIRECTION && !['fwd', 'rev'].includes(b.field.DIRECTION)) reason = '方向未实现'
+      if (b.field.GYRO && (b.field.GYRO !== 'Inertial1' || !devices.some(d => d.name === 'Inertial1' && d.type === 'Inertial'))) reason = '当前物理模型只绑定 Inertial1'
+      if (b.field.BUMPER && (b.field.BUMPER !== 'LiftBumper' || !devices.some(d => d.name === 'LiftBumper' && d.type === 'Bumper'))) reason = '当前物理模型只绑定 LiftBumper'
+      if (reason) issues.push({ id: b.id, type: b.type, owner, reason })
+      else counts.supported++
+      for (const child of [...Object.values(b.statement), ...Object.values(b.value)]) visit(child, owner)
+    }
+  }
+  for (const e of events) visit(e, e.type)
+  if (!route) issues.push({ id: '', type: 'entrypoint', owner: name, reason: '没有启用的 Autonomous 入口' })
+  return { name, hash: await sha256(bytes), format: String(obj.fileFormat), version: String(obj.appVersion ?? ''), kind: 'blocks', devices, motors: motorSpecs, variables, procedures, events, route, issues, counts, fingerprints }
+}
+function routeWeight(b?: Block) {
+  let count = 0
+  for (; b; b = b.next) if (!b.disabled && b.type === 'procedures_call') count++
+  return count
+}
+export function routeSteps(program: Program) {
+  const map = new Map<string, { step: number; end: boolean; label: string }>()
+  let step = 0
+  let group = false
+  let label = ''
+  for (let b = program.route?.next; b; b = b.next) {
+    if (b.disabled || b.type !== 'procedures_call') continue
+    const name = blockLabel(b)
+    if (name === 'AndStart') {
+      group = true; step++; label = 'AND'
+    } else if (!group) {
+      step++; label = name
+    }
+    map.set(b.id, { step, label, end: !group || name === 'AndEnd' })
+    if (name === 'AndEnd') group = false
+  }
+  return map
+}
+export function diffPrograms(a: Program, b: Program) {
+  const left = Object.keys(a.fingerprints), right = Object.keys(b.fingerprints)
+  return {
+    added: right.filter(id => !Object.hasOwn(a.fingerprints, id)).length,
+    removed: left.filter(id => !Object.hasOwn(b.fingerprints, id)).length,
+    changed: right.filter(id => Object.hasOwn(a.fingerprints, id) && a.fingerprints[id] !== b.fingerprints[id]).length,
+    devicesChanged: JSON.stringify(a.devices) !== JSON.stringify(b.devices),
+    proceduresAdded: Object.keys(b.procedures).filter(id => !Object.hasOwn(a.procedures, id)).map(id => b.procedures[id].name),
+    proceduresRemoved: Object.keys(a.procedures).filter(id => !Object.hasOwn(b.procedures, id)).map(id => a.procedures[id].name),
+  }
+}

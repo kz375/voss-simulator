@@ -1,0 +1,134 @@
+import data from '../data/v32.json'
+
+export const v32 = data
+export const isV32Source = (hash: string | undefined) => hash===v32.sources.blocks || hash===v32.sources.legacyBlocks
+export const DEG = Math.PI / 180
+export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
+export const feet = (ft: number, mm: number) => ft * 304.8 + mm
+export const arcLimit = (radius: number, crazy: boolean) =>
+  Math.sqrt((crazy ? v32.reference.crazy.arcLat : v32.reference.normal.arcLat) * radius) / 15
+export const legalRadius = (radius: number) =>
+  radius > v32.hardware.arcTrackMm.value / 2 && radius < v32.reference.arc.radiusUpperMm
+
+export type Pose = { x: number; y: number; heading: number }
+export type MotorSpec = { name: string; port: number; rpm: number; reverse: boolean; resource: string; sign: number }
+export const motors: MotorSpec[] = v32.devices.map(([name, port, rpm, reverse, resource, sign]) => ({
+  name: String(name), port: Number(port), rpm: Number(rpm), reverse: Boolean(reverse), resource: String(resource), sign: Number(sign),
+}))
+export type Profile = typeof defaultProfile
+export const defaultProfile = {
+  name: 'Override V32',
+  lengthMm: v32.hardware.lengthMm.value,
+  widthMm: v32.hardware.widthMm.value,
+  massKg: v32.hardware.massKg.value,
+  physicalTrackMm: v32.hardware.physicalTrackMm.value,
+  wheelbaseMm: v32.hardware.wheelbaseMm.value,
+  wheelDiameterMm: v32.hardware.wheelDiameterMm.value,
+  wheelRatio: v32.hardware.wheelRatio.value,
+  physicalMmPerTurn: v32.hardware.physicalMmPerTurn.value,
+  kinematicTrackMm: 377,
+  driveTauS: 0.085,
+  scrubRatio: 0.83,
+  traction: 0.95,
+  liftRps: 1.26,
+  intakeRps: 2.6,
+  ratchetTurns: 0.19,
+  liftTravelMmPerTurn: 145,
+  bottomSwitchTurns: 0.01,
+  batteryVolts: 12,
+  inertialDriftDegS: 0,
+  leftEfficiency: 1,
+  rightEfficiency: 1,
+}
+
+export function validateProfile(value: unknown): Profile {
+  if (typeof value !== 'object' || !value) throw new Error('Robot Profile 格式无效')
+  const profile = { ...defaultProfile, ...value }
+  for (const [key, v] of Object.entries(defaultProfile)) {
+    const field = profile[key as keyof Profile]
+    if (typeof v === 'number') {
+      if (typeof field !== 'number' || !Number.isFinite(field) || Math.abs(field) > 10000 ||
+          (field <= 0 && !['inertialDriftDegS', 'bottomSwitchTurns', 'ratchetTurns'].includes(key))) {
+        throw new Error('Robot Profile 参数无效 · ' + key)
+      }
+    }
+  }
+  if (typeof profile.name !== 'string' || profile.name.length > 80 || profile.lengthMm > 1800 || profile.widthMm > 1800 ||
+      profile.wheelbaseMm > profile.lengthMm || profile.physicalTrackMm > profile.widthMm ||
+      profile.traction > 1 || profile.scrubRatio > 1 || profile.bottomSwitchTurns < 0 || profile.ratchetTurns < 0) {
+    throw new Error('Robot Profile 的名称、尺寸或物理系数超出范围')
+  }
+  return Object.fromEntries(Object.keys(defaultProfile).map(key => [key, profile[key as keyof Profile]])) as Profile
+}
+
+export function midpoint(p: Pose, distance: number, heading: number): Pose {
+  const rad = (p.heading + heading) / 2 * DEG
+  return { x: p.x + distance * Math.sin(rad), y: p.y + distance * Math.cos(rad), heading }
+}
+export function localToField(local: Pose, start: Pose): Pose {
+  const a = start.heading * DEG
+  return {
+    x: start.x + local.x * Math.cos(a) + local.y * Math.sin(a),
+    y: start.y - local.x * Math.sin(a) + local.y * Math.cos(a),
+    heading: start.heading + local.heading,
+  }
+}
+export function fieldToLocal(field: Pose, start: Pose): Pose {
+  return localToField({ x: field.x - start.x, y: field.y - start.y, heading: field.heading }, { x: 0, y: 0, heading: -start.heading })
+}
+export const origin = { x: -885, y: -790, heading: 0 }
+export const firstStackCheckStart = { x:-1320, y:0, heading:90 }
+export const competitionStackCheckStart = {...firstStackCheckStart,heading:93}
+export const legacyRoute = {...v32.route,arcStep:0}
+export function routeForSource(hash: string | undefined) {
+  if (hash===v32.sources.blocks) return v32.competitionRoute
+  if (hash===v32.sources.legacyBlocks) return legacyRoute
+}
+type RouteGeometry = Pick<typeof legacyRoute,'steps'|'arcStep'|'arcSegments'>
+export function idealRoute(route: RouteGeometry = legacyRoute): { path: Pose[]; ends: Pose[] } {
+  const path: Pose[] = [{ x: 0, y: 0, heading: 0 }]
+  const ends: Pose[] = []
+  const add = (length: number, turn: number) => {
+    const p = path.at(-1)!
+    const slices = Math.max(1, Math.ceil(Math.max(Math.abs(length) / 10, Math.abs(turn) / 3)))
+    for (let i = 1; i <= slices; i++) {
+      const f = i / slices
+      if (!turn) path.push(midpoint(p, length * f, p.heading))
+      else {
+        const a = p.heading * DEG, b = (p.heading + turn * f) * DEG
+        const rad = length / (turn * DEG)
+        path.push({ x: p.x + rad * (Math.cos(a) - Math.cos(b)), y: p.y + rad * (Math.sin(b) - Math.sin(a)), heading: p.heading + turn * f })
+      }
+    }
+  }
+  for (const [i, [, distance, turn]] of route.steps.entries()) {
+    if (i === route.arcStep) for (const s of route.arcSegments) add(s.lengthMm, s.turnDeg)
+    else add(Number(distance), Number(turn))
+    ends.push(path.at(-1)!)
+  }
+  return { path, ends }
+}
+
+export function fitTiming(points: number[][]) {
+  const n = points.length
+  if (n < 2 || points.some(row=>row.length!==2||row.some(n=>!Number.isFinite(n)||n<=0))) {
+    throw new Error('至少需要两组正值转数和秒数，每行两列')
+  }
+  const meanX = points.reduce((sum, [x]) => sum + x, 0) / n
+  const meanY = points.reduce((sum, [, y]) => sum + y, 0) / n
+  const xx = points.reduce((sum, [x]) => sum + (x - meanX) ** 2, 0)
+  if (!xx) throw new Error('拟合至少需要两个不同距离')
+  let secondsPerTurn = points.reduce((sum, [x, y]) => sum + (x - meanX) * (y - meanY), 0) / xx
+  let offsetS = meanY - secondsPerTurn * meanX
+  if (offsetS < 0) {
+    offsetS = 0
+    secondsPerTurn = points.reduce((sum, [x, y]) => sum + x * y, 0) / points.reduce((sum, [x]) => sum + x * x, 0)
+  }
+  if (!(secondsPerTurn > 0)) throw new Error('数据无法拟合正向机构速度')
+  const samples = points.map(([turns,seconds])=>{
+    const predictedS=turns*secondsPerTurn+offsetS
+    return {turns,seconds,predictedS,residualS:seconds-predictedS}
+  })
+  const rmseS=Math.sqrt(samples.reduce((sum,row)=>sum+row.residualS**2,0)/n)
+  return { turnsPerS:1/secondsPerTurn, offsetS, rmseS, count:n, samples }
+}
