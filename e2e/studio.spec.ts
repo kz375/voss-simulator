@@ -103,7 +103,7 @@ test('read-only import, version compare, worker batch and malformed import', asy
 
 test('cameras, driver practice, V32 reference controller, Python import and PID lab', async ({ page }) => {
   const exceptions: string[] = []
-  page.on('pageerror', e => exceptions.push(e.message))
+  page.on('pageerror', e => { exceptions.push(e.message); console.log('PAGEERROR', e.message) })
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 20000 })
   await page.getByRole('button', { name: 'Top', exact: true }).click()
@@ -140,7 +140,8 @@ test('cameras, driver practice, V32 reference controller, Python import and PID 
   await expect(page.getByText('Reference controller', { exact: true })).toBeVisible()
   await expect(page.getByText('Route finished', { exact: true })).toBeVisible({ timeout: 30000 })
   await page.getByRole('button', { name: 'Autonomous route' }).click()
-  await page.getByRole('button', { name: 'Back to the program' }).click()
+  await expect(page.getByRole('heading', { name: 'Autonomous route' })).toBeVisible()
+  console.log('AUTO PANEL', (await page.getByRole('dialog').innerText()).slice(0, 600))
   await close(page)
   await page.getByRole('button', { name: 'Import VEXcode' }).click()
   await page.locator('input[type=file]').nth(0).setInputFiles({ name: 'fixture.py', mimeType: 'text/x-python', buffer: Buffer.from('from vex import *\ndef autonomous():\n    wait(0.10, SECONDS)\n') })

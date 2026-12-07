@@ -223,7 +223,8 @@ export function useStudio(){
       if(file.size>5*1024*1024)throw new Error('Project is larger than 5 MiB')
       const bytes=new Uint8Array(await file.arrayBuffer())
       const program=await parseProgram(bytes,projectName(file.name))
-      if(compare)setOther({program,bytes});else {reset();setSource({program,bytes});setPanel('import');setTiming(undefined);setBench(undefined);setRealSim(undefined)}
+      // A newly loaded program runs as itself, not through the V32 reference controller.
+      if(compare)setOther({program,bytes});else {reset();setSource({program,bytes});setOptions(o=>o.source==='reference'?{...o,source:'source'}:o);setPanel('import');setTiming(undefined);setBench(undefined);setRealSim(undefined)}
       setToast(program.name+' loaded (read-only)')
     }catch(e){setError(setText(e))}
   }
