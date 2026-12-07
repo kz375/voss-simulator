@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import { DEG, clamp, localToField, midpoint, motors, type MotorSpec, type Pose, type Profile } from './model'
-import { goalSeatOffset, goals, halfField, wall, nestedPinOffsetMm, startingPieces, type Layout, type Piece } from './field'
+import { goalSeatOffset, goals, halfField, nestedPinOffsetMm, startingPieces, type Layout, type Piece } from './field'
 import { chassisHeight, convexSections, createPreloadPin, fieldFixtures, fieldMaterial, intakeGeometry, intakeHeldHeight, pieceOrientation, pieceShapes, robotFixtures, type Collision, type Fixture, type PreloadAlliance, type Shape } from './collision'
 
 const gravity = 9.81
@@ -131,7 +131,7 @@ export class Hardware {
     if (shape.shape === 'box') return [R.ColliderDesc.cuboid(shape.width/2000, shape.height/2000, shape.length/2000)]
     return convexSections(shape).map(vertices => {
       const collider = R.ColliderDesc.convexHull(vertices)
-      if (!collider) throw new Error('碰撞几何无效')
+      if (!collider) throw new Error('Invalid collision geometry')
       return collider
     })
   }
@@ -141,7 +141,7 @@ export class Hardware {
   }
   private makeWorld() {
     const p = this.profile
-    if (!engine) throw new Error('Rapier 物理引擎还未初始化')
+    if (!engine) throw new Error('Rapier physics engine is not ready')
     const R = engine
     const world = this.world = new R.World({ x: 0, y: -gravity, z: 0 })
     world.createCollider(this.surface(R.ColliderDesc.cuboid(6, .03, 6).setTranslation(0, -.03, 0),fieldMaterial.foam))
@@ -174,7 +174,7 @@ export class Hardware {
     }
     this.robot = world.createRigidBody(desc)
     for (const fixture of robotFixtures(p, this.layout)) {
-      const base = fixture.id==='底盘'
+      const base = fixture.id==='Chassis'
       for (const part of this.colliders(fixture)) {
         const shape = this.surface(part,base?fieldMaterial.body:fieldMaterial.mechanism)
           .setTranslation(fixture.x/1000, (fixture.z-chassisHeight)/1000, -fixture.y/1000)
@@ -260,7 +260,7 @@ export class Hardware {
   }
   motor(name: string) {
     const motor = this.motors.get(name)
-    if (!motor) throw new Error('虚拟设备未配置 · ' + name)
+    if (!motor) throw new Error('Virtual device not configured · ' + name)
     return motor
   }
   encoderSides() {
@@ -278,23 +278,29 @@ export class Hardware {
     return hit ? {distanceMm:hit.timeOfImpact*1000,object:this.solid.get(hit.collider.handle)} : undefined
   }
   distanceMm(name: string) {
-    // The project uses Distance12 for forward clearance and labels Distance16 as side telemetry.
+    // Distance16 is the side sensor; any other distance sensor (Distance12) faces forward. Mounts come from the profile.
+    const p = this.profile
     const hit = name === 'Distance16'
-      ? this.sensorRay(this.profile.widthMm/2,0,130,90,2000)
-      : this.sensorRay(0,this.profile.lengthMm/2,130,0,2000)
+      ? this.sensorRay(p.sideDistX,p.sideDistY,p.sideDistZ,p.sideDistHeading,2000)
+      : this.sensorRay(p.frontDistX,p.frontDistY,p.frontDistZ,p.frontDistHeading,2000)
     return hit && Math.max(20,hit.distanceMm)
   }
+  /** GPS offsets configured in VEXcode (robot frame, mm and degrees). */
+  gpsConfig = { x: 0, y: 0, theta: 180 }
   gps() {
-    // The simulated feature tracks the chassis center in the field coordinate system.
-    const {x,y,heading} = this.pose
-    return {x,y,heading:(heading%360+360)%360,
-      quality:this.world && this.layout!=='relative' && Math.max(Math.abs(x),Math.abs(y))<halfField ? 100 : 0}
+    // VEXcode subtracts its configured offset to report the robot center. If the real mount differs, the
+    // difference shows up as a position/heading error that turns with the robot.
+    const p = this.profile, c = this.gpsConfig
+    const at = localToField({ x: p.gpsX - c.x, y: p.gpsY - c.y, heading: 0 }, this.pose)
+    const heading = this.pose.heading + (p.gpsHeading - c.theta)
+    return {x:at.x,y:at.y,heading:(heading%360+360)%360,
+      quality:this.world && this.layout!=='relative' && Math.max(Math.abs(at.x),Math.abs(at.y))<halfField ? 100 : 0}
   }
   setOpticalLight(name: string, pct: number) { this.opticalLights.set(name,clamp(pct,0,100)) }
   optical(name: string) {
     // Sample around the height of the Toggle face. The sensor's mount and response are estimates.
     const range = 100
-    const hit = this.sensorRay(0,this.profile.lengthMm/2,wall.height+31,0,range)
+    const hit = this.sensorRay(this.profile.opticalX,this.profile.opticalY,this.profile.opticalZ,0,range)
     if (!hit) return {found:false,hue:0,brightness:0}
     const piece = this.pieces.find(p=>p.id===hit.object)
     const color = piece?.color ?? (hit.object==='Toggle 2'?'red':hit.object?.startsWith('Toggle ')?'yellow':'neutral')

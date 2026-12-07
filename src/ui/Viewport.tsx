@@ -14,7 +14,8 @@ import { createCollisionOverlay } from './CollisionOverlay'
 import { defaultProfile, DEG, localToField, type Pose, type Profile } from '../core/model'
 import type { Frame, Options } from '../core/simulation'
 
-export type View = '3D' | '俯视' | '跟随' | '驾驶'
+export type View = 'orbit' | 'top' | 'follow' | 'drive'
+export type Quality = 'low' | 'medium' | 'high'
 export type StartPicker = 'position'|'heading'
 export type Layers = { planned: boolean; actual: boolean; odom: boolean; collider: boolean; objects: boolean; grid: boolean }
 export type Cad = { url: string; scale: number; yaw: number; height: number }
@@ -84,7 +85,7 @@ function makeLine(p:Pose[],color:number,dashed=false,z=8,width=1.9,alpha=1) {
   return route
 }
 type Props = {
-  options: Options; frame?: Frame; frames: Frame[]; overlay?: Frame[]; view: View; layers: Layers; quality: '低'|'中'|'高'; cameraCommand?: {type:'in'|'out'|'fit';serial:number};
+  options: Options; frame?: Frame; frames: Frame[]; overlay?: Frame[]; realPath?: Pose[]; view: View; layers: Layers; quality: Quality; cameraCommand?: {type:'in'|'out'|'fit';serial:number};
   cad?: Cad; collision?: Collision; onStart?: (p: Pose) => void; onMeasure?: (mm: number, deg: number) => void;
   mapRotation: number; pickingStart?: StartPicker; startHeading?: number; onPickStart?: (p: Pose) => void; openingPreload?: Piece; plan?: {path:Pose[];ends:Pose[]};
 }
@@ -104,7 +105,7 @@ export default function Viewport(props: Props) {
     const element = mount.current!
     let renderer: T.WebGLRenderer
     try { renderer = new T.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:false}) }
-    catch { setError('当前浏览器无法创建 WebGL 视口。仿真核心仍可运行。'); return }
+    catch { setError('This browser cannot create a WebGL view. The simulation itself still runs.'); return }
     renderer.setClearColor(0x101823, 0)
     renderer.outputColorSpace = T.SRGBColorSpace
     renderer.toneMapping = T.ACESFilmicToneMapping
@@ -113,7 +114,7 @@ export default function Viewport(props: Props) {
     renderer.shadowMap.autoUpdate = false
     renderer.shadowMap.needsUpdate = true
     renderer.shadowMap.type = T.PCFShadowMap
-    renderer.domElement.setAttribute('aria-label', 'Override 3D 场地')
+    renderer.domElement.setAttribute('aria-label', 'Override 3D field')
     element.prepend(renderer.domElement)
     const scene = new T.Scene()
     const perspective=new T.PerspectiveCamera(36,1,.03,90)
@@ -157,15 +158,15 @@ export default function Viewport(props: Props) {
     let lastMapRotation: number | undefined
     let lastProfile: Profile = live.current.options.profile, lastView: View | undefined, lastQuality: string | undefined
     let lastCad = '', lastCadTransform = '', cadMesh: T.Group | undefined, disposed=false
-    let lastLayers = '', lastOrigin = '', lastLength = -1, lastFirst: Frame | undefined, lastOverlay: Frame[] | undefined, lastLayout = ''
+    let lastLayers = '', lastOrigin = '', lastLength = -1, lastFirst: Frame | undefined, lastOverlay: Frame[] | undefined, lastReal: Pose[] | undefined, lastLayout = ''
     let lastPlan: Props['plan']
     const objects=pieceInstances();scene.add(objects.group)
     let priorPieces: Piece[] | undefined
     let shadowState=''
     const calculateRatio = (quality:Props['quality'],inspection:boolean) => {
       const dpr = window.devicePixelRatio
-      const native = quality==='低'?Math.min(dpr,1):dpr
-      const factor = inspection ? quality==='高'?1.5:1.25 : 1
+      const native = quality==='low'?Math.min(dpr,1):dpr
+      const factor = inspection ? quality==='high'?1.5:1.25 : 1
       const fit = Math.min(renderer.capabilities.maxTextureSize/viewportWidth,
         renderer.capabilities.maxTextureSize/viewportHeight)
       const budget = Math.sqrt(inspectionPixelBudget/(viewportWidth*viewportHeight))
@@ -190,7 +191,7 @@ export default function Viewport(props: Props) {
       const aspect=w/h
       perspective.aspect=aspect;perspective.updateProjectionMatrix()
       fitTopProjection(live.current.mapRotation)
-      if(fitOnResize&&lastView==='3D')fitField(perspective,controls.target)
+      if(fitOnResize&&lastView==='orbit')fitField(perspective,controls.target)
       renderer.setSize(w,h,false)
       renderRevision++
     }
@@ -238,7 +239,7 @@ export default function Viewport(props: Props) {
     let prevLimit=performance.now(), fpsFrames=0, id=0
     const render=(now:number)=>{
       id=requestAnimationFrame(render)
-      const {options,view,frame,frames,overlay,layers,quality,cad,cameraCommand,collision,mapRotation,pickingStart,previewPieces,plan}=live.current
+      const {options,view,frame,frames,overlay,realPath,layers,quality,cad,cameraCommand,collision,mapRotation,pickingStart,previewPieces,plan}=live.current
       if(!viewportWidth||!viewportHeight)return
       if(element.dataset.nativePixelRatio!==String(window.devicePixelRatio))resize()
       const p=frame?.pose ?? options.start
@@ -248,7 +249,7 @@ export default function Viewport(props: Props) {
         if (cad) new GLTFLoader().loadAsync(cad.url).then(gltf => {
           if (disposed || lastCad !== cad.url) {release(gltf.scene); return}
           cadMesh=gltf.scene; robot.robot.add(cadMesh); lastCadTransform=''; renderRevision++; setError('')
-        }).catch(()=>{if(!disposed&&live.current.cad?.url===cad.url)setError('GLB 无法加载，继续显示参数化机器人。')})
+        }).catch(()=>{if(!disposed&&live.current.cad?.url===cad.url)setError('The GLB could not be loaded; showing the built-in robot model.')})
       }
       if (lastProfile !== options.profile) {
         if (cadMesh) robot.robot.remove(cadMesh)
@@ -267,21 +268,21 @@ export default function Viewport(props: Props) {
         }
       }
       if(lastQuality!==quality){
-        renderer.shadowMap.enabled=quality!=='低'
-        const shadowSize=Math.min(quality==='高'?4096:2048,renderer.capabilities.maxTextureSize)
-        if(quality!=='低'&&light.shadow.mapSize.width!==shadowSize){
+        renderer.shadowMap.enabled=quality!=='low'
+        const shadowSize=Math.min(quality==='high'?4096:2048,renderer.capabilities.maxTextureSize)
+        if(quality!=='low'&&light.shadow.mapSize.width!==shadowSize){
           light.shadow.map?.dispose()
           light.shadow.map=null
           light.shadow.mapSize.set(shadowSize,shadowSize)
         }
-        light.shadow.radius=quality==='高'?3.25:2.1
+        light.shadow.radius=quality==='high'?3.25:2.1
         renderer.shadowMap.needsUpdate=true
         lastQuality=quality;renderRevision++
-        if(quality==='高'&&!ambientRequested){
+        if(quality==='high'&&!ambientRequested){
           ambientRequested=true
           import('./ambientPass').then(({createAmbientPass})=>{
             if(!disposed){ambient=createAmbientPass(renderer,scene,perspective);renderRevision++}
-          }).catch(()=>setError('环境遮蔽加载失败，视口使用标准材质渲染。'))
+          }).catch(()=>setError('Ambient occlusion failed to load; using standard rendering.'))
         }
       }
       if(cameraCommand && cameraCommand.serial!==lastCommand){
@@ -299,16 +300,16 @@ export default function Viewport(props: Props) {
         }
       }
       if(lastView!==view){
-        camera=view==='俯视'?topView:perspective
-        controls.object=camera;controls.enableRotate=view!=='俯视'
-        fitOnResize=view==='3D'
-        if(view==='3D')fitField(perspective,controls.target)
-        if(view==='俯视') {
+        camera=view==='top'?topView:perspective
+        controls.object=camera;controls.enableRotate=view!=='top'
+        fitOnResize=view==='orbit'
+        if(view==='orbit')fitField(perspective,controls.target)
+        if(view==='top') {
           camera.position.set(0,7,.001);controls.target.set(0,0,0)
           topView.zoom=1;topView.updateProjectionMatrix()
         }
-        if(view==='跟随') {camera.position.copy(vec(p.x+1100,p.y-1700,1200));controls.target.copy(vec(p.x,p.y,200))}
-        if(view==='驾驶') {camera.position.set(.03,1.63,4.52);controls.target.set(0,.12,0)}
+        if(view==='follow') {camera.position.copy(vec(p.x+1100,p.y-1700,1200));controls.target.copy(vec(p.x,p.y,200))}
+        if(view==='drive') {camera.position.set(.03,1.63,4.52);controls.target.set(0,.12,0)}
         lastView=view
         element.dataset.view=view
       }
@@ -329,7 +330,7 @@ export default function Viewport(props: Props) {
         headingArrow.setDirection(vec(headingAim.x-p.x,headingAim.y-p.y,0).normalize())
         headingArrow.setLength(m(previewLength),Math.min(.074,m(previewLength)*.35),.045)
       }
-      if(view==='跟随') {
+      if(view==='follow') {
         const target=vec(p.x,p.y,200)
         const shift=target.clone().sub(controls.target).multiplyScalar(.16)
         controls.target.add(shift); camera.position.add(shift)
@@ -350,7 +351,7 @@ export default function Viewport(props: Props) {
       const feed=(frame?.motors.Motor3?.turns??0)*Math.PI*2
       for (const {wheel,side} of robot.intake) wheel.rotation.y=side*feed
       const layerKey=JSON.stringify(layers), originKey=JSON.stringify(options.start)
-      if(lastLayers!==layerKey||lastOrigin!==originKey||lastLength!==frames.length||lastOverlay!==overlay||lastFirst!==frames[0]||lastLayout!==options.layout||lastPlan!==plan){
+      if(lastLayers!==layerKey||lastOrigin!==originKey||lastLength!==frames.length||lastOverlay!==overlay||lastReal!==realPath||lastFirst!==frames[0]||lastLayout!==options.layout||lastPlan!==plan){
         release(route);route.clear()
         const start=options.start
         if(layers.planned&&plan) {
@@ -366,7 +367,8 @@ export default function Viewport(props: Props) {
         }
         if(layers.odom && frames.length) route.add(makeLine(frames.map(f=>localToField(f.odom,start)),0x52cbe8,false,22,1.65,.92))
         if(overlay?.length) route.add(makeLine(overlay.map(f=>f.pose),0xd188f2,false,27))
-        lastLayers=layerKey;lastOrigin=originKey;lastLength=frames.length;lastFirst=frames[0];lastOverlay=overlay;lastLayout=options.layout;lastPlan=plan
+        if(realPath&&realPath.length>1) route.add(makeLine(realPath,0xe3a36a,false,29,1.7,.95))
+        lastLayers=layerKey;lastOrigin=originKey;lastLength=frames.length;lastFirst=frames[0];lastOverlay=overlay;lastReal=realPath;lastLayout=options.layout;lastPlan=plan
       }
       const contactField=options.layout!=='relative'&&options.physics==='physics'
       const pieces=contactField?(frame?.pieces??previewPieces):previewPieces
@@ -386,7 +388,7 @@ export default function Viewport(props: Props) {
         renderer.shadowMap.needsUpdate=true;shadowState=poseKey
       }
       const moving=controls.update()
-      const signature=[poseKey,frame?.time,view,layerKey,originKey,frames.length,overlay?.length,lastCadTransform,collision?.time,collision?.with,renderRevision].join('/')
+      const signature=[poseKey,frame?.time,view,layerKey,originKey,frames.length,overlay?.length,realPath?.length,lastCadTransform,collision?.time,collision?.with,renderRevision].join('/')
       const changed=moving||signature!==lastSignature
       if(changed){
         lastSignature=signature;lastSignatureChange=now
@@ -394,10 +396,10 @@ export default function Viewport(props: Props) {
         setRaster(calculateRatio(quality,false))
         renderer.render(scene,camera);fpsFrames++
         element.dataset.renderMode='interactive'
-      }else if(quality!=='低'&&!inspectionRendered&&now-lastSignatureChange>settleDelay){
+      }else if(quality!=='low'&&!inspectionRendered&&now-lastSignatureChange>settleDelay){
         const ratio=calculateRatio(quality,true)
         setRaster(ratio)
-        if(ambient&&quality==='高'&&camera===perspective){
+        if(ambient&&quality==='high'&&camera===perspective){
           const size=[viewportWidth,viewportHeight,ratio].join('/')
           if(size!==ambientSize){
             ambient.setSize(viewportWidth,viewportHeight,ratio)
@@ -412,7 +414,7 @@ export default function Viewport(props: Props) {
       if(now-prevLimit>1150){
         metrics.current={fps:Math.round(fpsFrames*1000/(now-prevLimit)),draws:renderer.info.render.calls}
         const idle=now-lastSignatureChange>settleDelay
-        setRenderText(idle?(ambientRendered?'高画质 · ':inspectionRendered?'超采样 · ':'')+Number(renderer.getPixelRatio().toFixed(2))+'× 像素':metrics.current.fps+' FPS')
+        setRenderText(idle?(ambientRendered?'High quality · ':inspectionRendered?'Supersampled · ':'')+Number(renderer.getPixelRatio().toFixed(2))+'× pixels':metrics.current.fps+' FPS')
         element.dataset.fps=String(metrics.current.fps)
         element.dataset.draws=String(metrics.current.draws)
         fpsFrames=0;prevLimit=now

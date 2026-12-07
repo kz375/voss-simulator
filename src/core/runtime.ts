@@ -12,24 +12,24 @@ type Env = Map<string, Scalar>
 const LOOP_S = 0.005
 const tag = (v: Scalar) => ['?', 'DR', 'TN', 'AR', 'LF', 'IN', 'AND', 'WT'][Number(v)] ?? String(v)
 export const codeDescription: Record<string, Record<number, string>> = {
-  DR: {1:'到位',[-1]:'超时',[-5]:'卡住或阶段切换',[-6]:'不同步或反向',[-7]:'Driver 接管'},
-  TN: {1:'到位',[-1]:'超时',[-2]:'Inertial 未准备好',[-3]:'周期异常',[-5]:'阶段切换'},
-  AR: {1:'到位',[-1]:'超时',[-6]:'卡住或不同步',[-7]:'Driver 接管',[-8]:'补转失败'},
-  LF: {2:'到位',[-2]:'安全检查或未到位',[-4]:'层级无效',[-6]:'接管或取消'},
-  IN: {2:'到位',[-2]:'未转到位',[-3]:'未配置',[-4]:'圈数超范围',[-6]:'忙或接管'},
-  AND: {2:'并行组完成',[-9]:'并行组失败'}, WT: {3:'距离等待完成'},
+  DR: {1:'In place',[-1]:'Timeout',[-5]:'Stalled or stage change',[-6]:'Sides out of sync or reversed',[-7]:'Driver took over'},
+  TN: {1:'In place',[-1]:'Timeout',[-2]:'Inertial not ready',[-3]:'Loop timing fault',[-5]:'Stage change'},
+  AR: {1:'In place',[-1]:'Timeout',[-6]:'Stalled or out of sync',[-7]:'Driver took over',[-8]:'Correction turn failed'},
+  LF: {2:'In place',[-2]:'Safety check or not reached',[-4]:'Invalid level',[-6]:'Taken over or cancelled'},
+  IN: {2:'Done',[-2]:'Did not reach turns',[-3]:'Not configured',[-4]:'Turns out of range',[-6]:'Busy or taken over'},
+  AND: {2:'Group done',[-9]:'Group failed'}, WT: {3:'Distance wait done'},
 }
 export function numeric(value: Scalar) {
-  if (typeof value === 'string' && !value.trim()) throw new Error('预期数字，收到空文本')
+  if (typeof value === 'string' && !value.trim()) throw new Error('Expected a number, got empty text')
   const n = Number(value)
-  if (!Number.isFinite(n)) throw new Error('预期有限数字，收到 ' + String(value).slice(0, 120))
+  if (!Number.isFinite(n)) throw new Error('Expected a finite number, got ' + String(value).slice(0, 120))
   return n
 }
 const text = (x: Scalar) => typeof x === 'boolean' ? (x ? 'True' : 'False') : String(x)
 const bool = (x: Scalar) => Boolean(x)
 const safe = (x: Scalar) => {
-  if (typeof x === 'string' && x.length > 65536) throw new Error('文本超出运行预算')
-  if (typeof x === 'number' && !Number.isFinite(x)) throw new Error('运算产生非有限值')
+  if (typeof x === 'string' && x.length > 65536) throw new Error('Text too long')
+  if (typeof x === 'number' && !Number.isFinite(x)) throw new Error('Math produced a non-finite value')
   return x
 }
 class BreakSignal {}
@@ -82,10 +82,10 @@ export class Runtime {
   get(name: string) { const key = this.names.get(name) ?? name; return this.vars.get(key) ?? 0 }
   set(name: string, n: Scalar) { this.vars.set(this.names.get(name) ?? name, n) }
   get active() { return [...this.running.values()].map(r => r.record) }
-  private spend() { if (++this.ops > 26000) throw new Error('单个调度周期的积木预算已用尽') }
+  private spend() { if (++this.ops > 26000) throw new Error('Block budget for one scheduler tick used up (infinite loop without a wait?)') }
   private startEvent(e: Block, parent?: Running) {
     if (e.disabled || !e.next) return undefined
-    if (this.running.size >= 48 || this.tasks.length >= 2500) throw new Error('事件线程超出运行预算')
+    if (this.running.size >= 48 || this.tasks.length >= 2500) throw new Error('Too many event threads')
     const id = this.nextTaskId++
     const topic = e.field.BROADCAST_OPTION
     const name = topic ?? e.type.replace('v5_events_when_', '')
@@ -105,7 +105,7 @@ export class Runtime {
   startStage(stage: 'auto' | 'driver', now: number) {
     this.time = now
     this.autoTime = 0
-    if (this.stage !== 'boot') this.cancel('Competition 阶段切换', false)
+    if (this.stage !== 'boot') this.cancel('Competition stage change', false)
     this.stage = stage
     this.completed = false
     if (stage === 'auto') {
@@ -197,7 +197,7 @@ export class Runtime {
         return f.kind === 'number' ? numeric(f.value) : f.kind === 'bool' ? f.value === 'True' : f.value
       case 'py_variable': {
         const scope = f.local === 'true' ? env : this.vars
-        if (!scope.has(f.name)) throw new Error('Python 变量未定义 · ' + f.name)
+        if (!scope.has(f.name)) throw new Error('Python variable not defined · ' + f.name)
         return scope.get(f.name)!
       }
       case 'py_unary': {
@@ -251,7 +251,7 @@ export class Runtime {
       case 'text': return f.TEXT ?? ''
       case 'comment_text': return f.comment ?? ''
       case 'argument_reporter_number': {
-        if (!env.has(b.mutation.argumentid)) throw new Error('参数未绑定 · ' + f.VALUE)
+        if (!env.has(b.mutation.argumentid)) throw new Error('Argument not bound · ' + f.VALUE)
         return env.get(b.mutation.argumentid)!
       }
       case 'v5_variables_variable': return this.vars.get(variableKey(b, 'VARIABLE')) ?? 0
@@ -281,7 +281,7 @@ export class Runtime {
       }
       case 'v5_operator_and_or': {
         const left = bool(v('OPERAND1'))
-        return f.CHECK === 'and' ? left && bool(v('OPERAND2')) : f.CHECK === 'or' ? left || bool(v('OPERAND2')) : (() => { throw new Error('不支持的布尔运算') })()
+        return f.CHECK === 'and' ? left && bool(v('OPERAND2')) : f.CHECK === 'or' ? left || bool(v('OPERAND2')) : (() => { throw new Error('Unsupported boolean operation') })()
       }
       case 'v5_operator_not': return !bool(v('OPERAND'))
       case 'v5_operator_join': return safe(text(v('STRING1')) + text(v('STRING2')))
@@ -322,7 +322,7 @@ export class Runtime {
       case 'v5_sensing_optical_hue': return this.hw.optical(f.OPTICAL).hue
       case 'v5_sensing_optical_brightness': return this.hw.optical(f.OPTICAL).brightness
     }
-    throw new Error('不支持的表达式 · ' + b.type + ' · ' + b.id)
+    throw new Error('Unsupported expression · ' + b.type + ' · ' + b.id)
   }
   private pythonBinary(op:string, left:Scalar, right:Scalar):Scalar {
     if (op === '+' && typeof left === 'string' && typeof right === 'string') return safe(left+right)
@@ -341,7 +341,7 @@ export class Runtime {
       case '//':return safe(Math.floor(a/z))
       case '%':return safe(a-Math.floor(a/z)*z)
       case '**':return safe(a**z)
-      default:throw new Error('Python 运算符未实现 · '+op)
+      default:throw new Error('Python Operator not supported · '+op)
     }
   }
   private *pythonMotor(b:Block, env:Env, task:Running):Generator<Yield, void> {
@@ -351,7 +351,7 @@ export class Runtime {
     const pct=(value:number, unit:Scalar)=>value*(unit==='RPM'?100/m.spec.rpm:unit==='DPS'?100/(6*m.spec.rpm):1)
     const brake=(mode:Scalar)=>{
       const value=String(mode).toLowerCase()
-      if(!['brake','hold','coast'].includes(value))throw new Error('Python 停止模式无效')
+      if(!['brake','hold','coast'].includes(value))throw new Error('Invalid Python stopping mode')
       return value as Brake
     }
     const setOwner=()=>this.resources.set(m.spec.name,task.record.id)
@@ -385,7 +385,7 @@ export class Runtime {
         return
       }
     }
-    throw new Error('Python 电机 API 未实现')
+    throw new Error('Python motor API not supported')
   }
   private *statement(b: Block, task: Running, env: Env): Generator<Yield, void> {
     const f = b.field
@@ -408,7 +408,7 @@ export class Runtime {
       case 'py_assign': {
         const table=f.local==='true'?env:this.vars
         const updated=safe(v('value'))
-        if(f.op!=='='&&!table.has(f.name))throw new Error('Python 变量未定义 · '+f.name)
+        if(f.op!=='='&&!table.has(f.name))throw new Error('Python variable not defined · '+f.name)
         table.set(f.name,f.op==='='?updated:this.pythonBinary(f.op.slice(0,-1),table.get(f.name)!,updated))
         return
       }
@@ -440,7 +440,7 @@ export class Runtime {
       }
       case 'procedures_call': {
         const procedure = this.program.procedures[b.mutation.proceduredefid]
-        if (!procedure || task.stack.length > 40) throw new Error('My Block 调用预算超出或定义缺失')
+        if (!procedure || task.stack.length > 40) throw new Error('My Block call depth exceeded or definition missing')
         const args = procedureIds(b).map(v)
         const local = new Map(procedure.args.map((key, i) => [key, args[i] ?? 0]))
         const label = blockLabel(b)
@@ -507,7 +507,7 @@ export class Runtime {
       case 'v5_other_comment': return
       case 'v5_looks_controller_play_rumble':
         if (this.messages.length >= 300) this.messages.shift()
-        this.messages.push({ time: this.autoTime, text: '[手柄震动 ' + (f.PATTERN ?? '') + ']' })
+        this.messages.push({ time: this.autoTime, text: '[controller rumble ' + (f.PATTERN ?? '') + ']' })
         return
       case 'v5_console_print':
       case 'v5_screen_print': {
@@ -530,6 +530,6 @@ export class Runtime {
       } catch (error) { if (!(error instanceof BreakSignal)) throw error }
       return
     }
-    throw new Error('不支持的语句 · ' + b.type + ' · ' + b.id)
+    throw new Error('Unsupported statement · ' + b.type + ' · ' + b.id)
   }
 }

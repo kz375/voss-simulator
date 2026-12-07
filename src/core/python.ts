@@ -15,7 +15,7 @@ type Scope = { owner: string; args: Set<string>; global: Set<string>; local: Set
 type Call = { name: string; args: SyntaxNode[]; kwargs: Record<string,SyntaxNode> }
 
 export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string): Promise<Program> {
-  if (!bytes.length || bytes.length > 512 * 1024) throw new Error('Python 文件为空或超过 512 KiB')
+  if (!bytes.length || bytes.length > 512 * 1024) throw new Error('Python file is empty or larger than 512 KiB')
   const source = new TextDecoder('utf-8',{fatal:true}).decode(bytes)
   const tree = parser.parse(source)
   const location = (node: SyntaxNode) => 'py:' + (source.slice(0,node.from).split('\n').length) + ':' + (node.from - source.lastIndexOf('\n',node.from-1))
@@ -42,7 +42,7 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
   let serial=0
   let omitted = 0
   function make(node: SyntaxNode, type: string, field: Block['field'] = {}, value: Block['value'] = {}, statement: Block['statement'] = {}, mutation: Block['mutation'] = {}): Block {
-    if (serial++ > 25000) throw new Error('Python IR 超过节点预算')
+    if (serial++ > 25000) throw new Error('Python program is too large')
     const id=location(node)+'#'+serial
     fingerprints[id]=JSON.stringify([type,read(node).slice(0,4000),field])
     counts.active++
@@ -71,11 +71,11 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
     return {name:read(callee),args,kwargs}
   }
   function blockVars(node:SyntaxNode, scope:Scope, depth=0) {
-    if (depth>96) throw new Error('Python 语句嵌套过深')
+    if (depth>96) throw new Error('Python statements nested too deeply')
     const cs=childNodes(node)
     if(node.name==='FunctionDefinition')return
     if(node.name==='ScopeStatement') {
-      if(read(cs[0])!=='global')addIssue(node,scope.owner,'仅支持 global 声明')
+      if(read(cs[0])!=='global')addIssue(node,scope.owner,'Only global declarations are supported')
       for(const c of cs.filter(c=>c.name==='VariableName'))scope.global.add(read(c))
     }
     if(['AssignStatement','UpdateStatement'].includes(node.name)&&cs[0]?.name==='VariableName') {
@@ -90,13 +90,13 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
   }
   function expr(node: SyntaxNode|undefined, scope: Scope, depth=0):Block|undefined {
     if(!node)return undefined
-    if(depth>100)throw new Error('Python 表达式嵌套过深')
+    if(depth>100)throw new Error('Python expression nested too deeply')
     const cs=childNodes(node), txt=read(node), one=(c:SyntaxNode)=>expr(c,scope,depth+1)
     switch(node.name){
-      case 'Number': return Number.isFinite(Number(txt.replaceAll('_','')))?lit(node,txt.replaceAll('_','')):unsupported(node,scope,'只支持有限实数')
+      case 'Number': return Number.isFinite(Number(txt.replaceAll('_','')))?lit(node,txt.replaceAll('_','')):unsupported(node,scope,'Only finite real numbers are supported')
       case 'Boolean': return lit(node,txt,'bool')
       case 'String': {
-        if(!/^(['"])(?:\\.|[^\\\r\n])*\1$/.test(txt))return unsupported(node,scope,'仅支持单行字符串')
+        if(!/^(['"])(?:\\.|[^\\\r\n])*\1$/.test(txt))return unsupported(node,scope,'Only single-line strings are supported')
         return lit(node,txt.slice(1,-1).replace(/\\([nrt'"\\])/g,(_,$1:string)=>({n:'\n',r:'\r',t:'\t'}[$1]??$1)),'text')
       }
       case 'VariableName':
@@ -106,7 +106,7 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
       case 'UnaryExpression':return make(node,'py_unary',{op:read(cs[0])},{value:one(cs[1])})
       case 'BinaryExpression': {
         const op=read(cs[1])
-        if(cs.length!==3||!['+','-','*','/','//','%','**','and','or','==','!=','<','>','<=','>='].includes(op))return unsupported(node,scope,'运算符未实现')
+        if(cs.length!==3||!['+','-','*','/','//','%','**','and','or','==','!=','<','>','<=','>='].includes(op))return unsupported(node,scope,'Operator not supported')
         return make(node,'py_binary',{op},{left:one(cs[0]),right:one(cs[2])})
       }
       case 'MemberExpression':if(txt==='math.pi')return lit(node,String(Math.PI));break
@@ -123,10 +123,10 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
         if(brains.has(base)&&method==='timer'&&member==='time')return make(node,'py_sensor',{kind:'timer',units:read(c.args[0])})
         if(controllers.has(base)&&member==='position'&&/^axis[1-4]$/.test(method))return make(node,'v5_sensing_position_of_controller',{AXIS:'Axis'+method.at(-1)})
         if(controllers.has(base)&&member==='pressing'&&/^button[A-Z][A-Za-z0-9]*$/.test(method))return make(node,'v5_sensing_pressing_controller',{BUTTON:'Button'+method.slice(6)})
-        return unsupported(node,scope,'该表达式调用不在虚拟 API 中 · '+c.name)
+        return unsupported(node,scope,'Call is not in the virtual API · '+c.name)
       }
     }
-    return unsupported(node,scope,'表达式语法未实现')
+    return unsupported(node,scope,'Expression syntax not supported')
   }
   function event(node:SyntaxNode,kind:string,body:Block|undefined,field:Block['field']={}){
     const e=make(node,eventsType(kind),field);e.next=body;events.push(e);return e
@@ -143,10 +143,10 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
       case 'ScopeStatement':return undefined
       case 'BreakStatement':return make(node,'v5_control_break')
       case 'ContinueStatement':return make(node,'py_continue')
-      case 'ReturnStatement':return cs.length===1?make(node,'py_return'):unsupported(node,scope,'当前 VEX My Block 执行只支持无值 return')
+      case 'ReturnStatement':return cs.length===1?make(node,'py_return'):unsupported(node,scope,'Only a bare return is supported')
       case 'AssignStatement':
       case 'UpdateStatement': {
-        if(cs.length!==3||cs[0].name!=='VariableName')return unsupported(node,scope,'仅支持单变量赋值')
+        if(cs.length!==3||cs[0].name!=='VariableName')return unsupported(node,scope,'Only single-variable assignment is supported')
         const name=read(cs[0]), local=scope.owner!=='module'&&!scope.global.has(name)
         if(!local)variables[name]=name
         return make(node,'py_assign',{name,local:String(local),op:read(cs[1])},{value:one(cs[2])})
@@ -161,17 +161,17 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
         }
         return make(node,'v5_control_if_elseif_else',{},conditions,parts)
       }
-      case 'WhileStatement':return cs.length===3?make(node,'py_while',{}, {condition:one(cs[1])},{body:body(cs[2])}):unsupported(node,scope,'while-else 未实现')
+      case 'WhileStatement':return cs.length===3?make(node,'py_while',{}, {condition:one(cs[1])},{body:body(cs[2])}):unsupported(node,scope,'while-else is not supported')
       case 'ForStatement': {
         const c=cs[3]?.name==='CallExpression'?call(cs[3]):undefined
-        if(cs.length!==5||cs[1].name!=='VariableName'||c?.name!=='range'||c.args.length!==1)return unsupported(node,scope,'仅支持 for 变量 in range(次数)')
+        if(cs.length!==5||cs[1].name!=='VariableName'||c?.name!=='range'||c.args.length!==1)return unsupported(node,scope,'Only "for name in range(count)" is supported')
         const key=read(cs[1]),local=scope.owner!=='module'&&!scope.global.has(key)
         if(!local)variables[key]=key
         return make(node,'py_for',{name:key,local:String(local)},{count:one(c.args[0])},{body:body(cs[4])})
       }
       case 'ExpressionStatement': {
         if(cs[0]?.name==='String')return undefined
-        if(cs[0]?.name!=='CallExpression')return unsupported(node,scope,'仅支持函数或虚拟设备命令')
+        if(cs[0]?.name!=='CallExpression')return unsupported(node,scope,'Only function or device calls are supported')
         const c=call(cs[0]), [base,method,detail]=c.name.split('.')
         const args=c.args
         if(functions.has(c.name)&&!Object.keys(c.kwargs).length)return invoke(node,c.name,Object.fromEntries(args.map((a,i)=>[String(i),one(a)])))
@@ -189,14 +189,14 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
             ...Object.entries(c.kwargs).map(([k,v])=>[k,one(v)]),
           ]))
         }
-        return unsupported(node,scope,'虚拟 API 未实现 · '+c.name)
+        return unsupported(node,scope,'Virtual API not supported · '+c.name)
       }
     }
-    return unsupported(node,scope,'语句语法未实现')
+    return unsupported(node,scope,'Statement syntax not supported')
   }
   for(const n of top.filter(n=>n.name==='FunctionDefinition')) {
     const name=read(n.getChild('VariableName')??undefined)
-    if(!name||functions.has(name))addIssue(n,'module','重复函数名')
+    if(!name||functions.has(name))addIssue(n,'module','Duplicate function name')
     functions.set(name,n)
   }
   const moduleBlocks:SyntaxNode[]=[]
@@ -205,7 +205,7 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
     const cs=childNodes(n), txt=read(n)
     if(n.name==='FunctionDefinition')continue
     if(n.name==='ImportStatement'){
-      if(!['from vex import *','import math','import vex'].includes(txt))addIssue(n,'module','Python 导入模块未列入允许范围')
+      if(!['from vex import *','import math','import vex'].includes(txt))addIssue(n,'module','Python import is not allowed')
       continue
     }
     const callNode = n.name==='AssignStatement'?cs[2]:n.name==='ExpressionStatement'?cs[0]:undefined
@@ -223,7 +223,7 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
         const rpm=gear[read(args[1])]??(args[1]?NaN:200)
         const declared=motors.find(m=>m.name===alias)??motors.find(m=>m.port===raw)
         if(!declared||!rpm||![0,1].includes(args[2]?Number(read(args[2])==='True'):0)){
-          addIssue(n,'module','当前 Python 设备仅支持 V32 的电机模型和标准齿轮箱')
+          addIssue(n,'module','Python devices must use the robot motors and standard cartridges')
         }else{
           aliases.set(alias,declared.name)
           const spec:MotorSpec={...declared,port:raw,rpm,reverse:read(args[2])==='True'}
@@ -235,13 +235,13 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
     }
     moduleBlocks.push(n)
   }
-  if(new Set([...specs.values()].map(m=>m.port)).size!==specs.size||[...specs.values()].some(m=>!(m.port>=1&&m.port<=21)||m.port===21)) addIssue(tree.topNode,'module','电机端口冲突或超出范围')
+  if(new Set([...specs.values()].map(m=>m.port)).size!==specs.size||[...specs.values()].some(m=>!(m.port>=1&&m.port<=21)||m.port===21)) addIssue(tree.topNode,'module','Motor port conflict or out of range')
   if(!auto&&functions.has('autonomous'))auto='autonomous'
   if(!auto&&functions.has('onevent_autonomous_0'))auto='onevent_autonomous_0'
   for(const [name,node] of functions) {
     const params=node.getChild('ParamList'), main=node.getChild('Body')
     const p=params?childNodes(params).filter(x=>!['(',')',','].includes(x.name)):[]
-    if(p.some(x=>x.name!=='VariableName'))addIssue(node,name,'默认值、解包和类型注解未实现')
+    if(p.some(x=>x.name!=='VariableName'))addIssue(node,name,'Defaults, unpacking and type hints are not supported')
     const args=p.filter(x=>x.name==='VariableName').map(x=>read(x))
     const scope:Scope={owner:name,args:new Set(args),local:new Set(),global:new Set()}
     if(main)blockVars(main,scope)
@@ -262,12 +262,12 @@ export async function parsePython(bytes: Uint8Array<ArrayBuffer>, name: string):
   if(initial)event(tree.topNode,'started',initial)
   let route: Block|undefined
   if(functions.has(auto))route=event(functions.get(auto)!,'autonomous',invoke(functions.get(auto)!,auto,{}))
-  else addIssue(tree.topNode,'module','找不到受支持的 Competition Autonomous 回调')
+  else addIssue(tree.topNode,'module','No supported Competition autonomous callback found')
   if(functions.has(driver))event(functions.get(driver)!,'driver',invoke(functions.get(driver)!,driver,{}))
-  if(tree.topNode.type.isError||tree.toString().includes('⚠'))addIssue(tree.topNode,'module','Python 语法树含错误')
-  if(omitted)issues.push({id:'',type:'parser',owner:'module',reason:'另外 '+omitted+' 项不兼容'})
+  if(tree.topNode.type.isError||tree.toString().includes('⚠'))addIssue(tree.topNode,'module','Python syntax error')
+  if(omitted)issues.push({id:'',type:'parser',owner:'module',reason:omitted+' more incompatible items'})
   events.push(...disabled)
-  return { name,kind:'python',hash:await sha256(bytes),format:'Python AST',version:'受限 VEX API',devices,motors:[...specs.values()],procedures,events,route,issues,counts,variables,fingerprints }
+  return { name,kind:'python',hash:await sha256(bytes),format:'Python AST',version:'Restricted VEX API',devices,motors:[...specs.values()],procedures,events,route,issues,counts,variables,fingerprints }
 }
 
 export async function parseProgram(bytes:Uint8Array<ArrayBuffer>,name:string) {

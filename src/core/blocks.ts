@@ -44,7 +44,7 @@ const attributes = (el?: Element) => Object.fromEntries(Array.from(el?.attribute
 const attr = (el: Element, key: string) => el.getAttribute(key) ?? ''
 function list(value = '[]'): string[] {
   const items: unknown = JSON.parse(value)
-  if (!Array.isArray(items) || items.length > 64 || items.some(x => typeof x !== 'string')) throw new Error('My Block 参数格式无效')
+  if (!Array.isArray(items) || items.length > 64 || items.some(x => typeof x !== 'string')) throw new Error('Invalid My Block arguments')
   return items
 }
 export const procedureIds = (b: Block) => list(b.mutation.argumentids)
@@ -54,21 +54,21 @@ export async function sha256(bytes: Uint8Array<ArrayBuffer>) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('')
 }
 export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'program.v5blocks'): Promise<Program> {
-  if (bytes.byteLength > MAX_IMPORT || !bytes.byteLength) throw new Error('文件为空或超过 5 MiB')
+  if (bytes.byteLength > MAX_IMPORT || !bytes.byteLength) throw new Error('File is empty or larger than 5 MiB')
   const raw: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-  if (!raw || typeof raw !== 'object') throw new Error('VEXcode 项目 JSON 无效')
+  if (!raw || typeof raw !== 'object') throw new Error('Invalid VEXcode project JSON')
   const obj = raw as Record<string, unknown>
   if (obj.mode !== 'Blocks' || obj.platform !== 'V5' || typeof obj.workspace !== 'string' ||
       !Array.isArray(obj.robotConfig) || obj.robotConfig.length > 80 || !/^2\.\d+\.\d+$/.test(String(obj.fileFormat))) {
-    throw new Error('需要 VEXcode V5 Blocks 2.x JSON 工程')
+    throw new Error('Needs a VEXcode V5 Blocks 2.x project')
   }
-  if (/<!\s*(DOCTYPE|ENTITY)/i.test(obj.workspace)) throw new Error('不接受带 DTD 或自定义实体的 XML')
+  if (/<!\s*(DOCTYPE|ENTITY)/i.test(obj.workspace)) throw new Error('XML with a DTD or custom entities is not accepted')
   const xml = new DOMParser({ onError: (level, message) => { if (level !== 'warning') throw new Error(message) } }).parseFromString(obj.workspace, 'application/xml')
   const root = xml.documentElement as unknown as Element
-  if (!root || root.localName !== 'xml') throw new Error('Blockly 工作区 XML 无效')
+  if (!root || root.localName !== 'xml') throw new Error('Invalid Blockly workspace XML')
   const devices: Device[] = obj.robotConfig.map((item: Record<string, unknown>) => {
     if (!item || typeof item.name !== 'string' || !Array.isArray(item.port) || typeof item.deviceType !== 'string' || item.port.some(p => !Number.isInteger(p) || p < 1 || p > 21)) {
-      throw new Error('设备配置无效')
+      throw new Error('Invalid device configuration')
     }
     const setting = item.setting && typeof item.setting === 'object' ? item.setting : {}
     return { name: item.name, port: item.port as number[], type: item.deviceType, settings: Object.fromEntries(Object.entries(setting).map(([key, val]) => [key, String(val)])) }
@@ -77,11 +77,11 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
   const motorSpecs: MotorSpec[] = devices.filter(d => d.type === 'Motor').map(d => {
     const original = v32Motors.find(m => m.name === d.name)
     const gear = { ratio6_1: 600, ratio18_1: 200, ratio36_1: 100 }[d.settings.gear]
-    if (!gear || !d.port.length) throw new Error('齿轮箱配置无效 · ' + d.name)
+    if (!gear || !d.port.length) throw new Error('Invalid gear cartridge · ' + d.name)
     return { name: d.name, port: d.port[0], rpm: gear, reverse: d.settings.reversed === 'true', resource: original?.resource ?? 'Aux', sign: original?.sign ?? 1 }
   })
   if (new Set(motorSpecs.map(m => m.name)).size !== motorSpecs.length ||
-      new Set(motorSpecs.map(m => m.port)).size !== motorSpecs.length) throw new Error('电机名称或端口重复')
+      new Set(motorSpecs.map(m => m.port)).size !== motorSpecs.length) throw new Error('Duplicate motor name or port')
   const variables = Object.fromEntries(children(element(root, 'variables') ?? root).filter(e => e.localName === 'variable').map(e => [attr(e, 'id'), e.textContent ?? '']))
   const procedures: Record<string, Procedure> = Object.create(null)
   const fingerprints: Record<string, string> = Object.create(null)
@@ -91,7 +91,7 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
   let decoded = 0
   const input = (el: Element) => element(el, 'block') ?? element(el, 'shadow')
   function decode(el: Element, inherited = false, depth = 0): Block {
-    if (++decoded > MAX_BLOCKS || depth > 320) throw new Error('Blockly 工作区超出执行规格')
+    if (++decoded > MAX_BLOCKS || depth > 320) throw new Error('Blockly workspace is too large to run')
     const id = attr(el, 'id') || '@' + decoded
     const b: Block = {
       id, type: attr(el, 'type'), disabled: inherited || attr(el, 'disabled') === 'true',
@@ -126,7 +126,7 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
       const proto = section && input(section)
       const mutation = attributes(proto && element(proto, 'mutation'))
       const id = mutation.proceduredefid
-      if (!id || Object.hasOwn(procedures, id)) throw new Error('My Block 定义缺失或重复')
+      if (!id || Object.hasOwn(procedures, id)) throw new Error('Missing or duplicate My Block definition')
       const next = element(el, 'next')
       const first = next && input(next)
       procedures[id] = { id, name: mutation.proccode, args: list(mutation.argumentids), body: first && decode(first) }
@@ -140,7 +140,7 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
   const seen = new Set<Block>(), visited = new Set<string>()
   const requiredDrivers = new Set(v32Motors.filter(m => m.resource !== 'Aux').map(m => m.name))
   for (const name of requiredDrivers) {
-    if (!motorSpecs.some(m => m.name === name)) issues.push({ id: name, type: 'device', owner: 'V32', reason: '缺少当前 V32 机构映射需要的电机' })
+    if (!motorSpecs.some(m => m.name === name)) issues.push({ id: name, type: 'device', owner: 'V32', reason: 'A motor the robot model needs is missing' })
   }
   function visit(node: Block | undefined, owner: string) {
     for (let b = node; b; b = b.next) {
@@ -149,32 +149,32 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
       if (b.disabled) { counts.disabled++; continue }
       counts.active++
       let reason = ''
-      if (!known.has(b.type)) reason = '积木类型未实现'
+      if (!known.has(b.type)) reason = 'Block type not supported yet'
       if (b.type === 'procedures_call') {
         const id = b.mutation.proceduredefid
-        if (!procedures[id]) reason = '找不到对应的 My Block'
+        if (!procedures[id]) reason = 'My Block definition not found'
         else if (!visited.has(id)) { visited.add(id); visit(procedures[id].body, procedures[id].name) }
         list(b.mutation.argumentids)
       }
-      if (b.field.MOTOR && !motorSpecs.some(m => m.name === b!.field.MOTOR)) reason = '电机名称不在工程设备表中'
+      if (b.field.MOTOR && !motorSpecs.some(m => m.name === b!.field.MOTOR)) reason = 'Motor is not in the device list'
       const lengthReading = b.type === 'v5_sensing_distance_object_distance' || b.type === 'v5_sensing_gps_position'
       const units = lengthReading ? ['mm','in'] : ['pct','rpm','rev','deg','dps']
-      if ((lengthReading || b.field.UNITS) && !units.includes(b.field.UNITS)) reason = '单位未实现'
-      if (b.type === 'v5_sensing_gps_position' && !['X','Y'].includes(b.field.POSITION)) reason = 'GPS 位置轴未实现'
+      if ((lengthReading || b.field.UNITS) && !units.includes(b.field.UNITS)) reason = 'Unit not supported'
+      if (b.type === 'v5_sensing_gps_position' && !['X','Y'].includes(b.field.POSITION)) reason = 'GPS axis not supported'
       for (const [field,type] of Object.entries(sensorTypes)) {
         if (b.type.startsWith('v5_sensing_'+field.toLowerCase()+'_') &&
-            !devices.some(d=>d.name===b!.field[field] && d.type===type)) reason = '传感器不在工程设备表中 · ' + type
+            !devices.some(d=>d.name===b!.field[field] && d.type===type)) reason = 'Sensor is not in the device list · ' + type
       }
-      if (b.field.DIRECTION && !['fwd', 'rev'].includes(b.field.DIRECTION)) reason = '方向未实现'
-      if (b.field.GYRO && (b.field.GYRO !== 'Inertial1' || !devices.some(d => d.name === 'Inertial1' && d.type === 'Inertial'))) reason = '当前物理模型只绑定 Inertial1'
-      if (b.field.BUMPER && (b.field.BUMPER !== 'LiftBumper' || !devices.some(d => d.name === 'LiftBumper' && d.type === 'Bumper'))) reason = '当前物理模型只绑定 LiftBumper'
+      if (b.field.DIRECTION && !['fwd', 'rev'].includes(b.field.DIRECTION)) reason = 'Direction not supported'
+      if (b.field.GYRO && (b.field.GYRO !== 'Inertial1' || !devices.some(d => d.name === 'Inertial1' && d.type === 'Inertial'))) reason = 'The physics model only has Inertial1'
+      if (b.field.BUMPER && (b.field.BUMPER !== 'LiftBumper' || !devices.some(d => d.name === 'LiftBumper' && d.type === 'Bumper'))) reason = 'The physics model only has LiftBumper'
       if (reason) issues.push({ id: b.id, type: b.type, owner, reason })
       else counts.supported++
       for (const child of [...Object.values(b.statement), ...Object.values(b.value)]) visit(child, owner)
     }
   }
   for (const e of events) visit(e, e.type)
-  if (!route) issues.push({ id: '', type: 'entrypoint', owner: name, reason: '没有启用的 Autonomous 入口' })
+  if (!route) issues.push({ id: '', type: 'entrypoint', owner: name, reason: 'No enabled Autonomous entry' })
   const hash = await sha256(bytes)
   registerProgram(hash, route && deriveRoute(route, procedures), !issues.some(i => i.type === 'device'))
   return { name, hash, format: String(obj.fileFormat), version: String(obj.appVersion ?? ''), kind: 'blocks', devices, motors: motorSpecs, variables, procedures, events, route, issues, counts, fingerprints }

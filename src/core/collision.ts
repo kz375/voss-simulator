@@ -38,33 +38,36 @@ export function createPreloadPin(profile: Profile, pose: Pose, lift: number, all
 
 export function robotFixtures(profile: Profile, layout: Layout): Fixture[] {
   const { widthMm: w, lengthMm: l } = profile
-  if (layout === 'relative') return [box('底盘',0,0,chassisZ,w,l,chassisTall)]
+  if (layout === 'relative') return [box('Chassis',0,0,chassisZ,w,l,chassisTall)]
   const y = l * .21
   return [
     // The forward rails and intake leave an opening for upright scoring pieces.
-    box('底盘',0,-l*.115,chassisZ,w,l*.77,chassisTall),
-    box('升降桅杆', 0, y, 338, w * .64, 3, 24),
+    box('Chassis',0,-l*.115,chassisZ,w,l*.77,chassisTall),
+    box('Mast', 0, y, 338, w * .64, 3, 24),
     ...[-1,1].flatMap(side=>[
-        box('底盘',side*(w/2-14),l*.375,profile.wheelDiameterMm/2+2,28,l*.25,38.1),
-        box('升降桅杆',side*w*.30,y,199,27,3,287),
-        box('升降滑架',side*w*.30-side*8,y+10,129,11,16,201,true),
-        box('夹爪',side*w*.19-side*7,l*.50-8,68,34,37,27,true),
-        box('夹爪',side*w*.19,l*.424,68,21,95,22,true),
+        box('Chassis',side*(w/2-14),l*.375,profile.wheelDiameterMm/2+2,28,l*.25,38.1),
+        box('Mast',side*w*.30,y,199,27,3,287),
+        box('Carriage',side*w*.30-side*8,y+10,129,11,16,201,true),
+        box('Claw',side*w*.19-side*7,l*.50-8,68,34,37,27,true),
+        box('Claw',side*w*.19,l*.424,68,21,95,22,true),
       ]),
   ]
 }
 
 export type Severity = 'hit' | 'bump' | 'ok'
-export const severityLabel: Record<Severity, string> = { hit: '意外撞击', bump: '轻碰', ok: '正常接触' }
+export const severityLabel: Record<Severity, string> = { hit: 'Unexpected hit', bump: 'Light bump', ok: 'Normal contact' }
 /**
  * Sort contacts so real problems stand out:
  * hit  = chassis or mast runs into a wall, goal, loader or toggle at speed, or any very hard contact;
  * ok   = the claw or carriage touching things (that is its job), or a slow resting touch;
  * bump = everything else, e.g. the chassis brushing scoring pieces aside.
  */
+/** Robot part names; replays saved before 0.2.0 used Chinese names. */
+const legacyParts: Record<string, string> = { '底盘': 'Chassis', '升降桅杆': 'Mast', '升降滑架': 'Carriage', '夹爪': 'Claw' }
+export const partName = (part?: string) => part === undefined ? 'Robot' : legacyParts[part] ?? part
 export function collisionSeverity(hit: Collision): Severity {
   const fixed = /wall$|^G\d+$|^Loader|^Toggle/.test(hit.with)
-  const mechanism = hit.part === '夹爪' || hit.part === '升降滑架'
+  const part = partName(hit.part), mechanism = part === 'Claw' || part === 'Carriage'
   const speed = hit.approachMmps ?? 0, impulse = hit.impulseNs ?? 0
   if (impulse >= 2) return 'hit'
   if (fixed && !mechanism && (speed >= 150 || impulse >= 1)) return 'hit'

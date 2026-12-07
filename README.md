@@ -7,12 +7,19 @@ VOSS 0.2.0 默认内置 **Override V36 with testing PID**（`public/reference/v3
 ## 0.2.0 更新
 
 - 内置工程换成 V36；V32 和旧版程序仍在 `public/reference/`，可以导入对比。
-- **拖进来就跑**：在 VEXcode 里导出 `.v5blocks`，拖到网页任意位置即可加载运行，不需要重新构建。
-- 新支持的积木：陀螺仪 heading、电池电量、手柄震动、`atan2`、`repeat until`。
-- 规划路线直接从 Autonomous 积木读出（PIDDrive、TurnPID、DriveAndPick、ArcPath 等），以后换新版本程序也会自动更新。
-- `zAutoLog` 的结果进入控制台和时间轴；`v5_console_print` 的每一行都被记录。
-- 运行结束后，底部工具栏可以 **导出遥测文本**，或 **在 Auto Viewer 中打开**（https://kz375.github.io/override-auto-viewer/），用同一套方式看路线和每步误差。
-- V36 已删除 CrazyMode，所以控制模式选择只在加载 V32 程序时出现。
+- **拖进来就跑**：把 VEXcode 导出的 `.v5blocks` 拖到网页上就能运行；把机器人日志（Auto Viewer 导出的 JSON 或控制台文本）拖进来，就打开「Real robot」对比。
+- 界面改成英文，配色和 Auto Viewer 一致。
+- 新工具：
+  - **Real robot**：导入真车记录，真车路线叠在场地上，逐步对比时间和误差，并可自动校准模拟器参数（驱动响应、牵引、转向打滑、升降/进料速度）。
+  - **Time analysis**：完整跑一遍，显示每步用时、15 秒内能否跑完、哪些相邻步骤可以并行（AND）省时间。
+  - **PID sweep**：对 `tuneTurnKp`、`tuneTurnKd`、`pidDecelK` 等变量做网格搜索，每组带随机扰动多跑几次，按得分排名，后台多线程运行。
+  - **Test bench**：用程序自己的 My Blocks 跑 T1–T8（转弯、直行、1219 mm、360°、10×360° IMU、升降各层、方形连续动作、圆弧），控制台用 `#T,id,name` … `#T,id,end` 标记。
+  - **60 s skills** 运行模式。
+- 里程计轨迹直接用程序自己的 `poseX/poseY`（没有时用 `pidMmPerTurn` 和 `imuScale` 积分）。
+- 传感器安装位置（Distance12、Distance16、Optical6、GPS14）可在 Robot setup 里填写。
+- 碰撞：车身离地 25 mm；碰撞分为意外撞击 / 轻碰 / 正常接触三类。
+- 代码结构：`src/app/useStudio.ts`（状态和操作）、`src/app/App.tsx`（布局）、`src/app/panels.tsx` 与 `src/app/tools.tsx`（各面板）、`src/core/`（仿真核心，新增 `timing.ts`、`testbench.ts`、`realrun.ts`、`jobs.ts`）。
+- `e2e/` 里的浏览器测试还是旧的中文界面文字，CI 不运行它们，需要时再更新。
 
 ## 修改流程
 

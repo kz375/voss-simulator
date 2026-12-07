@@ -17,7 +17,7 @@ test('当前比赛积木进入 Match，带 Preload 完成 11 步并取得第一�
   const route=routeForSource(source.hash)!
   expect(idealRoute(route).ends).toHaveLength(11)
   const replay=await headless(source,{layout:'match',start:competitionStackCheckStart})
-  expect(replay.status).toBe('15 s 截止')
+  expect(replay.status).toBe('15 s limit')
   expect(replay.duration).toBe(15)
   expect(replay.completed).toBe(true)
   expect(replay.steps.map(step=>step.step)).toEqual([1,2,3,4,5,6,7,8,9,10,11])

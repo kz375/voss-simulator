@@ -5,13 +5,20 @@ import { defaultProfile, fieldToLocal, isV32Source, midpoint, origin, v32, type 
 import { Hardware, preparePhysics, type PhysicsMode, type SampleMotor } from './plant'
 import { Runtime, type Log, type Task } from './runtime'
 import {referenceProgram,type ReferenceCase} from './reference'
+import { benchProgram } from './testbench'
 
 export const DT = 0.005 // 200 Hz, preserves the 15/25 ms controller cadence.
 export const SIM_VERSION = '0.2.0'
-export type RunMode = 'competition' | 'diagnostic' | 'driver'
+export type RunMode = 'competition' | 'skills' | 'diagnostic' | 'driver'
+/** Time limit for each run mode, seconds. */
+export const modeLimitS: Record<RunMode, number> = { competition: 15, skills: 60, diagnostic: 90, driver: 90 }
 export type Options = {
   mode: RunMode; physics: PhysicsMode; layout: Layout; profile: Profile; start: Pose;
   crazy: boolean; overrides: Record<string, number>; record: boolean; seed: number; source: 'source' | 'experiment' | 'reference'; referenceCase: ReferenceCase
+  /** Optional override of the mode's time limit (test bench, calibration). */
+  limitS?: number
+  /** Test bench: run these bench tests (T1…T8) instead of the Autonomous route. */
+  bench?: string[]
 }
 export const defaults: Options = {
   mode: 'competition', physics: 'physics', layout: 'relative', profile: defaultProfile, start: origin,
@@ -35,6 +42,8 @@ export type Replay = {
   steps: { step: number; start: number; end?: number; cancelled?: boolean }[]; completed: boolean; status: string;
   collisions: Hardware['collisions']; logs: Log[]; tasks: Task[]; score: ReturnType<typeof partialScore>;
   reason: string; wallS: number; final: Frame;
+  /** 'program' when the odometry trace is the program's own poseX/poseY. */
+  odomSource?: 'program' | 'sim';
   /** Program console output (v5_console_print), used for the Auto Viewer export. */
   console?: { time: number; text: string }[];
 }
@@ -47,7 +56,8 @@ export class Simulation {
   phaseTick = 0
   frames: Frame[] = []
   finished = false
-  status = '就绪'
+  status = 'Ready'
+  odomSource: 'program' | 'sim' = 'sim'
   reason = ''
   odom: Pose = { x: 0, y: 0, heading: 0 }
   private left0 = 0
@@ -70,7 +80,7 @@ export class Simulation {
     if(preload)this.hardware.loadPreload(preload)
     this.runtime.startStage(this.options.mode === 'driver' ? 'driver' : 'auto', this.tick * DT)
     if (this.options.mode === 'driver') this.status = 'Driver'
-    else this.status = '运行中'
+    else this.status = 'Running'
     const sides = this.hardware.encoderSides()
     this.left0 = sides.left; this.right0 = sides.right
     this.yaw0 = this.hardware.rotation(this.tick * DT)
@@ -80,14 +90,23 @@ export class Simulation {
   static async create(program: Program, options: Partial<Options> = {}) {
     const configuration = { ...defaults, ...options }
     if (configuration.physics === 'physics') await preparePhysics()
-    if (configuration.source === 'reference' && configuration.mode === 'driver') throw new Error('Driver 请使用导入源码执行')
-    return new Simulation(configuration.source==='reference'?referenceProgram(program,configuration.referenceCase):program, configuration)
+    if (configuration.source === 'reference' && configuration.mode === 'driver') throw new Error('Driver mode needs the imported program, not the reference controller')
+    const chosen = configuration.bench?.length ? benchProgram(program, configuration.bench)
+      : configuration.source==='reference' ? referenceProgram(program,configuration.referenceCase) : program
+    return new Simulation(chosen, configuration)
   }
   constructor(readonly program: Program, options: Options) {
-    if (program.issues.length) throw new Error('导入程序包含不受支持的功能 · ' + program.issues[0].reason)
+    if (program.issues.length) throw new Error('The program uses unsupported features · ' + program.issues[0].reason)
     this.options = structuredClone(options)
     this.hardware = new Hardware(this.options.profile, this.options.start, this.options.physics, this.options.layout, program.motors)
+    const gps = program.devices.find(d => d.type === 'GPS')?.settings
+    if (gps) this.hardware.gpsConfig = {
+      x: Number(gps.xOffset) * (gps.xOffsetUnit === 'in' ? 25.4 : 1) || 0,
+      y: Number(gps.yOffset) * (gps.yOffsetUnit === 'in' ? 25.4 : 1) || 0,
+      theta: Number(gps.thetaOffset) || 0,
+    }
     this.runtime = new Runtime(program, this.hardware, routeSteps(program), { crazy: options.crazy, overrides: options.overrides })
+    this.odomSource = this.runtime.names.has('poseX') && this.runtime.names.has('poseY') ? 'program' : 'sim'
     try { this.initialize() } catch (error) { this.dispose(); throw error }
   }
   get time() { return this.phaseTick * DT }
@@ -95,31 +114,45 @@ export class Simulation {
   step(count = 1) {
     for (let i = 0; !this.finished && i < count; i++) {
       this.runtime.tick(this.tick * DT, this.time)
-      if (this.runtime.errored) { this.stop('执行错误', this.runtime.fatal); break }
+      if (this.runtime.errored) { this.stop('Execution error', this.runtime.fatal); break }
       if (this.runtime.pauseRequested) { this.capture(); break }
-      if (this.options.mode === 'diagnostic' && this.runtime.completed) { this.stop('路线已执行', 'Autonomous 入口已返回'); break }
+      if (this.options.mode === 'diagnostic' && this.runtime.completed) { this.stop('Route finished', 'Autonomous returned'); break }
       const previousCollisions = this.hardware.collisions.length
       this.hardware.update(DT, (this.tick + 1) * DT, this.time + DT)
       const collisionFrame = previousCollisions !== this.hardware.collisions.length && this.collisionFrames < 128
       if (collisionFrame) this.collisionFrames++
       this.tick++; this.phaseTick++
-      if (this.phaseTick % 5 === 0) {
-        const s = this.hardware.encoderSides()
-        const scale = v32.hardware.controllerMmPerTurn.value
-        const travel = (s.left - this.left0 + s.right - this.right0) * scale / 2
-        this.odom = midpoint(this.odom, travel, this.hardware.rotation(this.tick * DT) - this.yaw0)
-        this.left0 = s.left; this.right0 = s.right
-      }
+      if (this.phaseTick % 5 === 0) this.updateOdometry()
       this.speed = (this.hardware.groundDistanceMm - this.lastDistance) / DT
       this.lastDistance = this.hardware.groundDistanceMm
       if (this.options.record && (this.phaseTick % 10 === 0 || collisionFrame)) this.capture()
-      const cap = this.options.mode === 'competition' ? 15 : 90
+      const cap = this.options.limitS ?? modeLimitS[this.options.mode]
       if (this.phaseTick >= Math.round(cap / DT)) {
-        this.stop(this.options.mode === 'competition' ? '15 s 截止' : '达到运行预算', '阶段时间限制')
+        const timed = this.options.limitS === undefined && (this.options.mode === 'competition' || this.options.mode === 'skills')
+        this.stop(timed ? cap + ' s limit' : 'Run budget reached', 'Time limit')
       }
     }
   }
-  stop(status = '已停止', reason = '用户停止') {
+  /**
+   * Odometry trace. Prefer the program's own estimate (poseX/poseY, robot frame like the simulator: X right, Y forward),
+   * so the trace shows what the robot believes. Otherwise integrate the encoders with the program's pidMmPerTurn and imuScale.
+   */
+  private updateOdometry() {
+    const r = this.runtime, num = (name: string, fallback: number) => {
+      const v = Number(r.get(name)); return r.names.has(name) && Number.isFinite(v) && v !== 0 ? v : fallback
+    }
+    const yaw = (this.hardware.rotation(this.tick * DT) - this.yaw0) * num('imuScale', 1)
+    if (this.odomSource === 'program') {
+      this.odom = { x: Number(r.get('poseX')) || 0, y: Number(r.get('poseY')) || 0, heading: yaw }
+      return
+    }
+    const s = this.hardware.encoderSides()
+    const scale = num('pidMmPerTurn', v32.hardware.controllerMmPerTurn.value)
+    const travel = (s.left - this.left0 + s.right - this.right0) * scale / 2
+    this.odom = midpoint(this.odom, travel, yaw)
+    this.left0 = s.left; this.right0 = s.right
+  }
+  stop(status = 'Stopped', reason = 'Stopped by user') {
     if (this.finished) return
     this.finished = true
     this.status = status
@@ -168,7 +201,7 @@ export class Simulation {
       completed: this.runtime.completed, status: this.status, collisions: this.hardware.collisions,
       logs: this.runtime.logs, tasks: this.runtime.tasks, score: partialScore(this.hardware.pieces, this.options.layout),
       reason: this.reason, wallS: (performance.now() - this.wallStart) / 1000, final,
-      console: this.runtime.console,
+      console: this.runtime.console, odomSource: this.odomSource,
     }
   }
   dispose() { this.hardware.dispose() }

@@ -139,7 +139,7 @@ describe('导入与编译',()=>{
     json.workspace=json.workspace.replace('type="v5_motion_spin_at_voltage"','type="unknown_v5_move"')
     const p=await parseBlocks(new TextEncoder().encode(JSON.stringify(json)))
     expect(p.issues.some(e=>e.type==='unknown_v5_move'&&!!e.id)).toBe(true)
-    await expect(headless(p,{physics:'kinematic'})).rejects.toThrow('不受支持')
+    await expect(headless(p,{physics:'kinematic'})).rejects.toThrow('unsupported features')
   })
   test('受限 Python 的函数参数、循环、Event 和设备反馈',async()=>{
     const file=new TextEncoder().encode(`from vex import *

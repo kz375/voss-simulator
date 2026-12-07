@@ -33,7 +33,7 @@ describe('Match 实体碰撞', () => {
     const start = type==='goal' ? { x:g.x, y:g.y-500, heading:0 } : { x:-halfField+543, y:l.y, heading:-90 }
     const r = await headless(program, { layout:'match', source:'reference', referenceCase:'forward', mode:'diagnostic', start })
     const hit = r.collisions.find(c=>c.with===(type==='goal'?g.id:'Loader 1'))
-    expect(hit?.part).toBe('夹爪')
+    expect(hit?.part).toBe('Claw')
     expect(hit?.point).toBeDefined()
     expect(r.final.odom.y-r.final.local.y).toBeGreaterThan(30)
     expect(r.frames.some(frame=>Math.abs(frame.time-hit!.time)<1e-8)).toBe(true)
@@ -63,7 +63,7 @@ describe('Match 实体碰撞', () => {
       hw.motor('PIDRight11').spin(1)
       hw.motor('PIDRight17').spin(1)
       for (let i=0; i<245; i++) hw.update(DT, (i+raiseSteps)*DT, i*DT)
-      expect(hw.collisions.map(c=>[c.with,c.part])).toEqual([['Toggle 1','夹爪']])
+      expect(hw.collisions.map(c=>[c.with,c.part])).toEqual([['Toggle 1','Claw']])
       expect(hw.pose.x - defaultProfile.lengthMm/2).toBeGreaterThan(-halfField+20)
     } finally { hw.dispose() }
   })
@@ -228,15 +228,15 @@ describe('Match 实体碰撞', () => {
 describe('碰撞分级', () => {
   test('车身高速撞场地设施是意外撞击，夹爪接触和慢速接触算正常', async () => {
     const { collisionSeverity } = await import('../src/core/collision')
-    expect(collisionSeverity({ time: 1, with: 'G1', part: '底盘', approachMmps: 400, impulseNs: 3 })).toBe('hit')
-    expect(collisionSeverity({ time: 1, with: 'West wall', part: '底盘', approachMmps: 300, impulseNs: 0.5 })).toBe('hit')
-    expect(collisionSeverity({ time: 1, with: 'G1', part: '夹爪', approachMmps: 0, impulseNs: 0.2 })).toBe('ok')
-    expect(collisionSeverity({ time: 1, with: 'G1', part: '底盘', approachMmps: 0, impulseNs: 0.1 })).toBe('ok')
-    expect(collisionSeverity({ time: 1, with: 'p23', part: '底盘', approachMmps: 835, impulseNs: 0.09 })).toBe('bump')
+    expect(collisionSeverity({ time: 1, with: 'G1', part: 'Chassis', approachMmps: 400, impulseNs: 3 })).toBe('hit')
+    expect(collisionSeverity({ time: 1, with: 'West wall', part: 'Chassis', approachMmps: 300, impulseNs: 0.5 })).toBe('hit')
+    expect(collisionSeverity({ time: 1, with: 'G1', part: 'Claw', approachMmps: 0, impulseNs: 0.2 })).toBe('ok')
+    expect(collisionSeverity({ time: 1, with: 'G1', part: 'Chassis', approachMmps: 0, impulseNs: 0.1 })).toBe('ok')
+    expect(collisionSeverity({ time: 1, with: 'p23', part: 'Chassis', approachMmps: 835, impulseNs: 0.09 })).toBe('bump')
   })
   test('车身碰撞体离地高度和车架一致', async () => {
     const { chassisClearance, robotFixtures } = await import('../src/core/collision')
-    const chassis = robotFixtures(defaultProfile, 'match').filter(f => f.id === '底盘' && f.shape === 'box')
+    const chassis = robotFixtures(defaultProfile, 'match').filter(f => f.id === 'Chassis' && f.shape === 'box')
     for (const f of chassis) if (f.shape === 'box') expect(f.z - f.height / 2).toBeGreaterThanOrEqual(chassisClearance - 1)
   })
 })

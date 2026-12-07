@@ -28,7 +28,7 @@ test('V36 在 Match 实体物理中运行并输出遥测行', async () => {
   console.log(['status ' + replay.status + ' · completed ' + replay.completed + ' · fails ' + replay.logs.filter(l => l.code < 0).length,
     ...replay.logs.map(l => [l.time.toFixed(2), l.step, l.tag, l.target, typeof l.error === 'number' ? l.error.toFixed(2) : l.error, l.code].join(' ')),
     ...lines.filter(l => !l.startsWith('#O')).slice(0, 60)].join('\n'))
-  expect(replay.status).not.toBe('执行错误')
+  expect(replay.status).not.toBe('Execution error')
   expect(lines[0]).toMatch(/^#R,1,/)
   expect(lines.some(l => l.startsWith('#S,'))).toBe(true)
   expect(lines.some(l => l.startsWith('#O,'))).toBe(true)

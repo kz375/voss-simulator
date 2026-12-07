@@ -19,7 +19,7 @@ export const motors: MotorSpec[] = v32.devices.map(([name, port, rpm, reverse, r
 }))
 export type Profile = typeof defaultProfile
 export const defaultProfile = {
-  name: 'Override V32',
+  name: 'Override V36',
   lengthMm: v32.hardware.lengthMm.value,
   widthMm: v32.hardware.widthMm.value,
   massKg: v32.hardware.massKg.value,
@@ -41,24 +41,33 @@ export const defaultProfile = {
   inertialDriftDegS: 0,
   leftEfficiency: 1,
   rightEfficiency: 1,
+  // Sensor mounts, robot frame: X right, Y forward, mm from the chassis center; heading 0 = facing forward.
+  frontDistX: 0, frontDistY: 254, frontDistZ: 130, frontDistHeading: 0,
+  sideDistX: 190.5, sideDistY: 0, sideDistZ: 130, sideDistHeading: 90,
+  opticalX: 0, opticalY: 254, opticalZ: 324,
+  // Where the GPS sensor really sits. VEXcode's own GPS offsets are read from the project; any difference shows up as GPS error.
+  gpsX: 0, gpsY: 0, gpsHeading: 180,
 }
+/** Profile keys that may be zero or negative (offsets, angles, drift). */
+export const signedProfileKeys = ['inertialDriftDegS', 'bottomSwitchTurns', 'ratchetTurns',
+  'frontDistX', 'frontDistY', 'frontDistHeading', 'sideDistX', 'sideDistY', 'sideDistHeading', 'opticalX', 'opticalY', 'gpsX', 'gpsY', 'gpsHeading']
 
 export function validateProfile(value: unknown): Profile {
-  if (typeof value !== 'object' || !value) throw new Error('Robot Profile 格式无效')
+  if (typeof value !== 'object' || !value) throw new Error('Invalid robot profile')
   const profile = { ...defaultProfile, ...value }
   for (const [key, v] of Object.entries(defaultProfile)) {
     const field = profile[key as keyof Profile]
     if (typeof v === 'number') {
       if (typeof field !== 'number' || !Number.isFinite(field) || Math.abs(field) > 10000 ||
-          (field <= 0 && !['inertialDriftDegS', 'bottomSwitchTurns', 'ratchetTurns'].includes(key))) {
-        throw new Error('Robot Profile 参数无效 · ' + key)
+          (field <= 0 && !signedProfileKeys.includes(key))) {
+        throw new Error('Invalid robot profile value · ' + key)
       }
     }
   }
   if (typeof profile.name !== 'string' || profile.name.length > 80 || profile.lengthMm > 1800 || profile.widthMm > 1800 ||
       profile.wheelbaseMm > profile.lengthMm || profile.physicalTrackMm > profile.widthMm ||
       profile.traction > 1 || profile.scrubRatio > 1 || profile.bottomSwitchTurns < 0 || profile.ratchetTurns < 0) {
-    throw new Error('Robot Profile 的名称、尺寸或物理系数超出范围')
+    throw new Error('Robot profile name, size or physics factor out of range')
   }
   return Object.fromEntries(Object.keys(defaultProfile).map(key => [key, profile[key as keyof Profile]])) as Profile
 }
@@ -123,19 +132,19 @@ export function idealRoute(route: RouteGeometry = legacyRoute): { path: Pose[]; 
 export function fitTiming(points: number[][]) {
   const n = points.length
   if (n < 2 || points.some(row=>row.length!==2||row.some(n=>!Number.isFinite(n)||n<=0))) {
-    throw new Error('至少需要两组正值转数和秒数，每行两列')
+    throw new Error('Needs at least two rows of positive "turns,seconds"')
   }
   const meanX = points.reduce((sum, [x]) => sum + x, 0) / n
   const meanY = points.reduce((sum, [, y]) => sum + y, 0) / n
   const xx = points.reduce((sum, [x]) => sum + (x - meanX) ** 2, 0)
-  if (!xx) throw new Error('拟合至少需要两个不同距离')
+  if (!xx) throw new Error('The fit needs at least two different distances')
   let secondsPerTurn = points.reduce((sum, [x, y]) => sum + (x - meanX) * (y - meanY), 0) / xx
   let offsetS = meanY - secondsPerTurn * meanX
   if (offsetS < 0) {
     offsetS = 0
     secondsPerTurn = points.reduce((sum, [x, y]) => sum + x * y, 0) / points.reduce((sum, [x]) => sum + x * x, 0)
   }
-  if (!(secondsPerTurn > 0)) throw new Error('数据无法拟合正向机构速度')
+  if (!(secondsPerTurn > 0)) throw new Error('The data does not fit a positive speed')
   const samples = points.map(([turns,seconds])=>{
     const predictedS=turns*secondsPerTurn+offsetS
     return {turns,seconds,predictedS,residualS:seconds-predictedS}

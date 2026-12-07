@@ -50,7 +50,7 @@ export function referenceProgram(origin: Program, selected: ReferenceCase): Prog
       }
       return block('v5_events_broadcast',{BROADCAST_OPTION:topic,andwait_mutator:'true'})
     })
-    const name=selected==='full'?String(v32.route.steps[i][0]):'参考 · '+selected
+    const name=selected==='full'?String(v32.route.steps[i][0]):'Reference · '+selected
     procedures[id]={id,name,args:[],body:serial(steps)}
     return block('procedures_call',{}, {proceduredefid:id,proccode:name,argumentids:'[]'})
   })
