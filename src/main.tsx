@@ -388,6 +388,7 @@ function App(){
     } catch(e) {setError(setText(e))}
   }
   const programHeading=source?.program.name??'Override V36'
+  useEffect(()=>{document.title='VOSS · '+programHeading},[programHeading])
   const mission=options.mode==='driver'?'Driver':options.mode==='diagnostic'?'完整诊断':'15 秒竞赛'
   const statusClass=running?'good':phase==='paused'?'warn':error?'bad':''
   const remaining=activeOptions.mode==='competition'?Math.max(0,15-elapsed):elapsed
