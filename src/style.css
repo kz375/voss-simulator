@@ -236,6 +236,13 @@ th{font-weight:690;color:#eef2fb}
 .collision-list button:not(:disabled):hover,.collision-list button.selected{background:#30283a;color:#ffe0d9}
 .collision-list button:disabled{cursor:default}
 .collision-list code{white-space:nowrap;font-size:11px}
+.collision-counts{display:flex;gap:10px;margin-left:auto;font:11px var(--mono)}
+.sev-hit{color:var(--red)}.sev-bump{color:#f0b862}.sev-ok{color:var(--dim)}
+.sev-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:currentColor}
+.collision-list button.row-hit{color:#ffc3cb;box-shadow:inset 3px 0 0 var(--red)}
+.collision-list button.row-bump{box-shadow:inset 3px 0 0 #f0b862}
+.collision-list button.row-ok{color:var(--dim)}
+.bottom-tabs small.sev-badge-hit{background:#5a2630;color:#ffc3cb}
 .collision-point{position:absolute;bottom:79px;right:13px;padding:4px 8px;background:#342532e8;color:#ffaea7;border:1px solid #815056;border-radius:6px;font:11px var(--mono);pointer-events:none}
 @container(max-width:575px){.collision-row{grid-template-columns:56px 1fr 1fr 82px 90px}.collision-row>:last-child{display:none}}
 @container(max-width:410px){.collision-row{grid-template-columns:56px 1fr 1fr 78px}.collision-row>:nth-child(5){display:none}}

@@ -15,6 +15,10 @@ const box = (id: string, x: number, y: number, z: number, width: number, length:
   ({ id, x, y, z, shape: 'box', width, length, height, moving })
 
 export const chassisHeight = 66
+/** Lowest point of the chassis frame. Matches the drawn frame (channels sit on the wheel axles), so low goal bases pass underneath. */
+export const chassisClearance = 25
+const chassisTop = 126
+const chassisZ = (chassisClearance + chassisTop) / 2, chassisTall = chassisTop - chassisClearance
 export const preloadId = 'preload'
 export type PreloadAlliance = 'red' | 'blue'
 const intakeRollerRadius=21
@@ -34,11 +38,11 @@ export function createPreloadPin(profile: Profile, pose: Pose, lift: number, all
 
 export function robotFixtures(profile: Profile, layout: Layout): Fixture[] {
   const { widthMm: w, lengthMm: l } = profile
-  if (layout === 'relative') return [box('底盘',0,0,chassisHeight,w,l,120)]
+  if (layout === 'relative') return [box('底盘',0,0,chassisZ,w,l,chassisTall)]
   const y = l * .21
   return [
     // The forward rails and intake leave an opening for upright scoring pieces.
-    box('底盘',0,-l*.115,chassisHeight,w,l*.77,120),
+    box('底盘',0,-l*.115,chassisZ,w,l*.77,chassisTall),
     box('升降桅杆', 0, y, 338, w * .64, 3, 24),
     ...[-1,1].flatMap(side=>[
         box('底盘',side*(w/2-14),l*.375,profile.wheelDiameterMm/2+2,28,l*.25,38.1),
@@ -48,6 +52,24 @@ export function robotFixtures(profile: Profile, layout: Layout): Fixture[] {
         box('夹爪',side*w*.19,l*.424,68,21,95,22,true),
       ]),
   ]
+}
+
+export type Severity = 'hit' | 'bump' | 'ok'
+export const severityLabel: Record<Severity, string> = { hit: '意外撞击', bump: '轻碰', ok: '正常接触' }
+/**
+ * Sort contacts so real problems stand out:
+ * hit  = chassis or mast runs into a wall, goal, loader or toggle at speed, or any very hard contact;
+ * ok   = the claw or carriage touching things (that is its job), or a slow resting touch;
+ * bump = everything else, e.g. the chassis brushing scoring pieces aside.
+ */
+export function collisionSeverity(hit: Collision): Severity {
+  const fixed = /wall$|^G\d+$|^Loader|^Toggle/.test(hit.with)
+  const mechanism = hit.part === '夹爪' || hit.part === '升降滑架'
+  const speed = hit.approachMmps ?? 0, impulse = hit.impulseNs ?? 0
+  if (impulse >= 2) return 'hit'
+  if (fixed && !mechanism && (speed >= 150 || impulse >= 1)) return 'hit'
+  if (mechanism || (speed < 150 && impulse < 0.3)) return 'ok'
+  return 'bump'
 }
 
 export function fieldFixtures(): Fixture[] {

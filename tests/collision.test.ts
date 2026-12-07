@@ -221,3 +221,19 @@ describe('Match 实体碰撞', () => {
     expect(readReplay({...r,version:'0.1.0',collisions:previous}).collisions).toEqual(previous)
   })
 })
+
+describe('碰撞分级', () => {
+  test('车身高速撞场地设施是意外撞击，夹爪接触和慢速接触算正常', async () => {
+    const { collisionSeverity } = await import('../src/core/collision')
+    expect(collisionSeverity({ time: 1, with: 'G1', part: '底盘', approachMmps: 400, impulseNs: 3 })).toBe('hit')
+    expect(collisionSeverity({ time: 1, with: 'West wall', part: '底盘', approachMmps: 300, impulseNs: 0.5 })).toBe('hit')
+    expect(collisionSeverity({ time: 1, with: 'G1', part: '夹爪', approachMmps: 0, impulseNs: 0.2 })).toBe('ok')
+    expect(collisionSeverity({ time: 1, with: 'G1', part: '底盘', approachMmps: 0, impulseNs: 0.1 })).toBe('ok')
+    expect(collisionSeverity({ time: 1, with: 'p23', part: '底盘', approachMmps: 835, impulseNs: 0.09 })).toBe('bump')
+  })
+  test('车身碰撞体离地高度和车架一致', async () => {
+    const { chassisClearance, robotFixtures } = await import('../src/core/collision')
+    const chassis = robotFixtures(defaultProfile, 'match').filter(f => f.id === '底盘' && f.shape === 'box')
+    for (const f of chassis) if (f.shape === 'box') expect(f.z - f.height / 2).toBeGreaterThanOrEqual(chassisClearance - 1)
+  })
+})

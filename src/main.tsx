@@ -6,7 +6,7 @@ import {
   Navigation, Pause, Play, RotateCcw, RotateCw, Save, Settings2, SkipForward, SlidersHorizontal, Square, X, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import { analyzeSteps } from './core/analysis'
-import { createPreloadPin, preloadId, type Collision } from './core/collision'
+import { collisionSeverity, createPreloadPin, preloadId, type Collision } from './core/collision'
 import { diffPrograms, parseBlocks, routeSteps, type Program } from './core/blocks'
 import { parseProgram } from './core/python'
 import { fieldWidth, halfField, type Layout } from './core/field'
@@ -486,7 +486,7 @@ function App(){
         </section>
         <div className="resize-row" role="separator" aria-label="调整 3D 视口高度" tabIndex={0} onKeyDown={e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();setSceneSize(v=>Math.max(310,Math.min(820,v+(e.key==='ArrowDown'?24:-24))))}}} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))setSceneSize(v=>Math.max(310,Math.min(820,v+e.movementY)))}}><div/></div>
         <section className="telemetry-area">
-          <div className="bottom-header"><div className="bottom-tabs">{(['执行时间轴','遥测','任务','控制台','碰撞'] as Bottom[]).map(tab=><button key={tab} className={bottom===tab?'active':''} aria-label={tab} onClick={()=>{setBottom(tab);if(tab==='碰撞')setLayers(l=>({...l,collider:true}));else setSelectedCollision(undefined)}}>{tab}{tab==='控制台'&&logs.length>0&&<small>{logs.length}</small>}{tab==='碰撞'&&collisions.length>0&&<small>{collisions.length}</small>}</button>)}</div><div className="bottom-actions">{result&&<><ToolButton icon={Save} title="保存回放" onClick={()=>saveReplay()}/><ToolButton icon={ArrowDownToLine} title="导出回放" onClick={()=>download('voss-replay.json',result)}/>
+          <div className="bottom-header"><div className="bottom-tabs">{(['执行时间轴','遥测','任务','控制台','碰撞'] as Bottom[]).map(tab=><button key={tab} className={bottom===tab?'active':''} aria-label={tab} onClick={()=>{setBottom(tab);if(tab==='碰撞')setLayers(l=>({...l,collider:true}));else setSelectedCollision(undefined)}}>{tab}{tab==='控制台'&&logs.length>0&&<small>{logs.length}</small>}{tab==='碰撞'&&collisions.length>0&&<small className={collisions.some(hit=>collisionSeverity(hit)==='hit')?'sev-badge-hit':''} title="红色表示有意外撞击">{collisions.length}</small>}</button>)}</div><div className="bottom-actions">{result&&<><ToolButton icon={Save} title="保存回放" onClick={()=>saveReplay()}/><ToolButton icon={ArrowDownToLine} title="导出回放" onClick={()=>download('voss-replay.json',result)}/>
             <ToolButton icon={CodeXml} title="导出遥测文本（#R/#S/#O）" disabled={!result.console?.length} onClick={()=>download('voss-telemetry.txt',telemetryText(result))}/>
             <ToolButton icon={Activity} title="在 Auto Viewer 中打开" disabled={!result.console?.length} onClick={()=>openInViewer(result)}/></>}</div></div>
           {bottom==='执行时间轴'&&<div className="timeline">
