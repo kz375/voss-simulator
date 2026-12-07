@@ -18,6 +18,8 @@ import {
   type Bottom, type Inspector, type Panel, type Setup, type Source,
 } from './shared'
 
+/** Name the workers parse with: the extension tells them which parser to use. */
+const workerName=(p:Program)=>p.kind==='python'&&!/\.py$/i.test(p.name)?p.name+'.py':p.name
 const initialLayers: Layers = {planned:true,actual:true,odom:true,collider:false,objects:true,grid:false}
 export const workspaceDefaults: Options = {...defaults,layout:'match',start:competitionStackCheckStart}
 export const defaultSweep: SweepVar[] = [
@@ -222,7 +224,8 @@ export function useStudio(){
     try {
       if(file.size>5*1024*1024)throw new Error('Project is larger than 5 MiB')
       const bytes=new Uint8Array(await file.arrayBuffer())
-      const program=await parseProgram(bytes,projectName(file.name))
+      // Parse by the real file name (.py picks the Python parser), then show a tidier name.
+      const program={...await parseProgram(bytes,file.name),name:projectName(file.name)}
       // A newly loaded program runs as itself, not through the V32 reference controller.
       if(compare)setOther({program,bytes});else {reset();setSource({program,bytes});setOptions(o=>o.source==='reference'?{...o,source:'source'}:o);setPanel('import');setTiming(undefined);setBench(undefined);setRealSim(undefined)}
       setToast(program.name+' loaded (read-only)')
@@ -292,7 +295,7 @@ export function useStudio(){
       if(data.done){setBatchRows(data.rows);setBatchWorking(false);next.terminate();setToast('Batch finished')}
     }
     next.onerror=e=>{setError(e.message);setBatchWorking(false);next.terminate()}
-    next.postMessage({bytes:source.bytes,name:source.program.name,options:configuration,count:batchCount})
+    next.postMessage({bytes:source.bytes,name:workerName(source.program),options:configuration,count:batchCount})
   }
   const runPair=async ()=>{
     if(!source||!other||other.program.issues.length||source.program.issues.length)return
@@ -355,7 +358,7 @@ export function useStudio(){
         if(data.done){w.terminate();if(++finished===count){jobWorkers.current=[];setJob(undefined);setToast('PID sweep finished')}}
       }
       w.onerror=e=>{setError(e.message);stopJobs()}
-      w.postMessage({kind:'sweep',bytes:source.bytes,name:source.program.name,options:opts,combos:part,seeds:sweepSeeds})
+      w.postMessage({kind:'sweep',bytes:source.bytes,name:workerName(source.program),options:opts,combos:part,seeds:sweepSeeds})
     }
   }
   const runRealSim=async()=>{
@@ -380,7 +383,7 @@ export function useStudio(){
       if(data.done){w.terminate();jobWorkers.current=[];setJob(undefined);setCalibration(data.result);setToast('Calibration finished')}
     }
     w.onerror=e=>{setError(e.message);stopJobs()}
-    w.postMessage({kind:'calibrate',bytes:source.bytes,name:source.program.name,options:{...options,physics:'physics',profile:validateProfile(options.profile)},real,keys:calibKeys})
+    w.postMessage({kind:'calibrate',bytes:source.bytes,name:workerName(source.program),options:{...options,physics:'physics',profile:validateProfile(options.profile)},real,keys:calibKeys})
   }
   const applyCalibration=()=>{
     if(!calibration)return

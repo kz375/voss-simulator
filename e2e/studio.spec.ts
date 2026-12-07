@@ -142,7 +142,6 @@ test('cameras, driver practice, V32 reference controller, Python import and PID 
   await expect(page.getByText('Route finished', { exact: true })).toBeVisible({ timeout: 60000 })
   await page.getByRole('button', { name: 'Autonomous route' }).click()
   await expect(page.getByRole('heading', { name: 'Autonomous route' })).toBeVisible()
-  console.log('AUTO PANEL', (await page.getByRole('dialog').innerText()).slice(0, 600))
   await close(page)
   await page.getByRole('button', { name: 'Import VEXcode' }).click()
   await page.locator('input[type=file]').nth(0).setInputFiles({ name: 'fixture.py', mimeType: 'text/x-python', buffer: Buffer.from('from vex import *\ndef autonomous():\n    wait(0.10, SECONDS)\n') })
