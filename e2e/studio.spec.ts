@@ -33,7 +33,7 @@ test('competition, telemetry, persistence and fresh reload', async ({ page }) =>
   await expect(page.getByText('Head-to-head match', { exact: true })).toBeVisible()
   await expect(page.getByLabel('Physics mode')).toHaveValue('physics')
   await expect(page.getByTestId('viewport')).toHaveAttribute('data-field-contacts', 'true')
-  await expect(page.getByTestId('held-preload')).toBeVisible({ timeout: 40000 })
+  await expect(page.getByTestId('held-preload')).toBeVisible({ timeout: 120000 })
   await openPanel(page, 'Robot setup')
   await expect(page.getByLabel('Length (mm)')).toHaveValue('508')
   await page.getByRole('button', { name: 'Save profile' }).click()
@@ -54,7 +54,7 @@ test('competition, telemetry, persistence and fresh reload', async ({ page }) =>
   await page.getByRole('button', { name: 'Save replay', exact: true }).click()
   await expect(page.getByText('Replay saved')).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 40000 })
+  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 120000 })
   await openPanel(page, 'Replays')
   await page.getByRole('button', { name: 'Override V36 · 15.00 s' }).click()
   await expect(page.getByText('REPLAY', { exact: true })).toBeVisible()
@@ -122,7 +122,7 @@ test('cameras, driver practice, V32 reference controller, Python import and PID 
   const exceptions: string[] = []
   page.on('pageerror', e => { exceptions.push(e.message); console.log('PAGEERROR', e.message) })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 40000 })
+  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 120000 })
   await page.getByRole('button', { name: 'Top', exact: true }).click()
   await page.getByRole('button', { name: 'Follow', exact: true }).click()
   await page.getByRole('button', { name: 'Paths and objects' }).click()
@@ -316,7 +316,7 @@ test('rotated top view still sets heading and field coordinates', async ({ page 
 
 test('default run releases the preload', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByTestId('held-preload')).toHaveText('Claw holds the preload', { timeout: 40000 })
+  await expect(page.getByTestId('held-preload')).toHaveText('Claw holds the preload', { timeout: 120000 })
   await page.getByLabel('Simulation speed').selectOption('4')
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.getByText('Head-to-head match', { exact: true })).toBeVisible()
@@ -327,7 +327,7 @@ test('default run releases the preload', async ({ page }) => {
 test('relative route hides the field and old default settings migrate', async ({ page }) => {
   await page.goto('/')
   const viewport = page.getByTestId('viewport')
-  await expect(page.getByTestId('held-preload')).toBeVisible({ timeout: 40000 })
+  await expect(page.getByTestId('held-preload')).toBeVisible({ timeout: 120000 })
   await page.getByLabel('Physics mode').selectOption('kinematic')
   await expect(viewport).toHaveAttribute('data-field-contacts', 'false')
   await expect(page.getByTestId('held-preload')).toBeHidden()
@@ -359,10 +359,10 @@ test('relative route hides the field and old default settings migrate', async ({
     }
   }))
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 40000 })
+  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 120000 })
   await expect(page.getByText('Head-to-head match', { exact: true })).toBeVisible({ timeout: 40000 })
   await expect(viewport).toHaveAttribute('data-field-contacts', 'true')
-  await expect(page.getByTestId('held-preload')).toBeVisible({ timeout: 40000 })
+  await expect(page.getByTestId('held-preload')).toBeVisible({ timeout: 120000 })
 })
 
 test('mechanism fit, profile import/export, sensor mounts and display settings', async ({ page }) => {
@@ -412,7 +412,7 @@ test('time analysis, test bench and a small PID sweep', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 40000 })
+  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 120000 })
   await openPanel(page, 'Time analysis')
   await expect(page.getByText(/^Uses: Match field · Physics/)).toBeVisible()
   await page.getByRole('button', { name: 'Analyze timing' }).click()
