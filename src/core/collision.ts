@@ -243,14 +243,13 @@ const pin: Shape[] = [
   ...pinCone(1), ...pinCone(-1),
 ]
 /**
- * Cup: two molded halves joined at the waist (one clear, one grey), each a round shell in two bands that follow
- * the wall (outer and inner radius), with a solid plug at the waist.
+ * Cup: two molded halves joined at the waist (one clear, one grey), each a round shell whose wall follows the
+ * molded profile (outer and inner radius), with a solid plug at the waist. One band per half keeps the cost of the
+ * 36 cups on the field close to the earlier, simpler shape.
  */
-const cupHalf = (s: 1 | -1): Shell[] => [
-  [[0, 28, 26], [12, 30, 27.7], [34, 32.5, 29.7], [53, 34, 31.7]],
-  [[53, 34, 31.7], [70, 37, 34], [76.3, 40.1, 34.7], [79, 40.1, 34.7], [82.25, 37.7, 35.5]],
-].map(rows => ({ shape: 'shell', rings: rows.map(([z, r, inner]) => [s * z, r, inner] as const).sort((a, b) => a[0] - b[0]) }))
-const cup: Shape[] = [...cupHalf(1), ...cupHalf(-1), { shape: 'hull', rings: [[-2, 28.5], [2, 28.5]] }]
+const cupHalf = (s: 1 | -1): Shell => ({ shape: 'shell', rings: ([[0, 28, 26], [12, 30, 27.7], [34, 32.5, 29.7], [53, 34, 31.7], [70, 37, 34],
+  [76.3, 40.1, 34.7], [79, 40.1, 34.7], [82.25, 37.7, 35.5]] as const).map(([z, r, inner]) => [s * z, r, inner] as const).sort((a, b) => a[0] - b[0]) })
+const cup: Shape[] = [cupHalf(1), cupHalf(-1), { shape: 'hull', rings: [[-2, 28.5], [2, 28.5]] }]
 export const pieceShapes = (kind: Piece['kind']): Shape[] => kind === 'pin' ? pin : cup
 
 export const fieldMaterial = {
