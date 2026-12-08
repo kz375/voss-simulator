@@ -119,7 +119,6 @@ test('cameras, driver practice, V32 reference controller, Python import and PID 
   await page.getByRole('button', { name: 'Sensors', exact: true }).click()
   await expect(page.getByText('Physical Y')).toBeVisible()
   // Hold W until the robot has moved (frames can be slow in CI's software WebGL).
-  await page.getByRole('button', { name: 'Driver view' }).focus()
   await page.keyboard.down('w')
   await expect.poll(async () => Math.abs(Number((await page.locator('.metric').filter({ hasText: 'Physical Y' }).locator('b').innerText()).split(' ')[0])), { timeout: 30000 }).toBeGreaterThan(0)
   await page.keyboard.up('w')
