@@ -65,9 +65,13 @@ export function useStudio(){
   const [savedReal,setSavedReal]=useState<SavedReal[]>([])
   const savedRef=useRef<SavedReal[]>([])
   const storeSavedReal=(next:SavedReal[])=>{savedRef.current=next;setSavedReal(next);storePut('realRuns',next).catch(()=>setError('Could not save the run in this browser'))}
-  const rememberReal=(run:RealRun)=>storeSavedReal(rememberRun(savedRef.current,run))
-  const forgetReal=(key:string)=>storeSavedReal(savedRef.current.filter(x=>x.key!==key))
-  useEffect(()=>{storeGet<unknown>('realRuns').then(value=>{const list=readSavedReal(value);savedRef.current=list;setSavedReal(list)}).catch(()=>undefined)},[])
+  // Read the saved list once; every change waits for it, so a run handed over while the page loads is added to it, not written over it.
+  const savedLoad=useRef<Promise<void>>(undefined)
+  const savedReady=()=>savedLoad.current??=storeGet<unknown>('realRuns').then(value=>{const list=readSavedReal(value);savedRef.current=list;setSavedReal(list)}).catch(()=>undefined)
+  const rememberReal=(run:RealRun)=>void savedReady().then(()=>storeSavedReal(rememberRun(savedRef.current,run)))
+  const forgetReal=(key:string)=>void savedReady().then(()=>storeSavedReal(savedRef.current.filter(x=>x.key!==key)))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(()=>{void savedReady()},[])
 
   const programFile=useRef<HTMLInputElement>(null), compareFile=useRef<HTMLInputElement>(null), replayFile=useRef<HTMLInputElement>(null), calibrationFile=useRef<HTMLInputElement>(null), cadFile=useRef<HTMLInputElement>(null), profileFile=useRef<HTMLInputElement>(null), realFile=useRef<HTMLInputElement>(null)
   const sim=useRef<Simulation | undefined>(undefined), generation=useRef(0), worker=useRef<Worker | undefined>(undefined), pressed=useRef(new Set<string>())
