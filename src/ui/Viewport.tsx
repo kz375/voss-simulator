@@ -160,10 +160,16 @@ export default function Viewport(props: Props) {
     let lastMapRotation: number | undefined
     let lastProfile: Profile = live.current.options.profile, lastView: View | undefined
     // Always the highest quality: 8K shadow map where the GPU allows it, ambient occlusion on still frames, SMAA while moving.
-    const shadowSize=renderer.capabilities.maxTextureSize>=16384?8192:Math.min(4096,renderer.capabilities.maxTextureSize)
+    // The one exception is a software renderer (no usable GPU, e.g. SwiftShader): post-processing on the CPU would stall
+    // the whole app, so it keeps supersampled still frames but skips the extra passes.
+    const gl=renderer.getContext(), info=gl.getExtension('WEBGL_debug_renderer_info')
+    const rendererName=info?String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)):''
+    const software=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(rendererName)
+    element.dataset.renderer=software?'software':'gpu'
+    const shadowSize=software?2048:renderer.capabilities.maxTextureSize>=16384?8192:Math.min(4096,renderer.capabilities.maxTextureSize)
     light.shadow.mapSize.set(shadowSize,shadowSize)
     light.shadow.radius=3.25
-    import('./ambientPass').then(({createAmbientPass,createInteractivePass})=>{
+    if(!software)import('./ambientPass').then(({createAmbientPass,createInteractivePass})=>{
       if(disposed)return
       ambient=createAmbientPass(renderer,scene,perspective)
       interactive=createInteractivePass(renderer,scene)
