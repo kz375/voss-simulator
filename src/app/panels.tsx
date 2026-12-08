@@ -207,7 +207,7 @@ function HelpPanel() {
       <li>Check the result in the timeline, telemetry, tasks, log and collisions tabs below the field.</li>
       <li>Drag a new <code>.v5blocks</code> from VEXcode onto the page to run it. Drag a robot log (Auto Viewer export or console text) to compare with the real robot.</li>
       <li><b>Time analysis</b> shows where the 15 s go and which steps could run together. <b>PID sweep</b> tries many tuning values. <b>Test bench</b> runs turn, drive and lift tests with your own My Blocks.</li>
-      <li><b>Real robot</b> overlays a real run on the field, compares every step, and can calibrate the simulator to match it.</li>
+      <li><b>Real robot</b> lists the runs saved in the Auto Viewer and plays any of them on the field (▶ in the timeline), next to a see-through simulated ghost of the same program. It compares every step and can calibrate the simulator to match. In the Auto Viewer, <b>⋯ → Open in simulator</b> does the same in one click.</li>
     </ol>
     <p><kbd>Space</kbd> pauses or resumes. <kbd>Esc</kbd> closes a panel or leaves full-screen.</p>
     <p>Physics, mechanisms and collisions are model estimates. Measure the real start position and field setup.</p>

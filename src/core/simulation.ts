@@ -36,6 +36,8 @@ export type Frame = {
   proportional: number | null; derivative: number | null; trim: number | null; arcSegment: number;
   motors: Record<string, SampleMotor>; pieces: Piece[]; block: string; procedure: string;
   motorOwners: Record<string, number>; vars: Record<string, Scalar>; logCount: number;
+  /** Real-run replays: distance from the simulated robot at the same time, mm. */
+  gap?: number;
 }
 export type Replay = {
   version: string; hash: string; program: string; options: Options; duration: number; frames: Frame[];

@@ -282,3 +282,18 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--muted)}
 .warn-text{color:#d8b673}
 .uses{font:12px var(--mono);color:#86b9c8;margin:6px 0}
 .form-grid label small.warn-text{color:#d8b673}
+/* Real-run replays */
+.legend .legend-ghost{border-color:#c9a6ff;border-style:dashed}
+.play-button{width:24px;height:24px;padding:0;display:inline-grid;place-items:center;border-radius:50%;background:#3d4a40;border-color:#55705d;color:#bfe3c8}
+.play-button:disabled{opacity:.45}
+.timeline-top .real-note{font-size:11px;color:#8a919a;margin-left:auto;margin-right:12px}
+.step-list button.failed{border-color:#a54b4b;color:#e3a4a4}
+.step-list button .delta{margin-left:6px;font-size:10px;padding:1px 4px;border-radius:4px}
+.step-list button .delta.sim-slower{background:#4a3a24;color:#e6c27f}
+.step-list button .delta.sim-faster{background:#24404a;color:#8fd0e6}
+.viewer-runs{display:grid;gap:6px;max-height:220px;overflow:auto;margin:8px 0}
+.viewer-runs button{display:flex;justify-content:space-between;gap:12px;text-align:left}
+.viewer-runs button.selected{border-color:#9c7b34}
+.viewer-runs small{color:#8a919a}
+.button-link{display:inline-flex;align-items:center;padding:7px 12px;border:1px solid #4b525a;border-radius:7px;color:#c9d0d8;text-decoration:none;font-size:13px}
+.button-link:hover{border-color:#6b737c}

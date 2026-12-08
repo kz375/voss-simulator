@@ -6,10 +6,13 @@ import type { Replay } from './simulation'
  * Accepts the Auto Viewer JSON export ({format:'override-auto-viewer', runs:[{lines:[{t,s}]}]}), a VOSS replay's
  * console, or plain text copied from the VEXcode console.
  */
-export type RealStep = { n: number; line: number; type: string; start: number; end: number; target: number; err: number; ok: boolean }
-export type RealOdo = { t: number; x: number; y: number; yaw: number }
+export type RealStep = { n: number; line: number; type: string; start: number; end: number; target: number; err: number; ok: boolean; res?: string }
+/** One #O sample: time (s), the program's own pose estimate (mm, robot start frame), drive encoder turns (forward positive). */
+export type RealOdo = { t: number; x: number; y: number; yaw: number; left?: number; right?: number }
 export type RealRun = {
   name: string; steps: RealStep[]; odo: RealOdo[]
+  /** Auto Viewer run id, when the run came straight from the Auto Viewer's storage. */
+  viewerId?: string
   info?: { battery: number; imuScale: number; mmPerTurn: number; switches: string }
 }
 
@@ -29,9 +32,9 @@ export function parseRealLines(lines: string[], name: string): RealRun {
       if (run.steps.length || run.odo.length) break // a second run starts; keep the first
       run.info = { battery: +m[2], imuScale: +m[3], mmPerTurn: +m[4], switches: m[5] }
     } else if ((m = RX.sx.exec(s))) {
-      run.steps.push({ n: +m[1], line: +m[2], type: m[3], start: +m[4] / 1000, end: +m[5] / 1000, target: +m[6], err: +m[7], ok: m[8].startsWith('OK') })
+      run.steps.push({ n: +m[1], line: +m[2], type: m[3], start: +m[4] / 1000, end: +m[5] / 1000, target: +m[6], err: +m[7], ok: m[8].startsWith('OK'), res: m[8].trim() })
     } else if ((m = RX.odo.exec(s))) {
-      run.odo.push({ t: +m[1] / 1000, yaw: +m[4], x: +m[5], y: +m[6] })
+      run.odo.push({ t: +m[1] / 1000, left: +m[2], right: +m[3], yaw: +m[4], x: +m[5], y: +m[6] })
     }
   }
   return run
@@ -115,4 +118,28 @@ export type CalibrationKey = typeof calibrationKeys[number]
 export const calibrationLimits: Record<CalibrationKey, [number, number]> = {
   driveTauS: [0.02, 0.4], traction: [0.4, 1], scrubRatio: [0.3, 1], leftEfficiency: [0.6, 1.2], rightEfficiency: [0.6, 1.2],
   liftRps: [0.3, 4], intakeRps: [0.5, 6],
+}
+
+/* ---------- Runs saved by the Auto Viewer ---------- */
+/** The Auto Viewer keeps its runs in this localStorage key; both sites are on kz375.github.io, so the simulator can read it. */
+export const viewerRunsKey = 'vav.runs'
+type ViewerRun = { id?: string; name?: string; note?: string; created?: string; source?: string; lines?: { t?: number; s?: string }[] }
+export type ViewerEntry = { id: string; name: string; note: string; created: string; steps: number; samples: number; run: RealRun }
+/** Parse the Auto Viewer's stored runs (newest first). Runs without #S step records are left out. */
+export function parseViewerRuns(raw: string | null): ViewerEntry[] {
+  if (!raw) return []
+  let list: ViewerRun[]
+  try { list = JSON.parse(raw) } catch { return [] }
+  if (!Array.isArray(list)) return []
+  return list.flatMap(r => {
+    if (!r || !Array.isArray(r.lines)) return []
+    const name = String(r.name ?? 'Auto Viewer run') + (r.note ? ' – ' + r.note : '')
+    const run = parseRealLines(r.lines.map(l => String(l?.s ?? '')), name)
+    if (!run.steps.length) return []
+    run.viewerId = String(r.id ?? '')
+    return [{ id: run.viewerId, name: String(r.name ?? ''), note: String(r.note ?? ''), created: String(r.created ?? ''), steps: run.steps.length, samples: run.odo.length, run }]
+  }).reverse()
+}
+export function viewerRuns(): ViewerEntry[] {
+  try { return parseViewerRuns(localStorage.getItem(viewerRunsKey)) } catch { return [] }
 }

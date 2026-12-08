@@ -415,6 +415,53 @@ export class Hardware {
     this.angularDegS = (this.pose.heading - past.heading) / dt
     this.inertialBias += p.inertialDriftDegS * dt
   }
+  /**
+   * Replay a recorded run: move the robot to the next recorded pose instead of driving its motors.
+   * The chassis stays a physics body, so field objects in its way are pushed or picked up as they would be.
+   * lift: lift position (turns); intakeTurns: intake motor position (turns, + takes in).
+   */
+  follow(target: Pose, lift: number, intakeTurns: number, leftTurns: number, rightTurns: number, dt: number, matchTime: number) {
+    const p = this.profile
+    const past = this.pose
+    // Set each motor so its reported position (as the program sees it) matches the recording.
+    const place = (name: string, position: number) => {
+      if (!this.motors.has(name)) return
+      const m = this.motor(name), turns = position * m.sign + m.zero
+      m.rps = dt > 0 ? (turns - m.turns) / dt : 0
+      m.turns = turns
+    }
+    place('Motor3', intakeTurns)
+    place('PIDLeft2', -leftTurns); place('PIDLeft10', -leftTurns); place('PIDRight11', rightTurns); place('PIDRight17', rightTurns)
+    this.lift = clamp(lift, 0, maxLiftTurns)
+    this.bumper = this.lift <= p.bottomSwitchTurns
+    if (this.world && this.robot && dt > 0) {
+      const turn = ((target.heading - past.heading + 180) % 360 + 360) % 360 - 180
+      const fall = this.robot.linvel().y
+      this.robot.setLinvel({ x: (target.x - past.x) / 1000 / dt, y: fall, z: -(target.y - past.y) / 1000 / dt }, true)
+      this.robot.setAngvel({ x: 0, y: -turn * DEG / dt, z: 0 }, true)
+      const liftRate = (this.lift - this.previousLift) * p.liftTravelMmPerTurn / (1000 * dt)
+      for (const { collider, fixture } of this.robotParts) {
+        if (fixture.moving && this.lift !== this.previousLift) {
+          collider.setTranslationWrtParent({ x: fixture.x/1000, y: (fixture.z - chassisHeight + this.lift*p.liftTravelMmPerTurn)/1000, z: -fixture.y/1000 })
+        }
+      }
+      this.previousLift = this.lift
+      const impactVelocity = this.robot.linvel(), impactYawRate = this.robot.angvel().y
+      this.world.timestep = dt
+      this.world.step(this.forceEvents)
+      const tr = this.robot.translation(), r = this.robot.rotation()
+      const wrapped = -Math.atan2(2 * r.w * r.y, 1 - 2 * r.y * r.y) / DEG
+      const continuous = past.heading + ((wrapped - past.heading + 180) % 360 + 360) % 360 - 180
+      this.pose = { x: tr.x * 1000, y: -tr.z * 1000, heading: continuous }
+      this.recordContacts(matchTime, dt, impactVelocity, impactYawRate, liftRate)
+      this.updatePieces(dt)
+    } else {
+      this.pose = { ...target }
+      this.previousLift = this.lift
+    }
+    this.groundDistanceMm += Math.hypot(this.pose.x - past.x, this.pose.y - past.y)
+    this.angularDegS = dt > 0 ? (this.pose.heading - past.heading) / dt : 0
+  }
   private updatePieces(dt: number) {
     if(!this.pieces.length)return
     const motor = this.motor('Motor3')

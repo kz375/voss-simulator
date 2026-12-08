@@ -86,7 +86,9 @@ function makeLine(p:Pose[],color:number,dashed=false,z=8,width=1.9,alpha=1) {
   return route
 }
 type Props = {
-  options: Options; frame?: Frame; frames: Frame[]; overlay?: Frame[]; realPath?: Pose[]; view: View; layers: Layers; cameraCommand?: {type:'in'|'out'|'fit';serial:number};
+  options: Options; frame?: Frame; frames: Frame[]; overlay?: Frame[]; realPath?: Pose[];
+  /** Second, see-through robot at this frame (the simulated run beside a real one). */
+  ghost?: Frame; view: View; layers: Layers; cameraCommand?: {type:'in'|'out'|'fit';serial:number};
   cad?: Cad; collision?: Collision; onStart?: (p: Pose) => void; onMeasure?: (mm: number, deg: number) => void;
   mapRotation: number; pickingStart?: StartPicker; startHeading?: number; onPickStart?: (p: Pose) => void; openingPreload?: Piece; plan?: {path:Pose[];ends:Pose[]};
 }
@@ -159,6 +161,13 @@ export default function Viewport(props: Props) {
     let lastCommand=0
     let lastMapRotation: number | undefined
     let lastProfile: Profile = live.current.options.profile, lastView: View | undefined
+    // See-through ghost robot, built when first needed.
+    const ghostMaterial=new T.MeshStandardMaterial({color:0xc9a6ff,transparent:true,opacity:.34,depthWrite:false,roughness:.6,metalness:0,emissive:0x2a1a4a})
+    let ghostModel: ReturnType<typeof robotModel> | undefined, ghostProfile: Profile | undefined
+    const posePart=(model: ReturnType<typeof robotModel>, f: Frame, profile: Profile)=>{
+      model.robot.position.copy(vec(f.pose.x,f.pose.y,0)); model.robot.rotation.y=-f.pose.heading*DEG
+      model.lift.position.y=m(f.lift*profile.liftTravelMmPerTurn)
+    }
     // Always the highest quality: 8K shadow map where the GPU allows it, ambient occlusion on still frames, SMAA while moving.
     // The one exception is a software renderer (no usable GPU, e.g. SwiftShader): post-processing on the CPU would stall
     // the whole app, so it keeps supersampled still frames but skips the extra passes.
@@ -256,7 +265,7 @@ export default function Viewport(props: Props) {
     let prevLimit=performance.now(), fpsFrames=0, id=0
     const render=(now:number)=>{
       id=requestAnimationFrame(render)
-      const {options,view,frame,frames,overlay,realPath,layers,cad,cameraCommand,collision,mapRotation,pickingStart,previewPieces,plan}=live.current
+      const {options,view,frame,frames,overlay,realPath,layers,cad,cameraCommand,collision,mapRotation,pickingStart,previewPieces,plan,ghost}=live.current
       if(!viewportWidth||!viewportHeight)return
       if(element.dataset.nativePixelRatio!==String(window.devicePixelRatio))resize()
       const p=frame?.pose ?? options.start
@@ -278,6 +287,19 @@ export default function Viewport(props: Props) {
         lastLayers=''; renderRevision++
       }
       for (const m of robot.stock) m.visible=!cadMesh
+      if (ghost && (!ghostModel || ghostProfile !== options.profile)) {
+        if (ghostModel) { scene.remove(ghostModel.robot); release(ghostModel.robot) }
+        ghostModel = robotModel(options.profile ?? defaultProfile); ghostProfile = options.profile
+        const replaced=new Set<T.Material>()
+        ghostModel.robot.traverse(node=>{ if (node instanceof T.Mesh) { for (const x of [node.material].flat()) replaced.add(x); node.material=ghostMaterial; node.castShadow=false; node.receiveShadow=false; node.renderOrder=2 } })
+        for (const x of replaced) x.dispose()
+        scene.add(ghostModel.robot)
+      }
+      if (ghostModel) {
+        ghostModel.robot.visible = Boolean(ghost)
+        if (ghost) posePart(ghostModel, ghost, options.profile)
+      }
+      element.dataset.ghost = ghost ? 'true' : 'false'
       if(cadMesh && cad) {
         const transform=[cad.scale,cad.yaw,cad.height].join(',')
         if(transform!==lastCadTransform) {
@@ -392,7 +414,7 @@ export default function Viewport(props: Props) {
         renderer.shadowMap.needsUpdate=true;shadowState=poseKey
       }
       const moving=controls.update()
-      const signature=[poseKey,frame?.time,view,layerKey,originKey,frames.length,overlay?.length,realPath?.length,lastCadTransform,collision?.time,collision?.with,renderRevision].join('/')
+      const signature=[poseKey,frame?.time,ghost?.time,ghost?.pose.x,view,layerKey,originKey,frames.length,overlay?.length,realPath?.length,lastCadTransform,collision?.time,collision?.with,renderRevision].join('/')
       const changed=moving||signature!==lastSignature
       if(changed){
         lastSignature=signature;lastSignatureChange=now

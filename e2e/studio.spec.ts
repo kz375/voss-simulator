@@ -441,3 +441,47 @@ test('real-robot log: overlay and step comparison', async ({ page }) => {
   await expect(page.locator('.legend').getByText('Real robot')).toBeVisible()
   expect(errors).toEqual([])
 })
+
+/** A short made-up robot run in the Auto Viewer's format: drive 600 mm forward, lift up, turn 90°. */
+function viewerRunLines() {
+  const lines: { t: number; s: string }[] = [{ t: 0, s: '#R,1,95,1,150,V1S1B1R1H1' }]
+  for (let ms = 0; ms <= 3000; ms += 100) {
+    const k = Math.min(1, ms / 1500), turn = Math.max(0, Math.min(1, (ms - 1800) / 900))
+    lines.push({ t: ms / 1000, s: `#O,${ms},${(k * 4.1).toFixed(3)},${(k * 4.1 + turn * 0.9).toFixed(3)},${(turn * 90).toFixed(1)},0,${Math.round(k * 600)}` })
+  }
+  lines.push({ t: 1.5, s: '#S,1,3,DR,0,1500,600,3.1,OK,,,,' }, { t: 1.6, s: '#S,2,4,LF,800,1600,0.4,0,OK,,,,' }, { t: 2.7, s: '#S,3,5,TN,1800,2700,90,-0.8,OK,S,0,,' })
+  return lines
+}
+
+test('Auto Viewer runs are listed, played back on the field and handed over in one click', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 120000 })
+  const lines = viewerRunLines()
+  await page.evaluate(stored => localStorage.setItem('vav.runs', JSON.stringify(stored)), [{ id: 'run-1', name: 'Practice A', note: 'fresh battery', lines }])
+  await page.getByRole('button', { name: 'Real robot' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Real robot' })
+  await dialog.getByRole('button', { name: 'Refresh list' }).click()
+  await dialog.getByRole('group', { name: 'Auto Viewer runs' }).getByRole('button', { name: /Practice A/ }).click()
+  await dialog.getByLabel(/Simulated ghost/).uncheck()
+  await dialog.getByRole('button', { name: 'Watch this run' }).click()
+  await expect(page.getByText('REAL RUN', { exact: true })).toBeVisible({ timeout: 60000 })
+  await expect(page.getByText(/Real run · Practice A/)).toBeVisible()
+  const viewport = page.getByTestId('viewport')
+  await expect(viewport).toHaveAttribute('data-ghost', 'false')
+  // It plays by itself and ends at the last record.
+  await expect(page.getByRole('button', { name: 'Play replay' })).toBeVisible({ timeout: 30000 })
+  await expect(page.getByTestId('clock')).not.toHaveText('0.00 s')
+  await page.locator('.step-list').getByRole('button', { name: /TN 90/ }).click()
+  await expect(page.getByTestId('clock')).toHaveText(/^1\.8/)
+
+  // One click from the Auto Viewer: the run waits in storage, the simulator plays it with the simulated ghost.
+  await page.evaluate(stored => localStorage.setItem('vav.toSim', JSON.stringify({ type: 'vav-run', name: 'From viewer', lines: stored })), lines)
+  await page.goto('/?from=viewer')
+  await expect(page.getByText(/Real run · From viewer/)).toBeVisible({ timeout: 180000 })
+  await expect(viewport).toHaveAttribute('data-ghost', 'true', { timeout: 30000 })
+  await expect(page.locator('.legend').getByText('Simulated (ghost)')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('vav.toSim'))).toBeNull()
+  expect(errors).toEqual([])
+})

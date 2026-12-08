@@ -11,17 +11,21 @@ const metric = {
   'PID P': { field: 'proportional', unit: '%', color: '#d8b673' },
   'PID D': { field: 'derivative', unit: '%', color: '#e08585' },
   'Lift position': { field: 'lift', unit: 'turn', color: '#d9a3c6' },
+  'Real vs simulation': { field: 'gap', unit: 'mm apart', color: '#c9a6ff' },
 } as const
 export const f2 = (n: number, digits=2) => Number.isFinite(n) ? n.toFixed(digits) : '—'
 export function Chart({ frames, onSeek, time }: {frames:Frame[]; onSeek:(t:number)=>void;time:number}) {
-  const [key,setKey]=useState<keyof typeof metric>('Speed')
+  const hasGap=frames.some(f=>f.gap!==undefined)
+  const [chosen,setKey]=useState<keyof typeof metric>('Speed')
+  const key=chosen==='Real vs simulation'&&!hasGap?'Speed':chosen
+  const choices=(Object.keys(metric) as (keyof typeof metric)[]).filter(k=>k!=='Real vs simulation'||hasGap)
   const [zoom,setZoom]=useState(false)
   const [hover,setHover]=useState<number>()
   const selected=metric[key]
   const graph = useMemo(()=>{
     const minT=zoom?Math.max(0,(frames.at(-1)?.time??0)-5):0
     const maxT=Math.max(1,frames.at(-1)?.time??0)
-    const points=frames.flatMap(f=>f.time>=minT && f[selected.field]!==null?[[f.time,Number(f[selected.field])]]:[])
+    const points=frames.flatMap(f=>f.time>=minT && f[selected.field]!==null && f[selected.field]!==undefined?[[f.time,Number(f[selected.field])]]:[])
     const max=Math.max(1,...points.map(p=>p[1]))
     const min=Math.min(0,...points.map(p=>p[1]))
     const x=(t:number)=>40+(t-minT)/(maxT-minT)*940
@@ -31,7 +35,7 @@ export function Chart({ frames, onSeek, time }: {frames:Frame[]; onSeek:(t:numbe
   const cursor=hover??time
   const value=graph.points.reduce<number[]|undefined>((best,p)=>!best||Math.abs(p[0]-cursor)<Math.abs(best[0]-cursor)?p:best,undefined)
   return <div className="chart">
-    <div className="chart-legend"><select aria-label="Telemetry channel" value={key} onChange={e=>setKey(e.target.value as keyof typeof metric)}>{Object.keys(metric).map(k=><option key={k}>{k}</option>)}</select>
+    <div className="chart-legend"><select aria-label="Telemetry channel" value={key} onChange={e=>setKey(e.target.value as keyof typeof metric)}>{choices.map(k=><option key={k}>{k}</option>)}</select>
       <button className={zoom?'active':''} onClick={()=>setZoom(!zoom)}>Last 5 s</button>
       <span>{value?f2(value[1])+' '+selected.unit+' @ '+f2(cursor)+' s':'Waiting for data'}</span>
     </div>

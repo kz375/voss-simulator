@@ -6,7 +6,8 @@ import { parseProgram } from '../core/python'
 import { halfField } from '../core/field'
 import { combos, type CalibrationResult, type SweepRow, type SweepVar } from '../core/jobs'
 import { competitionStackCheckStart, DEG, firstStackCheckStart, fitTiming, idealRoute, legacyRoute, localToField, origin, routeForSource, validateProfile, v32, type Pose, type Profile } from '../core/model'
-import { calibrationKeys, compareRuns, parseRealFile, realPath, simAsReal, type CalibrationKey, type RealRun } from '../core/realrun'
+import { calibrationKeys, compareRuns, parseRealFile, parseRealLines, realPath, simAsReal, viewerRuns, viewerRunsKey, type CalibrationKey, type RealRun, type ViewerEntry } from '../core/realrun'
+import { buildRealReplay, frameLookup, isRealReplay } from '../core/realReplay'
 import { batchStats, defaults, DT, headless, modeLimitS, perturb, Simulation, SIM_VERSION, v32PreloadAlliance, type BatchRow, type Frame, type Options, type Replay } from '../core/simulation'
 import { loadReplays, readReplay, storeGet, storePut, validateGlb } from '../core/storage'
 import { benchResults, benchTests, type BenchResult } from '../core/testbench'
@@ -57,6 +58,9 @@ export function useStudio(){
   const [realRuns,setRealRuns]=useState<RealRun[]>([]), [realIndex,setRealIndex]=useState(0), [showReal,setShowReal]=useState(true)
   const [realSim,setRealSim]=useState<Replay>(), [calibKeys,setCalibKeys]=useState<CalibrationKey[]>(['driveTauS','traction','scrubRatio','liftRps','intakeRps'])
   const [calibration,setCalibration]=useState<CalibrationResult>(), [job,setJob]=useState<Job>()
+  // Real-run replays: runs saved by the Auto Viewer, playback, the simulated ghost and field objects.
+  const [viewerList,setViewerList]=useState<ViewerEntry[]>([]), [playing,setPlaying]=useState(false)
+  const [showGhost,setShowGhost]=useState(true), [realObjects,setRealObjects]=useState(true), [pendingWatch,setPendingWatch]=useState(false)
 
   const programFile=useRef<HTMLInputElement>(null), compareFile=useRef<HTMLInputElement>(null), replayFile=useRef<HTMLInputElement>(null), calibrationFile=useRef<HTMLInputElement>(null), cadFile=useRef<HTMLInputElement>(null), profileFile=useRef<HTMLInputElement>(null), realFile=useRef<HTMLInputElement>(null)
   const sim=useRef<Simulation | undefined>(undefined), generation=useRef(0), worker=useRef<Worker | undefined>(undefined), pressed=useRef(new Set<string>())
@@ -84,15 +88,22 @@ export function useStudio(){
     : routeForSource(isReplay?result?.hash:source?.program.hash)
   const stackCheckStart=source?.program.hash===v32.sources.legacyBlocks?firstStackCheckStart:competitionStackCheckStart
   const benchIds=activeOptions.bench?.join(',')
-  const steps = useMemo(()=>benchIds ? benchTests.filter(t=>benchIds.split(',').includes(t.id)).flatMap(t=>t.calls.map(c=>t.id+' '+c.proc+(c.args.length?'('+c.args.join(', ')+')':'')))
+  const realSteps=isRealReplay(result)?result.real.steps:undefined
+  const steps = useMemo(()=>realSteps ? realSteps.map(x=>x.type==='AND'?'AND group '+x.target:x.type+' '+x.target)
+    : benchIds ? benchTests.filter(t=>benchIds.split(',').includes(t.id)).flatMap(t=>t.calls.map(c=>t.id+' '+c.proc+(c.args.length?'('+c.args.join(', ')+')':'')))
     : benchRun ? ['Reference · '+activeOptions.referenceCase]
     : route===legacyRoute ? routeShort
     : route ? route.steps.map(step=>String(step[0]))
-    : [...new Map([...stepMap.values()].map(a=>[a.step,a.label])).values()],[route,stepMap,benchRun,activeOptions.referenceCase,benchIds])
+    : [...new Map([...stepMap.values()].map(a=>[a.step,a.label])).values()],[route,stepMap,benchRun,activeOptions.referenceCase,benchIds,realSteps])
   const stepAnalysis=useMemo(()=>result?analyzeSteps(result):[],[result])
   const cmpStats=useMemo(()=>batchStats(batchRows),[batchRows])
   const ideal=useMemo(()=>route?idealRoute(route):undefined,[route])
   const real=realRuns[realIndex]
+  const realReplay=isRealReplay(result)&&isReplay?result:undefined
+  const ghostFrames=realReplay&&showGhost?realReplay.real.sim?.frames:undefined
+  const ghostAt=useMemo(()=>ghostFrames?frameLookup(ghostFrames):undefined,[ghostFrames])
+  const ghost=ghostAt&&shown?ghostAt(shown.time):undefined
+  const refreshViewerRuns=useCallback(()=>setViewerList(viewerRuns()),[])
   const realOverlay=useMemo(()=>real&&showReal?realPath(real,activeOptions.start,localToField):undefined,[real,showReal,activeOptions.start])
   const realComparison=useMemo(()=>{
     const simRun=realSim ?? (result?.console?.length && !result.options.bench?.length ? result : undefined)
@@ -141,7 +152,7 @@ export function useStudio(){
   },[])
   const reset=useCallback(()=>{
     generation.current++;sim.current?.dispose();sim.current=undefined
-    setPhase('idle');setShown(undefined);setFrames([]);setResult(undefined);setActiveStep(0);setArmStepper(0);setError('')
+    setPhase('idle');setShown(undefined);setFrames([]);setResult(undefined);setActiveStep(0);setArmStepper(0);setError('');setPlaying(false)
     pressed.current.clear();setHeld([]);setVirtual({Axis1:0,Axis3:0});setSelectedCollision(undefined);setPickingStart(undefined)
   },[])
   const startRun=useCallback(async (override?: Partial<Options>, persist=true)=>{
@@ -159,13 +170,16 @@ export function useStudio(){
     }catch(e){setError(setText(e))}
     finally{setBusy(false)}
   },[source,options,breakpoints,reset,capture])
-  const seek=useCallback((time:number)=>{
+  const seekTo=useCallback((time:number)=>{
     if(!result?.frames.length)return
     setSelectedCollision(undefined)
     const idx=result.frames.findIndex(f=>f.time>=time-1e-8)
     const i=idx<0?result.frames.length-1:idx
     setShown(result.frames[i]);setFrames(result.frames.slice(0,i+1));setActiveStep(result.frames[i].step);setPhase('replay')
   },[result])
+  /** Seek from the interface (slider, steps, chart, logs); playback continues from there. */
+  const userSeek=useRef({serial:0,time:0})
+  const seek=useCallback((time:number)=>{userSeek.current={serial:userSeek.current.serial+1,time};seekTo(time)},[seekTo])
   const pause=()=>setPhase(p=>p==='running'?'paused':p==='paused'?'running':p)
   const stop=()=>{if(sim.current&&!sim.current.finished){sim.current.stop();capture(sim.current)}}
   const single=()=>{
@@ -239,7 +253,7 @@ export function useStudio(){
     if(file.size>20*1024*1024)throw new Error('Log file is larger than 20 MiB')
     const runs=parseRealFile(await file.text(),projectName(file.name.replace(/\.(json|txt|log)$/i,'')))
     if(!runs.length)throw new Error('No #S step records found. Use a run recorded with the telemetry upgrade (the Auto Viewer export or the VEXcode console).')
-    setRealRuns(runs);setRealIndex(runs.length-1);setShowReal(true);setCalibration(undefined)
+    setRealRuns(runs);setRealIndex(runs.length-1);setShowReal(true);setCalibration(undefined);setRealSim(undefined)
     setToast(runs.length+' real run'+(runs.length>1?'s':'')+' loaded')
   }
   const dropLoader=useRef({loadProgram,loadReal})
@@ -280,6 +294,57 @@ export function useStudio(){
   const openReplay=(replay:Replay)=>{
     reset();setResult(replay);setShown(replay.frames[0]??replay.final);setFrames(replay.frames.slice(0,1));setPhase('replay');setPanel(undefined)
   }
+  /* ----- Replay playback (play / pause at the chosen speed) ----- */
+  const playback=useRef({playing,result,time:0,seek:(_:number)=>{},isReplay})
+  playback.current={playing,result,time:shown?.time??0,seek:seekTo,isReplay}
+  useEffect(()=>{
+    if(!playing)return
+    let handle=0,last=performance.now(),time=playback.current.time,lastView=0,serial=userSeek.current.serial
+    const endTime=playback.current.result?.duration??0
+    if(time>=endTime-1e-6)time=0
+    const loop=(now:number)=>{
+      const state=playback.current
+      if(!state.playing||!state.result||!state.isReplay){setPlaying(false);return}
+      // The slider or a step button moved the time: continue from there.
+      if(serial!==userSeek.current.serial){serial=userSeek.current.serial;time=userSeek.current.time}
+      time=Math.min(state.result.duration,time+Math.min(.12,(now-last)/1000)*live.current.speed);last=now
+      if(now-lastView>=33||time>=state.result.duration){state.seek(time);lastView=now}
+      if(time>=state.result.duration){setPlaying(false);return}
+      handle=requestAnimationFrame(loop)
+    }
+    handle=requestAnimationFrame(loop)
+    return ()=>cancelAnimationFrame(handle)
+  },[playing])
+  const togglePlay=()=>{if(result?.frames.length){if(!isReplay)seek(shown?.time??0);setPlaying(p=>!p)}}
+  /* ----- Auto Viewer link: its saved runs (same site storage) and runs it hands over ----- */
+  useEffect(()=>{
+    refreshViewerRuns()
+    const onStorage=(e:StorageEvent)=>{if(e.key===viewerRunsKey)refreshViewerRuns()}
+    window.addEventListener('storage',onStorage)
+    const take=(d:{type?:string;name?:unknown;lines?:unknown}|null)=>{
+      if(!d||d.type!=='vav-run'||!Array.isArray(d.lines))return false
+      const run=parseRealLines(d.lines.map(l=>String((l as {s?:unknown})?.s??l??'')),String(d.name||'Auto Viewer run').slice(0,80))
+      if(!run.steps.length){setError('The run from the Auto Viewer has no #S step records');return true}
+      setRealRuns([run]);setRealIndex(0);setShowReal(true);setRealSim(undefined);setPanel('real');setPendingWatch(true)
+      return true
+    }
+    let onMessage:((e:MessageEvent)=>void)|undefined
+    const params=new URLSearchParams(location.search)
+    if(params.get('from')==='viewer'){
+      history.replaceState(null,'',location.pathname)
+      let handled=false
+      try{
+        const raw=localStorage.getItem('vav.toSim')
+        if(raw){localStorage.removeItem('vav.toSim');handled=take(JSON.parse(raw))}
+      }catch{/* fall back to postMessage */}
+      if(!handled&&window.opener){
+        onMessage=e=>{if(e.source===window.opener&&take(e.data))window.removeEventListener('message',onMessage!)}
+        window.addEventListener('message',onMessage)
+        window.opener.postMessage({type:'voss-sim-ready'},'*')
+      }else if(!handled)setError('The run from the Auto Viewer was not found. Open it again from the Auto Viewer.')
+    }
+    return ()=>{window.removeEventListener('storage',onStorage);if(onMessage)window.removeEventListener('message',onMessage)}
+  },[refreshViewerRuns])
   const runBatch=async ()=>{
     if(!source||source.program.issues.length)return
     const configuration:Options={...options,mode:'diagnostic'}
@@ -366,10 +431,36 @@ export function useStudio(){
     setBusy(true)
     try{
       await new Promise(r=>setTimeout(r,20))
-      const end=Math.max(15,...real.steps.map(s=>s.end))
-      setRealSim(await headless(source.program,{...options,mode:'diagnostic',source:'source',bench:undefined,limitS:Math.min(90,end+3),profile:validateProfile(options.profile)}))
+      setRealSim(await simulateReal(real))
     }catch(e){setError(setText(e))}finally{setBusy(false)}
   }
+  /** The program run in the simulator for as long as the real run lasted (diagnostic mode, from the simulator's start). */
+  const simulateReal=async(run:RealRun)=>{
+    const end=Math.max(15,...run.steps.map(x=>x.end),run.odo.at(-1)?.t??0)
+    return headless(source!.program,{...options,mode:'diagnostic',source:'source',bench:undefined,limitS:Math.min(90,end+3),profile:validateProfile(options.profile)})
+  }
+  /** Play a real run back on the field, with the simulated run of the same program as a ghost. */
+  const watchReal=async(run=real)=>{
+    if(!run||!source)return
+    setBusy(true)
+    try{
+      await new Promise(r=>setTimeout(r,20))
+      let simRun=realSim
+      if(showGhost&&!source.program.issues.length&&!simRun){simRun=await simulateReal(run);setRealSim(simRun)}
+      const replay=await buildRealReplay({real:run,options:{...options,profile:validateProfile(options.profile)},
+        program:{name:source.program.name,hash:source.program.hash,motors:source.program.motors},objects:realObjects,sim:showGhost?simRun:undefined})
+      openReplay(replay);setBottom('timeline');setPlaying(true)
+    }catch(e){setError(setText(e))}finally{setBusy(false)}
+  }
+  const loadViewerRun=(entry:ViewerEntry)=>{
+    setRealRuns([entry.run]);setRealIndex(0);setShowReal(true);setCalibration(undefined);setRealSim(undefined)
+    setToast('Loaded “'+entry.run.name+'” from the Auto Viewer')
+  }
+  useEffect(()=>{
+    if(!pendingWatch||!source||!real)return
+    setPendingWatch(false);void watchReal(real)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[pendingWatch,source,real])
   const runCalibration=async()=>{
     if(!source||source.program.issues.length||!real||!calibKeys.length)return
     stopJobs();setCalibration(undefined)
@@ -480,6 +571,7 @@ export function useStudio(){
     timing,analyzeTiming,benchPick,setBenchPick,bench,runBench,
     sweepVars,setSweepVars,sweepSeeds,setSweepSeeds,sweepRows,runSweep,job,stopJobs,
     realRuns,real,realIndex,setRealIndex,showReal,setShowReal,realOverlay,realComparison,realSim,runRealSim,loadReal,
+    viewerList,refreshViewerRuns,loadViewerRun,watchReal,realReplay,ghost,showGhost,setShowGhost,realObjects,setRealObjects,playing,togglePlay,
     calibKeys,setCalibKeys,calibration,runCalibration,applyCalibration,calibrationKeys,
   }
 }

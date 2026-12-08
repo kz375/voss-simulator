@@ -4,7 +4,7 @@ import { steps as evenSteps } from '../core/jobs'
 import { benchSupport, benchTests } from '../core/testbench'
 import { download } from '../core/storage'
 import { f2 } from '../ui/Telemetry'
-import { assignmentNote, fileInput, Metric, profileLabels, usesLine, weakInSim } from './shared'
+import { assignmentNote, fileInput, Metric, profileLabels, usesLine, VIEWER_URL, weakInSim } from './shared'
 import type { Studio } from './useStudio'
 
 const pct = (n: number) => f2(n * 100, 0) + '%'
@@ -112,6 +112,26 @@ export function SweepPanel({ s }: { s: Studio }) {
 export function RealPanel({ s }: { s: Studio }) {
   const real = s.real, cmp = s.realComparison, cal = s.calibration
   return <>
+    <h3>From the Auto Viewer</h3>
+    {s.viewerList.length?<>
+      <p className="muted">Runs saved in the Auto Viewer in this browser. Pick one to watch it here.</p>
+      <div className="viewer-runs" role="group" aria-label="Auto Viewer runs">{s.viewerList.map(v=>
+        <button key={v.id} className={real?.viewerId===v.id?'selected':''} onClick={()=>s.loadViewerRun(v)}>
+          <span>{v.name}{v.note?<small> · {v.note}</small>:null}</span><small>{v.steps} steps · {v.samples?v.samples+' position samples':'no position samples'}</small></button>)}</div>
+    </>:<p className="muted">No runs saved in the Auto Viewer in this browser yet. Record one there (or use its “Open in simulator”), or load a file below.</p>}
+    <div className="dialog-actions"><button onClick={s.refreshViewerRuns}>Refresh list</button><a className="button-link" href={VIEWER_URL} target="_blank" rel="noopener">Open the Auto Viewer</a></div>
+    {real&&<>
+      <h3>Watch this run</h3>
+      <p>Plays “{real.name}” on the field: the robot moves along its recorded position (its own odometry), with the steps it ran. The lift and intake follow the step targets (estimated).</p>
+      <div className="dialog-actions">
+        <button className="primary" disabled={s.busy||!s.source||!real.odo.length} onClick={()=>void s.watchReal()}>{s.busy?'Preparing…':'Watch this run'}</button>
+        <label className="inline"><input type="checkbox" checked={s.showGhost} onChange={()=>s.setShowGhost(v=>!v)}/> Simulated ghost (same program, same start)</label>
+        <label className="inline"><input type="checkbox" checked={s.realObjects} disabled={s.options.layout==='relative'} onChange={()=>s.setRealObjects(v=>!v)}/> Field objects react (estimate)</label>
+      </div>
+      {!real.odo.length&&<p className="muted">This run has no #O position samples, so it cannot be played back. Step times still compare below.</p>}
+      {s.options.layout==='relative'&&<p className="muted">The relative route has no field objects. Choose a match or skills layout in Field setup to see them.</p>}
+    </>}
+    <h3>Load a file</h3>
     <p>Load a real run recorded with the telemetry upgrade: the Auto Viewer’s JSON export, or text copied from the VEXcode console (it needs the <code>#S</code> lines; <code>#O</code> lines add the path). You can also drag the file onto the page.</p>
     <div className="dialog-actions"><button className="primary" onClick={()=>fileInput(s.realFile)}><FileUp size={16}/> Load robot log</button>
       {s.realRuns.length>1&&<select aria-label="Real run" value={s.realIndex} onChange={e=>s.setRealIndex(Number(e.target.value))}>{s.realRuns.map((r,i)=><option key={i} value={i}>{r.name} · {r.steps.length} steps</option>)}</select>}

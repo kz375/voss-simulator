@@ -75,11 +75,11 @@ export default function App(){
         </div>
         <section className="scene" style={{height:s.sceneSize}} aria-label="3D view">
           <Viewport options={s.sceneOptions} frame={s.sceneFrame} openingPreload={s.openingPreload} frames={s.pickingStart?emptyFrames:s.frames} overlay={s.pickingStart?undefined:s.overlay}
-            realPath={s.pickingStart?undefined:s.realOverlay} view={s.view} mapRotation={s.mapRotation} layers={s.layers} plan={s.ideal} cad={s.cad}
+            realPath={s.pickingStart?undefined:s.realOverlay} ghost={s.pickingStart?undefined:s.ghost} view={s.view} mapRotation={s.mapRotation} layers={s.layers} plan={s.ideal} cad={s.cad}
             collision={s.pickingStart?undefined:s.selectedCollision} cameraCommand={s.cameraCommand} pickingStart={s.pickingStart} startHeading={options.start.heading}
             onPickStart={s.pickStart} onStart={s.setAnchor} onMeasure={(mm,deg)=>s.setMeasure(f2(mm,1)+' mm · '+f2(deg,1)+'°')}/>
           <div className="scene-top"><div className="view-tabs">{(Object.keys(viewIcons) as View[]).map(k=>{const Glyph=viewIcons[k];return <button className={s.view===k?'active':''} key={k} aria-pressed={s.view===k} onClick={()=>{if(k!=='top')s.setPickingStart(undefined);s.setView(k)}}><Glyph size={14}/>{viewLabels[k]}</button>})}</div>
-            <div className="scene-info"><span className={'signal '+(running?'running':'')}/>{isReplay?'REPLAY':running?'RUNNING':phase==='paused'?'PAUSED':phase==='done'?result?.status:'Ready'}</div></div>
+            <div className="scene-info"><span className={'signal '+(running?'running':'')}/>{s.realReplay?'REAL RUN':isReplay?'REPLAY':running?'RUNNING':phase==='paused'?'PAUSED':phase==='done'?result?.status:'Ready'}</div></div>
           {s.pickingStart&&<div className="start-picker"><Crosshair size={15}/><span role="status">{s.pickingStart==='heading'?'Click where the robot should face':'Click the field to set the start'}</span><button onClick={s.cancelStartPick}>Cancel</button></div>}
           {s.showLayers&&<div className="layer-popover">{(Object.keys(layerNames) as (keyof typeof layerNames)[]).map(key=><label key={key}><input type="checkbox" checked={s.layers[key]} onChange={()=>s.setLayers(l=>({...l,[key]:!l[key]}))}/>{layerNames[key]}</label>)}
             {s.realRuns.length>0&&<label><input type="checkbox" checked={s.showReal} onChange={()=>s.setShowReal(v=>!v)}/>Real robot path</label>}</div>}
@@ -102,7 +102,7 @@ export default function App(){
             {s.carriesStack&&<strong data-testid="held-stack">Claw holds a stack</strong>}
             {s.carriesPreload&&<strong data-testid="held-preload">Claw holds the preload</strong>}
           </div>
-          <div className="scene-bottom"><div className="legend">{s.ideal&&<span><i className="legend-plan"/>Planned</span>}<span><i className="legend-real"/>Physical</span><span><i className="legend-odom"/>{result?.odomSource==='program'||s.sim.current?.odomSource==='program'?'Odometry (program)':'Odometry'}</span>{s.overlay&&<span><i className="legend-compare"/>Compared</span>}{s.realOverlay&&<span><i className="legend-robot"/>Real robot</span>}</div>
+          <div className="scene-bottom"><div className="legend">{s.ideal&&<span><i className="legend-plan"/>Planned</span>}<span><i className="legend-real"/>Physical</span><span><i className="legend-odom"/>{result?.odomSource==='program'||s.sim.current?.odomSource==='program'?'Odometry (program)':'Odometry'}</span>{s.overlay&&<span><i className="legend-compare"/>Compared</span>}{s.realOverlay&&<span><i className="legend-robot"/>Real robot</span>}{s.ghost&&<span><i className="legend-ghost"/>Simulated (ghost)</span>}</div>
             <div className="axes"><b>X</b><ArrowRight size={13} style={{transform:'rotate('+s.axesRotation+'deg)'}}/><b>Y</b><ArrowUp size={13} style={{transform:'rotate('+s.axesRotation+'deg)'}}/><span>mm</span></div>
           </div>
           {s.selectedCollision&&!s.pickingStart&&<output className="collision-point" data-testid="collision-point">
@@ -117,10 +117,19 @@ export default function App(){
               <ToolButton icon={CodeXml} title="Export telemetry text (#R/#S/#O)" disabled={!result.console?.length} onClick={()=>download('voss-telemetry.txt',telemetryText(result))}/>
               <ToolButton icon={Activity} title="Open in Auto Viewer" disabled={!result.console?.length} onClick={()=>openInViewer(result)}/></>}</div></div>
           {s.bottom==='timeline'&&<div className="timeline">
-            <div className="timeline-top"><span><i className="yellow-dot"/>{isReplay?'Replay':s.mission} <b>{s.activeStep || '—'} / {s.steps.length||'—'}</b></span><code>{f2(s.elapsed)} s</code></div>
+            <div className="timeline-top"><span>{result&&<button className="play-button" aria-label={s.playing?'Pause replay':'Play replay'} title={s.playing?'Pause replay':'Play replay'} onClick={s.togglePlay} disabled={running||phase==='paused'}>{s.playing?<Pause size={13} fill="currentColor"/>:<Play size={13} fill="currentColor"/>}</button>}
+              <i className="yellow-dot"/>{s.realReplay?'Real run · '+s.realReplay.real.name:isReplay?'Replay':s.mission} <b>{s.activeStep || '—'} / {s.steps.length||'—'}</b></span>
+              {s.realReplay&&<span className="muted real-note">Position: robot's own odometry · lift, intake{s.realReplay.real.objects?', field objects':''}: estimated</span>}<code>{f2(s.elapsed)} s</code></div>
             <input type="range" aria-label="Replay time" min="0" max={result?.duration??Math.max(15,s.elapsed)} step=".05" disabled={!result?.frames.length} value={s.elapsed} onChange={e=>s.seek(Number(e.target.value))}/>
             <div className="tick-labels">{[0,1,2,3,4,5].map(t=><span key={t}>{f2((result?.duration??Math.max(15,s.elapsed))*t/5,0)}s</span>)}</div>
-            <div className="step-list">{s.steps.map((name,i)=><button key={i} className={s.activeStep===i+1?'current':s.activeStep>i+1?'past':''} title={name} onClick={()=>{const step=result?.steps.find(x=>x.step===i+1);if(step)s.seek(step.start);else s.setPanel('auto')}}><code>{String(i+1).padStart(2,'0')}</code>{name}</button>)}</div>
+            {s.realReplay?<div className="step-list">{s.realReplay.real.steps.map(step=>{
+              const pair=s.realReplay!.real.pairs?.find(p=>p.real.n===step.n)
+              const delta=pair?.sim?(pair.sim.end-pair.sim.start)-(step.end-step.start):undefined
+              return <button key={step.n} className={(s.activeStep===step.n?'current':s.elapsed>=step.end?'past':'')+(step.ok?'':' failed')}
+                title={step.type+' target '+step.target+' · error '+step.err+' · '+f2(step.end-step.start)+' s'+(delta!==undefined?' · simulation '+(delta>=0?'+':'')+f2(delta)+' s':'')} onClick={()=>s.seek(step.start)}>
+                <code>{String(step.n).padStart(2,'0')}</code>{step.type==='AND'?'AND group':step.type+' '+step.target}
+                {delta!==undefined&&Math.abs(delta)>=.05&&<small className={'delta '+(delta>0?'sim-slower':'sim-faster')}>{delta>0?'sim +':'sim −'}{f2(Math.abs(delta))}s</small>}</button>})}</div>
+            :<div className="step-list">{s.steps.map((name,i)=><button key={i} className={s.activeStep===i+1?'current':s.activeStep>i+1?'past':''} title={name} onClick={()=>{const step=result?.steps.find(x=>x.step===i+1);if(step)s.seek(step.start);else s.setPanel('auto')}}><code>{String(i+1).padStart(2,'0')}</code>{name}</button>)}</div>}
           </div>}
           {s.bottom==='telemetry'&&<Chart frames={s.graphFrames} onSeek={s.seek} time={s.elapsed}/>}
           {s.bottom==='tasks'&&<div className="task-pane"><div><code>{s.shown?.procedure||'—'} · {s.shown?.block||'—'}</code><button onClick={s.nextBreak} disabled={!s.shown?.block}>{s.breakpoints.includes(s.shown?.block??'')?'Remove breakpoint here':'Breakpoint here'}</button></div><div className="ordered-list">{s.taskRows.filter(t=>t.stage!=='boot').map(t=><button className="log-row" onClick={()=>s.seek(Math.max(0,t.start))} key={t.id}><code>#{t.id} {t.parent?'↳ '+t.parent:''}</code><span>{t.name}</span><span>{t.resource??'stage thread'}</span><code>{f2(t.start)} s</code><span>{t.state}</span></button>)}</div></div>}
