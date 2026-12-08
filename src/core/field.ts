@@ -15,6 +15,12 @@ export const goals = ([
 ] as const).map(([i, j, color], n) => ({
   ...gridPoint(i, j), id: 'G' + (n + 1), color, height: n === 8 ? 222.7 : color === 'neutral' ? 146.5 : 82.5, radius: 81.9, opening: 60.1,
 }))
+/**
+ * Molded goal cup above its base height h: [height above h, half across the flats, half of a straight edge] (mm).
+ * Rows 1-2 are the base flange; the cup then tapers to the seat opening at the top.
+ */
+export const goalProfile = [[0, 69, 40], [2, 71.25, 40.4], [8, 71.25, 40.4], [10, 69.7, 39], [12, 66.3, 38], [24, 61.8, 35.8],
+  [66, 46.4, 26.5], [78.5, 44.3, 25.9], [82.5, 43.8, 25.5]] as const
 /** Length of one straight edge of a goal's octagonal base (71.25 mm half across, 40.4 mm half edge). */
 export const goalEdgeMm = 80.8
 export const toggles = [[0, 1783.2], [1783.2, 0], [3566.4, 1783.2], [1783.2, 3566.4]].map(([x, y], i) => ({

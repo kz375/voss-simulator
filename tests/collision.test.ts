@@ -172,8 +172,8 @@ describe('Match 实体碰撞', () => {
     const placed = startingPieces('match')
     const r = await headless(program, { layout:'match' })
     expect(r.duration).toBe(15)
-    expect(r.collisions.some(c=>c.with==='G1')).toBe(true)
-    expect(r.collisions.some(c=>c.with.startsWith('c'))).toBe(true)
+    expect(r.collisions.some(c=>/^G\d$/.test(c.with))).toBe(true)
+    expect(r.collisions.some(c=>/^[cp]\d/.test(c.with))).toBe(true)
     const moved = r.final.pieces.filter(p=>{
       const start=placed.find(piece=>piece.id===p.id)
       return start&&Math.hypot(p.x-start.x,p.y-start.y)>40
@@ -185,23 +185,21 @@ describe('Match 实体碰撞', () => {
     expect(r.collisions.every(c=>c.impulseNs!>0 && c.approachMmps!>=0)).toBe(true)
   })
 
-  test('车身抵住中央 Goal 时，升降被固定几何挡住并保持平稳', async () => {
+  // The centre goal's octagonal pedestal is wider than the gap between the intake arms. With the aligner against
+  // it, the arms rest on the pedestal's sides and the lift slides up along them; the robot stays put.
+  test('车身抵住中央 Goal 时，升降沿 Goal 侧面平稳上升，车身保持不动', async () => {
     const s=await Simulation.create(program,{layout:'match',start:origin})
     try {
       s.step(1320)
       expect(s.hardware.collisions.some(c=>c.with==='G9')).toBe(true)
-      // The intake slides up along the goal's side; it stops under the goal's upper part.
-      expect(s.hardware.lift).toBeGreaterThan(.30)
-      expect(s.hardware.lift).toBeLessThan(.40)
-      const blocked=s.hardware.lift
-      let previous=s.hardware.pose
+      let previous=s.hardware.pose, lift=s.hardware.lift
       for(let i=0;i<60;i++){
         s.step()
         const next=s.hardware.pose
         expect(Math.hypot(next.x-previous.x,next.y-previous.y)).toBeLessThan(8)
-        previous=next
+        expect(s.hardware.lift).toBeGreaterThanOrEqual(lift-1e-6)
+        previous=next;lift=s.hardware.lift
       }
-      expect(s.hardware.lift).toBeCloseTo(blocked,3)
     } finally {s.dispose()}
   })
 

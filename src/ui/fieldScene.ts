@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { goals, halfField, loaders, midfield, palette, tileEdges, toggles, wall, type Color, type Piece } from '../core/field'
+import { goalProfile, goals, halfField, loaders, midfield, palette, tileEdges, toggles, wall, type Color, type Piece } from '../core/field'
 import { pieceOrientation } from '../core/collision'
 
 export const meters = (n:number) => n / 1000
@@ -280,10 +280,23 @@ function makeGoal(to:T.Group,g:(typeof goals)[number],colored:Record<Color,T.Mes
       const bolt=cylinder(3,3.5,1.4,gold,tag,0,2,0,8);bolt.rotation.x=Math.PI/2
     }
   }
-  place(formedPlastic([
-    [h,69,40],[h+2,71.25,40.4],[h+8,71.25,40.4],[h+10,69.7,39],
-    [h+12,66.3,38],[h+24,61.8,35.8],[h+66,46.4,26.5],[h+78.5,44.3,25.9],[h+82.5,43.8,25.5],
-  ]),mat,group)
+  place(formedPlastic(goalProfile.map(([dz,half,cut])=>[h+dz,half,cut] as const)),mat,group)
+  // Molded ridges down the eight corners of the taper, and four notches in the rim of the seat opening.
+  const corner=(dz:number,k:number)=>{
+    const row=goalProfile.find(r=>r[0]===dz)!,[x,z]=octagon(row[1],row[2])[k]
+    return new T.Vector3(meters(x),meters(h+dz),meters(z))
+  }
+  for(let k=0;k<8;k++){
+    const a=corner(12,k),b=corner(66,k),out=new T.Vector3(a.x+b.x,0,a.z+b.z).normalize()
+    const ridge=place(new T.BoxGeometry(meters(4),a.distanceTo(b),meters(2.4)),mat,group)
+    const up=b.clone().sub(a).normalize(),side=new T.Vector3().crossVectors(up,out).normalize(),face=new T.Vector3().crossVectors(side,up)
+    ridge.setRotationFromMatrix(new T.Matrix4().makeBasis(side,up,face))
+    ridge.position.copy(a).lerp(b,.5).addScaledVector(face,meters(.4))
+  }
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2,notch=block(9,3.2,4,0,0,0,black,group)
+    notch.position.set(Math.sin(a)*meters(36.5),meters(h+81.2),Math.cos(a)*meters(36.5));notch.rotation.y=a
+  }
   place(openingShoulder(43.8,25.5,30.05,h+82.5),mat,group)
   place(sculpt([[30.05,h+82.5],[29.9,h+81.6],[29,h+76],[26,h+55],[23,h+48]],56),black,group)
   cylinder(25,25,2,black,group,0,0,h+50)
@@ -314,6 +327,50 @@ function moldRibs(geometry:T.BufferGeometry,amount:number,periods:number,limit:(
     const angle=Math.atan2(x,z),scale=1-amount*Math.pow((1+Math.cos(angle*periods))/2,3)
     position.setX(i,x*scale);position.setZ(i,z*scale)
   }
+  geometry.computeVertexNormals()
+  return geometry
+}
+/** Narrow notches pressed into a lathe near its base (y below `below` m), `count` of them evenly round. */
+function notches(geometry:T.BufferGeometry,count:number,below:number,depth:number) {
+  const position=geometry.getAttribute('position')
+  for(let i=0;i<position.count;i++){
+    if(position.getY(i)>below)continue
+    const x=position.getX(i),z=position.getZ(i),angle=Math.atan2(x,z)
+    const off=Math.abs(((angle*count/(2*Math.PI))%1+1.5)%1-.5)
+    if(off<.035){position.setX(i,x*(1-depth));position.setZ(i,z*(1-depth))}
+  }
+  geometry.computeVertexNormals()
+  return geometry
+}
+/**
+ * Lathe on the pins' octagonal outline (flats 36° wide, chamfered corners; the same outline as their collider).
+ * Between panelFrom and panelTo mm of height every flat has a recessed panel `depth` mm deep between raised edges.
+ * Flat-shaded, so the facets read as molded faces.
+ */
+function facetedLathe(profile:number[][],panelFrom:number,panelTo:number,depth:number) {
+  const ring:[number,number,number,number,number][]=[]
+  for(let i=0;i<8;i++){
+    const a=(i*45-18)*Math.PI/180,b=(i*45+18)*Math.PI/180,n=i*Math.PI/4
+    for(const [t,w] of [[0,0],[.14,0],[.2,1],[.8,1],[.86,0],[1,0]])
+      ring.push([Math.cos(a)+(Math.cos(b)-Math.cos(a))*t,Math.sin(a)+(Math.sin(b)-Math.sin(a))*t,w,Math.cos(n),Math.sin(n)])
+  }
+  const rows=[...profile]
+  for(const y of [panelFrom,panelFrom+2.5,panelTo-2.5,panelTo]){
+    const k=rows.findIndex(p=>p[1]>y)
+    if(k>0&&rows[k-1][1]<y){const [r0,y0]=rows[k-1],[r1,y1]=rows[k];rows.splice(k,0,[r0+(r1-r0)*(y-y0)/(y1-y0),y])}
+  }
+  const ramp=(y:number)=>y<=panelFrom||y>=panelTo?0:Math.min(1,(y-panelFrom)/2.5,(panelTo-y)/2.5)
+  const point=([r,y]:number[],[x,z,w,nx,nz]:typeof ring[number])=>{
+    const inset=w*depth*ramp(y)
+    return [meters(x*r-nx*inset),meters(y),meters(z*r-nz*inset)]
+  }
+  const xyz:number[]=[]
+  for(let k=0;k<rows.length-1;k++) for(let i=0;i<ring.length;i++){
+    const j=(i+1)%ring.length
+    const a=point(rows[k],ring[i]),b=point(rows[k],ring[j]),c=point(rows[k+1],ring[i]),d=point(rows[k+1],ring[j])
+    xyz.push(...a,...c,...b,...b,...c,...d)
+  }
+  const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   geometry.computeVertexNormals()
   return geometry
 }
@@ -434,19 +491,23 @@ export function buildField(){
 export function pieceInstances() {
   const group=new T.Group()
   const opaque=material(0x3e4148,.13,.45)
-  const clear=new T.MeshPhysicalMaterial({color:0xa7b1ba,opacity:.42,transparent:true,roughness:.19,metalness:.07,clearcoat:.6,clearcoatRoughness:.19,depthWrite:false})
+  const clear=new T.MeshPhysicalMaterial({color:0xc4ced6,opacity:.3,transparent:true,roughness:.08,metalness:0,ior:1.49,
+    clearcoat:1,clearcoatRoughness:.06,specularIntensity:1,depthWrite:false})
   const poly=new T.MeshPhysicalMaterial({color:0xffffff,metalness:.018,roughness:.42,clearcoat:.31,clearcoatRoughness:.32,specularIntensity:.60})
-  const core=material(0x252227,.12,.48)
-  const half=moldRibs(sculpt([[0,0],[35,0],[39.85,3],[40.15,5],[39.7,7.7],[37.5,9.2],[33.5,11],[30,15],[26,30],
-    [23,44],[20.7,56],[18,66],[17.8,80.4],[16.6,82.1],[14,82.5],[0,82.5]],56),.070,3,y=>y>.013&&y<.068)
-  const cupHalf=moldRibs(sculpt([[28,0],[29.5,2],[30,12],[32.5,34],[34,53],[37,70],[39.1,75],[40.1,76.3],
-    [40.1,79],[39.2,81.4],[37.7,82.25],[35.5,82.25],[34.7,80.5],[34.7,77],[34,70],[31.7,53],[27,5],[26,0]],56),.037,6,y=>y>.01&&y<.075)
+  const half=facetedLathe([[0,0],[35,0],[39.85,3],[40.15,5],[39.7,7.7],[37.5,9.2],[33.5,11],[30,15],[26,30],
+    [23,44],[20.7,56],[18,66],[17.8,80.4],[16.6,82.1],[14,82.5],[0,82.5]],16,64,1.1)
+  const cupProfile=[[28,0],[29.5,2],[30,12],[32.5,34],[34,53],[37,70],[39.1,75],[40.1,76.3],
+    [40.1,79],[39.2,81.4],[37.7,82.25],[35.5,82.25],[34.7,80.5],[34.7,77],[34,70],[31.7,53],[27,5],[26,0]]
+  // Grey half: twelve molded flutes and four notches at the waist; clear half: smooth wall and rolled lip.
+  const greyHalf=notches(moldRibs(sculpt(cupProfile,96),.034,12,y=>y>.012&&y<.072),4,.0085,.09)
+  const clearHalf=moldRibs(sculpt(cupProfile,96),.012,6,y=>y>.012&&y<.072)
   const upper=new T.InstancedMesh(half,poly,160)
   const lower=new T.InstancedMesh(half,poly,160)
-  const seam=new T.InstancedMesh(new T.CylinderGeometry(.039,.039,.003,56),core,160)
-  const op=new T.InstancedMesh(cupHalf,opaque,160)
-  const cp=new T.InstancedMesh(cupHalf,clear,160)
-  for(const o of [upper,lower,seam,op,cp]) {
+  const op=new T.InstancedMesh(greyHalf,opaque,160)
+  const cp=new T.InstancedMesh(clearHalf,clear,160)
+  // The waist ring between the halves shows through the clear wall.
+  const waist=new T.InstancedMesh(new T.TorusGeometry(meters(27.4),meters(1.7),8,48).rotateX(Math.PI/2),opaque,160)
+  for(const o of [upper,lower,op,cp,waist]) {
     o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.frustumCulled=false;o.count=0;o.castShadow=o!==cp;o.receiveShadow=true;group.add(o)
   }
   const pos=new T.Vector3(), q=new T.Quaternion(), r=new T.Quaternion(), blend=new T.Quaternion()
@@ -461,17 +522,17 @@ export function pieceInstances() {
       q.set(rotation.x,rotation.y,rotation.z,rotation.w);r.copy(q).multiply(flip)
       if(p.kind==='pin'){
         upper.setMatrixAt(pin,matrix.compose(pos,q,scalar));upper.setColorAt(pin,colors[p.color])
-        lower.setMatrixAt(pin,matrix.compose(pos,r,scalar));lower.setColorAt(pin,colors[p.bottom])
-        seam.setMatrixAt(pin++,matrix.compose(pos,q,scalar))
+        lower.setMatrixAt(pin++,matrix.compose(pos,r,scalar));lower.setColorAt(pin-1,colors[p.bottom])
       }else{
         const clearUp=Boolean(p.clearUp)
         blend.copy(clearUp?r:q)
         op.setMatrixAt(cup,matrix.compose(pos,blend,scalar))
+        waist.setMatrixAt(cup,matrix.compose(pos,q,scalar))
         cp.setMatrixAt(cup++,matrix.compose(pos,clearUp?q:r,scalar))
       }
     }
-    upper.count=lower.count=seam.count=pin;op.count=cp.count=cup
-    for(const mesh of [upper,lower,seam,op,cp]) {
+    upper.count=lower.count=pin;op.count=cp.count=waist.count=cup
+    for(const mesh of [upper,lower,op,cp,waist]) {
       mesh.instanceMatrix.needsUpdate=true
       if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
     }

@@ -1,4 +1,4 @@
-import { goalEdgeMm, goals, halfField, loaders, toggles, wall, type Layout, type Piece, type Rotation } from './field'
+import { goalEdgeMm, goalProfile, goals, halfField, loaders, toggles, wall, type Layout, type Piece, type Rotation } from './field'
 import { DEG, localToField, type Pose, type Profile } from './model'
 
 export type Point3 = { x: number; y: number; z: number }
@@ -7,8 +7,13 @@ export type Collision = {
   impulseNs?: number; approachMmps?: number
 }
 type Box = { shape: 'box'; width: number; length: number; height: number }
-type Hull = { shape: 'hull'; rings: readonly (readonly [height: number, radius: number])[]; pinFlats?: boolean }
-type Shell = { shape: 'shell'; rings: readonly (readonly [height: number, radius: number, opening: number])[] }
+/**
+ * Cross-section outline as unit points [x, z] (scaled by each ring's radius); round (12 sides) when absent.
+ * A shell built on an outline has one convex piece per outline edge.
+ */
+export type Outline = readonly (readonly [number, number])[]
+type Hull = { shape: 'hull'; rings: readonly (readonly [height: number, radius: number])[]; outline?: Outline }
+type Shell = { shape: 'shell'; rings: readonly (readonly [height: number, radius: number, opening: number])[]; outline?: Outline }
 /** Cylinder along its local vertical axis (turned by the fixture's rotation). */
 type Cylinder = { shape: 'cylinder'; radius: number; height: number }
 export type Shape = Box | Hull | Shell | Cylinder
@@ -193,14 +198,7 @@ export function fieldFixtures(): Fixture[] {
     box('East wall', n+w/2, 0, top/2, w, 2*n+2*w, top),
     box('South wall', 0, -n-w/2, top/2, 2*n, w, top),
     box('North wall', 0, n+w/2, top/2, 2*n, w, top),
-    ...goals.map((g): Fixture => {
-      const base = g.height - 82.5
-      return { ...g, z: 0, shape: 'shell',
-        rings: [[base + 9, g.radius, 18.4], [g.height, 50.7, g.opening/2]] }
-    }),
-    ...goals.map((g): Fixture => {
-      return { ...g, z: 0, shape: 'hull', rings: [[0,g.radius],[g.height - 72, g.radius]] }
-    }),
+    ...goals.flatMap((g): Fixture[] => goalShapes(g.height).map(shape => ({ ...g, z: 0, ...shape }))),
     ...loaders.flatMap((l, i) => {
       const x = l.x - l.side * 27, id = 'Loader ' + (i + 1)
       return [
@@ -213,13 +211,47 @@ export function fieldFixtures(): Fixture[] {
   ]
 }
 
-const pin: Hull = { shape:'hull', pinFlats:true, rings:[[-82.5,17.2],[-66.3,17.8],[-8,29.8],[-3,40.15],[3,40.15],[8,29.8],[66.3,17.8],[82.5,17.2]] }
-const cup: Shape[] = [
-  { shape:'shell', rings:[[0,29.5,26],[73,35.7,32.7],[82.25,40.1,36.3]] },
-  { shape:'shell', rings:[[-82.25,40.1,36.3],[-73,35.7,32.7],[0,29.5,26]] },
-  { shape:'hull', rings:[[-2,28.5],[2,28.5]] },
+/**
+ * Goal: octagonal molded base (flat edges 80.8 mm, 142.5 mm across the flats), tapering to the seat opening at the
+ * top. Neutral and centre goals stand on an octagonal pedestal. Solid up to the cup's base flange, then a shell
+ * around the seat hole in four bands that follow the molded profile.
+ */
+export function goalShapes(height: number): (Hull | Shell)[] {
+  const h = height - 82.5, outline = goalOutline
+  const hole = (z: number) => 18.4 + (30.05 - 18.4) * (z - h - 9) / 73.5
+  const band = (rows: readonly (readonly [number, number])[]): Shell =>
+    ({ shape: 'shell', outline, rings: rows.map(([dz, half]) => [h + dz, half, hole(h + dz)] as const) })
+  return [
+    { shape: 'hull', outline, rings: [[0, goalProfile[1][1]], [h + 8, goalProfile[1][1]]] },
+    ...[[2, 3, 4], [4, 5], [5, 6], [6, 7, 8]].map(rows => band(rows.map(k => [goalProfile[k][0], goalProfile[k][1]] as const))),
+  ]
+}
+/** Pin cross-section: an octagon with chamfered corners (flats 36° wide, chamfers 9°), every vertex on the radius. */
+export const pinOutline: Outline = Array.from({ length: 8 }, (_, i) => [-18, 18].map(d => (i * 45 + d) * DEG))
+  .flat().map(a => [Math.cos(a), Math.sin(a)] as const)
+const goalOutline: Outline = [[1, .567], [.567, 1], [-.567, 1], [-1, .567], [-1, -.567], [-.567, -1], [.567, -1], [1, -.567]]
+/**
+ * Pin: two molded cones joined at a flange, each with an octagonal cross-section. Five convex pieces follow the
+ * profile: the flange, and two pieces for each cone (the steep shoulder and the long taper to the end).
+ */
+const pinCone = (s: 1 | -1): Hull[] => [
+  { shape: 'hull', outline: pinOutline, rings: [[s * 9.2, 37.5], [s * 11, 33.5], [s * 15, 30], [s * 30, 26]] },
+  { shape: 'hull', outline: pinOutline, rings: [[s * 30, 26], [s * 44, 23], [s * 56, 20.7], [s * 66, 18], [s * 80.4, 17.8], [s * 82.5, 16.6]] },
 ]
-export const pieceShapes = (kind: Piece['kind']): Shape[] => kind === 'pin' ? [pin] : cup
+const pin: Shape[] = [
+  { shape: 'hull', outline: pinOutline, rings: [[-9.2, 37.5], [-7.7, 39.7], [-5, 40.15], [5, 40.15], [7.7, 39.7], [9.2, 37.5]] },
+  ...pinCone(1), ...pinCone(-1),
+]
+/**
+ * Cup: two molded halves joined at the waist (one clear, one grey), each a round shell in two bands that follow
+ * the wall (outer and inner radius), with a solid plug at the waist.
+ */
+const cupHalf = (s: 1 | -1): Shell[] => [
+  [[0, 28, 26], [12, 30, 27.7], [34, 32.5, 29.7], [53, 34, 31.7]],
+  [[53, 34, 31.7], [70, 37, 34], [76.3, 40.1, 34.7], [79, 40.1, 34.7], [82.25, 37.7, 35.5]],
+].map(rows => ({ shape: 'shell', rings: rows.map(([z, r, inner]) => [s * z, r, inner] as const).sort((a, b) => a[0] - b[0]) }))
+const cup: Shape[] = [...cupHalf(1), ...cupHalf(-1), { shape: 'hull', rings: [[-2, 28.5], [2, 28.5]] }]
+export const pieceShapes = (kind: Piece['kind']): Shape[] => kind === 'pin' ? pin : cup
 
 export const fieldMaterial = {
   foam: { friction:.74, restitution:.075 },
@@ -233,16 +265,21 @@ export const fieldMaterial = {
 
 // Both the solver and inspection wireframe use the same convex sections in metres.
 export function convexSections(shape: Hull | Shell): Float32Array[] {
-  const sides=12, step=Math.PI*2/sides
-  const vertex=(h:number,r:number,angle:number)=>[r*Math.cos(angle)/1000,h/1000,r*Math.sin(angle)/1000]
-  if (shape.shape==='shell') return Array.from({length:sides},(_,i)=>
-    Float32Array.from(shape.rings.flatMap(([h,outer,inner])=>
-      [(i+.5)*step,(i+1.5)*step].flatMap(a=>[...vertex(h,inner,a),...vertex(h,outer,a)]))))
-  return [Float32Array.from(shape.rings.flatMap(([h,r])=>Array.from({length:sides},(_,i)=>{
-    const angle=i*step
-    const flat=shape.pinFlats&&i%4===0 ? .912 : 1
-    return vertex(h,r*flat,angle)
-  }).flat()))]
+  const outline: Outline = shape.outline ?? Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)] as const)
+  const vertex = (h: number, [x, z]: readonly [number, number], r: number) => [x * r / 1000, h / 1000, z * r / 1000]
+  if (shape.shape === 'shell') {
+    // One piece per edge: the outer wall on the outline, the inner wall on the round opening in the same directions.
+    const direction = (p: readonly [number, number]) => { const l = Math.hypot(p[0], p[1]); return [p[0] / l, p[1] / l] as const }
+    const round = !shape.outline
+    return outline.map((a, i) => {
+      const b = outline[(i + 1) % outline.length]
+      // Round shells keep the original half-step offset so pieces sit between the polygon's vertices.
+      const ends = round ? [i + .5, i + 1.5].map(k => [Math.cos(k * Math.PI / 6), Math.sin(k * Math.PI / 6)] as const) : [a, b]
+      return Float32Array.from(shape.rings.flatMap(([h, outer, inner]) =>
+        ends.flatMap(p => [...vertex(h, direction(p), inner), ...vertex(h, p, outer)])))
+    })
+  }
+  return [Float32Array.from(shape.rings.flatMap(([h, r]) => outline.flatMap(p => vertex(h, p, r))))]
 }
 
 export function pieceOrientation(piece: Piece): Rotation {
