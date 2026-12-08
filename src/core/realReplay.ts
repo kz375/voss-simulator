@@ -191,3 +191,17 @@ export function frameLookup(frames: Frame[]) {
     return frames[lo]
   }
 }
+
+/** Frame at time t, with the robot's pose, lift and motor positions interpolated between recorded frames (smooth playback). */
+export function frameAt(frames: Frame[], t: number): Frame | undefined {
+  if (!frames.length) return undefined
+  let lo = 0, hi = frames.length - 1
+  if (t <= frames[0].time) return frames[0]
+  if (t >= frames[hi].time) return frames[hi]
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (frames[mid].time <= t) lo = mid; else hi = mid }
+  const a = frames[lo], b = frames[hi], k = (t - a.time) / Math.max(1e-9, b.time - a.time)
+  const mix = (u: number, v: number) => u + (v - u) * k
+  const pose = (p: Frame['pose'], q: Frame['pose']) => ({ x: mix(p.x, q.x), y: mix(p.y, q.y), heading: mix(p.heading, q.heading) })
+  const motors = Object.fromEntries(Object.entries(a.motors).map(([name, m]) => [name, { ...m, turns: mix(m.turns, b.motors[name]?.turns ?? m.turns) }]))
+  return { ...a, time: t, pose: pose(a.pose, b.pose), local: pose(a.local, b.local), lift: mix(a.lift, b.lift), motors }
+}

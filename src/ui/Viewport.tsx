@@ -88,7 +88,9 @@ function makeLine(p:Pose[],color:number,dashed=false,z=8,width=1.9,alpha=1) {
 type Props = {
   options: Options; frame?: Frame; frames: Frame[]; overlay?: Frame[]; realPath?: Pose[];
   /** Second, see-through robot at this frame (the simulated run beside a real one). */
-  ghost?: Frame; view: View; layers: Layers; cameraCommand?: {type:'in'|'out'|'fit';serial:number};
+  ghost?: Frame;
+  /** Called every animation frame while a run or replay plays: the robot moves at the display's rate, not React's. */
+  poll?: () => { frame?: Frame; ghost?: Frame } | undefined; view: View; layers: Layers; cameraCommand?: {type:'in'|'out'|'fit';serial:number};
   cad?: Cad; collision?: Collision; onStart?: (p: Pose) => void; onMeasure?: (mm: number, deg: number) => void;
   mapRotation: number; pickingStart?: StartPicker; startHeading?: number; onPickStart?: (p: Pose) => void; openingPreload?: Piece; plan?: {path:Pose[];ends:Pose[]};
 }
@@ -268,7 +270,9 @@ export default function Viewport(props: Props) {
     let prevLimit=performance.now(), fpsFrames=0, id=0
     const render=(now:number)=>{
       id=requestAnimationFrame(render)
-      const {options,view,frame,frames,overlay,realPath,layers,cad,cameraCommand,collision,mapRotation,pickingStart,previewPieces,plan,ghost}=live.current
+      const {options,view,frames,overlay,realPath,layers,cad,cameraCommand,collision,mapRotation,pickingStart,previewPieces,plan,poll}=live.current
+      const polled=poll?.()
+      const frame=polled?.frame??live.current.frame, ghost=polled?polled.ghost:live.current.ghost
       if(!viewportWidth||!viewportHeight)return
       if(element.dataset.nativePixelRatio!==String(window.devicePixelRatio))resize()
       const p=frame?.pose ?? options.start

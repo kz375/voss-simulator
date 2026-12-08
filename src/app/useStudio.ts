@@ -7,7 +7,7 @@ import { halfField } from '../core/field'
 import { combos, type CalibrationResult, type SweepRow, type SweepVar } from '../core/jobs'
 import { competitionStackCheckStart, DEG, firstStackCheckStart, fitTiming, idealRoute, legacyRoute, localToField, origin, routeForSource, validateProfile, v32, type Pose, type Profile } from '../core/model'
 import { calibrationKeys, compareRuns, parseRealFile, parseRealLines, readSavedReal, realKey, realPath, rememberRun, simAsReal, viewerRuns, viewerRunsKey, type CalibrationKey, type RealRun, type SavedReal, type ViewerEntry } from '../core/realrun'
-import { alignedTime, buildRealReplay, frameLookup, isRealReplay } from '../core/realReplay'
+import { alignedTime, buildRealReplay, frameAt, frameLookup, isRealReplay } from '../core/realReplay'
 import { batchStats, defaults, DT, headless, modeLimitS, perturb, Simulation, SIM_VERSION, v32PreloadAlliance, type BatchRow, type Frame, type Options, type Replay } from '../core/simulation'
 import { loadReplays, readReplay, storeGet, storePut, validateGlb } from '../core/storage'
 import { benchResults, benchTests, type BenchResult } from '../core/testbench'
@@ -325,11 +325,13 @@ export function useStudio(){
     reset();setResult(replay);setShown(replay.frames[0]??replay.final);setFrames(replay.frames.slice(0,1));setPhase('replay');setPanel(undefined)
   }
   /* ----- Replay playback (play / pause at the chosen speed) ----- */
+  const playTime=useRef(0)
   const playback=useRef({playing,result,time:0,seek:(_:number)=>{},isReplay})
   playback.current={playing,result,time:shown?.time??0,seek:seekTo,isReplay}
   useEffect(()=>{
     if(!playing)return
     let handle=0,last=performance.now(),time=playback.current.time,lastView=0,serial=userSeek.current.serial
+    playTime.current=time
     const endTime=playback.current.result?.duration??0
     if(time>=endTime-1e-6)time=0
     const loop=(now:number)=>{
@@ -339,6 +341,8 @@ export function useStudio(){
       if(serial!==userSeek.current.serial){serial=userSeek.current.serial;time=userSeek.current.time}
       // Real time even when frames are slow; a long gap (tab in the background) does not jump ahead.
       time=Math.min(state.result.duration,time+Math.min(.5,(now-last)/1000)*live.current.speed);last=now
+      playTime.current=time
+      // The 3D view follows playTime every frame (poll); the rest of the interface updates ~30 times a second.
       if(now-lastView>=33||time>=state.result.duration){state.seek(time);lastView=now}
       if(time>=state.result.duration){setPlaying(false);return}
       handle=requestAnimationFrame(loop)
@@ -347,6 +351,18 @@ export function useStudio(){
     return ()=>cancelAnimationFrame(handle)
   },[playing])
   const togglePlay=()=>{if(result?.frames.length){if(!isReplay)seek(shown?.time??0);setPlaying(p=>!p)}}
+  /** Read by the 3D view every animation frame while a run or replay plays, so the robot moves at the display's rate. */
+  const pollState=useRef({playing,result,showGhost})
+  pollState.current={playing,result,showGhost}
+  const poll=useCallback(()=>{
+    const running=sim.current
+    if(live.current.phase==='running'&&running)return {frame:running.frame}
+    const state=pollState.current
+    if(!state.playing||!state.result)return undefined
+    const t=playTime.current, replay=state.result
+    const real=isRealReplay(replay)?replay.real:undefined
+    return {frame:frameAt(replay.frames,t),ghost:real?.sim&&state.showGhost?frameAt(real.sim.frames,alignedTime(real.align,t)):undefined}
+  },[])
   /* ----- Auto Viewer link: its saved runs (same site storage) and runs it hands over ----- */
   useEffect(()=>{
     refreshViewerRuns()
@@ -610,7 +626,7 @@ export function useStudio(){
     timing,analyzeTiming,benchPick,setBenchPick,bench,runBench,
     sweepVars,setSweepVars,sweepSeeds,setSweepSeeds,sweepRows,runSweep,job,stopJobs,
     realRuns,real,realIndex,setRealIndex,showReal,setShowReal,realOverlay,realComparison,realSim,runRealSim,loadReal,
-    viewerList,refreshViewerRuns,loadViewerRun,watchReal,savedReal,watchSaved,forgetReal,realKey,realReplay,ghost,showGhost,setShowGhost,realObjects,setRealObjects,playing,togglePlay,
+    poll,viewerList,refreshViewerRuns,loadViewerRun,watchReal,savedReal,watchSaved,forgetReal,realKey,realReplay,ghost,showGhost,setShowGhost,realObjects,setRealObjects,playing,togglePlay,
     calibKeys,setCalibKeys,calibration,runCalibration,applyCalibration,calibrationKeys,
   }
 }

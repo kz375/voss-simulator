@@ -86,7 +86,7 @@ export default function App(){
         </div>
         <section className="scene" style={{height:s.sceneSize}} aria-label="3D view">
           <Viewport options={s.sceneOptions} frame={s.sceneFrame} openingPreload={s.openingPreload} frames={s.pickingStart?emptyFrames:s.frames} overlay={s.pickingStart?undefined:s.overlay}
-            realPath={s.pickingStart?undefined:s.realOverlay} ghost={s.pickingStart?undefined:s.ghost} view={s.view} mapRotation={s.mapRotation} layers={s.layers} plan={s.ideal} cad={s.cad}
+            realPath={s.pickingStart?undefined:s.realOverlay} ghost={s.pickingStart?undefined:s.ghost} poll={s.pickingStart?undefined:s.poll} view={s.view} mapRotation={s.mapRotation} layers={s.layers} plan={s.ideal} cad={s.cad}
             collision={s.pickingStart?undefined:s.selectedCollision} cameraCommand={s.cameraCommand} pickingStart={s.pickingStart} startHeading={options.start.heading}
             onPickStart={s.pickStart} onStart={s.setAnchor} onMeasure={(mm,deg)=>s.setMeasure(f2(mm,1)+' mm · '+f2(deg,1)+'°')}/>
           <div className="scene-top"><div className="view-tabs">{(Object.keys(viewIcons) as View[]).map(k=>{const Glyph=viewIcons[k];return <button className={s.view===k?'active':''} key={k} aria-pressed={s.view===k} onClick={()=>{if(k!=='top')s.setPickingStart(undefined);s.setView(k)}}><Glyph size={14}/>{viewLabels[k]}</button>})}</div>
