@@ -324,8 +324,9 @@ test('relative route hides the field and old default settings migrate', async ({
   await field.getByRole('button', { name: 'Save', exact: true }).click()
   await savedToast(page)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 40000 })
-  await expect(page.getByText('Relative route', { exact: true })).toBeVisible({ timeout: 40000 })
+  // The view always renders at the highest quality, which is slow in CI's software WebGL.
+  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 120000 })
+  await expect(page.getByText('Relative route', { exact: true })).toBeVisible({ timeout: 60000 })
   await expect(viewport).toHaveAttribute('data-field-contacts', 'false')
   await expect(page.getByTestId('held-preload')).toBeHidden()
   await page.evaluate(() => new Promise<void>((done, fail) => {

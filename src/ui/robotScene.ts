@@ -499,6 +499,12 @@ export function robotModel(profile: Profile) {
   sensorAt('distance',p.sideDistX-12,p.sideDistY,p.sideDistZ,p.sideDistHeading,finish,frame)
   sensorAt('optical',p.opticalX,p.opticalY-10,p.opticalZ,0,finish,frame)
   sensorAt('gps',p.gpsX,p.gpsY,frameZ+190,p.gpsHeading,finish,frame)
+  // Mounting straps from each sensor to the nearest structure.
+  const across=new T.Vector3(1,0,0), along=new T.Vector3(0,0,1)
+  brace([p.opticalX,p.opticalY-20,p.opticalZ],[p.opticalX,mastY-9,273],12.7,finish,frame,across)
+  brace([p.gpsX,p.gpsY-18*Math.cos(p.gpsHeading*Math.PI/180),frameZ+190],[p.gpsX,mastY-9,273],12.7,finish,frame,across)
+  brace([p.frontDistX,p.frontDistY-22,p.frontDistZ-8],[p.frontDistX,l*.27,frameZ+6],12.7,finish,frame,across)
+  brace([p.sideDistX-22,p.sideDistY,p.sideDistZ-8],[w/2-5,p.sideDistY,frameZ+12],12.7,finish,frame,along)
   for (const [x,y,z] of [[p.frontDistX,p.frontDistY-24,p.frontDistZ],[p.sideDistX-24,p.sideDistY,p.sideDistZ],[p.opticalX,p.opticalY-20,p.opticalZ]] as Position[])
     lead([[x,y,z],[x*.6,y*.75,z*.8+20],[w*.08,-l*.12,frameZ+36],[w*.12,-l*.2,92]],1.5,finish.cable,frame)
   // Bumper switch at the back.
