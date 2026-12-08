@@ -173,10 +173,11 @@ test.describe('high pixel density view', () => {
     })
     await expect(viewport).toHaveAttribute('data-native-pixel-ratio', '2')
     await expect(viewport).toHaveAttribute('data-render-mode', 'inspection', { timeout: 50000 })
-    // Always the highest quality: still frames are supersampled 2× (within the pixel budget).
+    // Always the highest quality: still frames are supersampled 2× (within the pixel budget) on a GPU.
+    // CI renders in software (SwiftShader), which stays at native resolution.
     const still = Number(await viewport.getAttribute('data-pixel-ratio'))
-    expect(still).toBeGreaterThan(2)
-    expect(still).toBeLessThanOrEqual(4)
+    if (await viewport.getAttribute('data-renderer') === 'software') expect(still).toBe(2)
+    else { expect(still).toBeGreaterThan(2); expect(still).toBeLessThanOrEqual(4) }
     const high = await size()
     expect(high.width).toBe(Math.floor(still * high.cssWidth))
     expect(high.height).toBe(Math.floor(still * high.cssHeight))

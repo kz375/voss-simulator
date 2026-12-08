@@ -169,8 +169,8 @@ export default function Viewport(props: Props) {
       model.lift.position.y=m(f.lift*profile.liftTravelMmPerTurn)
     }
     // Always the highest quality: 8K shadow map where the GPU allows it, ambient occlusion on still frames, SMAA while moving.
-    // The one exception is a software renderer (no usable GPU, e.g. SwiftShader): post-processing on the CPU would stall
-    // the whole app, so it keeps supersampled still frames but skips the extra passes.
+    // The one exception is a software renderer (no usable GPU, e.g. SwiftShader): post-processing and supersampling on the
+    // CPU would stall the whole app, so it renders at native resolution without the extra passes.
     const gl=renderer.getContext(), info=gl.getExtension('WEBGL_debug_renderer_info')
     const rendererName=info?String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)):''
     const software=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(rendererName)
@@ -192,7 +192,8 @@ export default function Viewport(props: Props) {
     let shadowState=''
     const calculateRatio = (inspection:boolean) => {
       const native = window.devicePixelRatio
-      const factor = inspection ? 2 : 1
+      // A software renderer draws every pixel on the CPU, so it keeps native resolution.
+      const factor = inspection && !software ? 2 : 1
       const fit = Math.min(renderer.capabilities.maxTextureSize/viewportWidth,
         renderer.capabilities.maxTextureSize/viewportHeight)
       const budget = Math.sqrt(inspectionPixelBudget/(viewportWidth*viewportHeight))
