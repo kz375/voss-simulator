@@ -30,6 +30,7 @@ export const defaultSweep: SweepVar[] = [
 ]
 export type Job = { kind: 'sweep'|'calibrate'; done: number; total: number; startedAt: number }
 
+type LastProgram = { name: string; bytes: Uint8Array<ArrayBuffer>; saved: string }
 export function useStudio(){
   const [source,setSource]=useState<Source>(), [baseline,setBaseline]=useState<Source>(), [other,setOther]=useState<Source>()
   const [options,setOptions]=useState<Options>(workspaceDefaults), [phase,setPhase]=useState<'idle'|'running'|'paused'|'done'|'replay'>('idle')
@@ -148,10 +149,23 @@ export function useStudio(){
           })
       return {program:await parseBlocks(bytes,'Override V36'),bytes}
     }
-    Promise.all([loadReference(),setup]).then(([reference])=>{
+    // The last project loaded in this browser (if any) opens instead of the built-in V36.
+    const loadLast=async():Promise<Source|undefined>=>{
+      const last=await storeGet<LastProgram|null>('lastProgram').catch(()=>undefined)
+      if(!last||!(last.bytes instanceof Uint8Array)||typeof last.name!=='string'||last.bytes.length>5*1024*1024)return
+      try{
+        const bytes=new Uint8Array(last.bytes)
+        return {program:{...await parseProgram(bytes,last.name),name:projectName(last.name)},bytes}
+      }catch{return}
+    }
+    Promise.all([loadReference(),setup]).then(async([reference])=>{
       if(!active)return
       if(reference.program.hash!==v32.sources.v36) throw new Error('Built-in V36 project failed its SHA-256 check')
-      setSource(reference);setBaseline(reference)
+      setBaseline(reference)
+      const last=await loadLast()
+      if(!active)return
+      setSource(last??reference)
+      if(last)setToast('Opened your last project: '+last.program.name)
     }).catch(e=>{if(active)setError(setText(e))})
     setup.then(loadReplays).then(book=>{if(active)setLibrary(book)}).catch(()=>undefined)
     return ()=>{active=false;generation.current++;sim.current?.dispose();worker.current?.terminate();jobWorkers.current.forEach(w=>w.terminate())}
@@ -253,10 +267,14 @@ export function useStudio(){
       // Parse by the real file name (.py picks the Python parser), then show a tidier name.
       const program={...await parseProgram(bytes,file.name),name:projectName(file.name)}
       // A newly loaded program runs as itself, not through the V32 reference controller.
-      if(compare)setOther({program,bytes});else {reset();setSource({program,bytes});setOptions(o=>o.source==='reference'?{...o,source:'source'}:o);setPanel('import');setTiming(undefined);setBench(undefined);setRealSim(undefined)}
+      if(compare)setOther({program,bytes});else {reset();setSource({program,bytes});rememberProgram(file.name,bytes);setOptions(o=>o.source==='reference'?{...o,source:'source'}:o);setPanel('import');setTiming(undefined);setBench(undefined);setRealSim(undefined)}
       setToast(program.name+' loaded (read-only)')
     }catch(e){setError(setText(e))}
   }
+  /** The last project loaded opens again next time, so it does not have to be loaded again. */
+  const rememberProgram=(name:string,bytes:Uint8Array<ArrayBuffer>|undefined)=>
+    void storePut<LastProgram|null>('lastProgram',bytes?{name,bytes,saved:new Date().toISOString()}:null).catch(()=>undefined)
+  const loadBuiltIn=()=>{if(!baseline)return;reset();setSource(baseline);rememberProgram('',undefined);setToast('Built-in V36 loaded')}
   const importProgram=async (event:ChangeEvent<HTMLInputElement>,compare=false)=>{
     const file=event.target.files?.[0];event.target.value='';if(!file)return
     await loadProgram(file,compare)
@@ -585,7 +603,7 @@ export function useStudio(){
     programFile,compareFile,replayFile,calibrationFile,cadFile,profileFile,realFile,sim,worker,
     ready,isReplay,running,canConfigure,data,activeOptions,graphFrames,collisions,logs,taskRows,latestLog,elapsed,
     route,stackCheckStart,steps,stepAnalysis,cmpStats,ideal,testBench,
-    reset,startRun,seek,pause,stop,single,setOpt,importProgram,loadProgram,readFile,saveSettings,saveReplay,openReplay,
+    reset,startRun,seek,pause,stop,single,setOpt,importProgram,loadProgram,loadBuiltIn,readFile,saveSettings,saveReplay,openReplay,
     runBatch,runPair,openWorst,setAnchor,beginStartPick,cancelStartPick,pickStart,nextBreak,editProfile,fitMeasurements,
     programHeading,mission,statusClass,remaining,displayedHeading,axesRotation,carriesStack,sceneOptions,sceneFrame,openingPreload,carriesPreload,
     glbLoad,replayLoad,profileLoad,measurementLoad,

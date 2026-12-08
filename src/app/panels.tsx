@@ -36,9 +36,9 @@ export function PanelBody({ s, panel }: { s: Studio; panel: Panel }) {
 function ImportPanel({ s }: { s: Studio }) {
   const { source } = s
   return <>
-    <p>Load a VEXcode project from this computer, or drag a <code>.v5blocks</code> file anywhere onto the page. Checks use the file’s SHA-256, its devices and block IDs.</p>
+    <p>Load a VEXcode project from this computer, or drag a <code>.v5blocks</code> file anywhere onto the page. Checks use the file’s SHA-256, its devices and block IDs. The last project you load opens again automatically next time (until you load the built-in V36).</p>
     {isV32Source(source?.program.hash)&&<p className="muted">Distance and Optical sensors read the field collision geometry; their mounts come from Robot setup. GPS reads the simulated field position.</p>}
-    <div className="dialog-actions"><button className="primary" onClick={()=>fileInput(s.programFile)}><FileUp size={16}/> Choose .v5blocks or .py</button><button onClick={()=>{if(s.baseline){s.reset();s.setSource(s.baseline);s.setToast('Built-in V36 loaded')}}}>Load built-in V36</button></div>
+    <div className="dialog-actions"><button className="primary" onClick={()=>fileInput(s.programFile)}><FileUp size={16}/> Choose .v5blocks or .py</button><button onClick={s.loadBuiltIn}>Load built-in V36</button></div>
     {source&&<><div className="info-box"><b>{source.program.name}</b><code className="hash">{source.program.hash}</code><span>Format {source.program.format} · VEXcode {source.program.version} · {Object.keys(source.program.procedures).length} My Blocks</span></div>
       <div className="wide-metrics"><Metric name="Reachable blocks" value={source.program.counts.active}/><Metric name="Supported" value={source.program.counts.supported}/><Metric name="Disabled" value={source.program.counts.disabled}/></div>
       {source.program.issues.length?<div className="table-scroll"><table><thead><tr><th>Block</th><th>Where</th><th>Reason</th></tr></thead><tbody>{source.program.issues.map((i,n)=><tr key={n}><td>{i.type}</td><td><code>{i.owner} · {i.id}</code></td><td>{i.reason}</td></tr>)}</tbody></table></div>:<p className="good">All checks passed. Ready to simulate.</p>}
