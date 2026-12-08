@@ -173,16 +173,14 @@ test.describe('high pixel density view', () => {
     })
     await expect(viewport).toHaveAttribute('data-native-pixel-ratio', '2')
     await expect(viewport).toHaveAttribute('data-render-mode', 'inspection', { timeout: 50000 })
-    await expect(viewport).toHaveAttribute('data-pixel-ratio', '2.5')
-    const standard = await size()
-    expect(standard.width).toBe(Math.floor(2.5 * standard.cssWidth))
-    expect(standard.height).toBe(Math.floor(2.5 * standard.cssHeight))
-    await page.getByRole('button', { name: 'High quality (ambient occlusion)' }).click()
-    await expect(viewport).toHaveAttribute('data-pixel-ratio', '3', { timeout: 50000 })
-    await expect(viewport).toHaveAttribute('data-render-mode', 'inspection')
+    // Always the highest quality: still frames are supersampled 2× (within the pixel budget).
+    const still = Number(await viewport.getAttribute('data-pixel-ratio'))
+    expect(still).toBeGreaterThan(2)
+    expect(still).toBeLessThanOrEqual(4)
     const high = await size()
-    expect(high.width).toBe(3 * high.cssWidth)
-    expect(high.height).toBe(3 * high.cssHeight)
+    expect(high.width).toBe(Math.floor(still * high.cssWidth))
+    expect(high.height).toBe(Math.floor(still * high.cssHeight))
+    await expect(page.getByRole('button', { name: /High quality/ })).toHaveCount(0)
     await viewport.evaluate(node => {
       const observer = new MutationObserver(() => {
         if (node.dataset.renderMode === 'interactive') {
@@ -194,7 +192,8 @@ test.describe('high pixel density view', () => {
     })
     await page.getByRole('button', { name: 'Zoom in' }).click()
     await expect(viewport).toHaveAttribute('data-observed-interactive-ratio', '2')
-    await expect(viewport).toHaveAttribute('data-pixel-ratio', '3', { timeout: 50000 })
+    await expect(viewport).toHaveAttribute('data-render-mode', 'inspection', { timeout: 50000 })
+    await expect(viewport).toHaveAttribute('data-pixel-ratio', String(still))
     expect(errors).toEqual([])
   })
 })

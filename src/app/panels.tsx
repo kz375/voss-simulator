@@ -7,7 +7,7 @@ import { variability } from '../core/simulation'
 import { download } from '../core/storage'
 import { f2 } from '../ui/Telemetry'
 import { BenchPanel, RealPanel, SweepPanel, TimingPanel } from './tools'
-import { assignmentNote, fileInput, keyButtons, Metric, profileGroups, profileLabels, qualityLabels, ToolButton, weakInSim, type Panel } from './shared'
+import { assignmentNote, fileInput, keyButtons, Metric, profileGroups, profileLabels, ToolButton, weakInSim, type Panel } from './shared'
 import type { Studio } from './useStudio'
 
 export function PanelBody({ s, panel }: { s: Studio; panel: Panel }) {
@@ -193,8 +193,7 @@ function RulesPanel() {
 
 function SettingsPanel({ s }: { s: Studio }) {
   return <>
-    <div className="form-grid"><label>Quality<select value={s.quality} onChange={e=>s.setQuality(e.target.value as typeof s.quality)}>{(Object.keys(qualityLabels) as (keyof typeof qualityLabels)[]).map(q=><option key={q} value={q}>{qualityLabels[q]}</option>)}</select></label>
-      <label>Speed<select value={s.speed} onChange={e=>s.setSpeed(+e.target.value)}>{[.25,.5,1,2,4].map(v=><option key={v} value={v}>{v}×</option>)}</select></label>
+    <div className="form-grid"><label>Speed<select value={s.speed} onChange={e=>s.setSpeed(+e.target.value)}>{[.25,.5,1,2,4].map(v=><option key={v} value={v}>{v}×</option>)}</select></label>
       <label>3D view height<input type="range" min="310" max="820" value={s.sceneSize} onChange={e=>s.setSceneSize(+e.target.value)}/></label></div>
     <div className="dialog-actions"><button className="primary" onClick={()=>s.saveSettings()}>Save settings</button><button onClick={()=>s.setHideInspector(v=>!v)}>Show or hide the inspector</button></div>
     <p>Settings and replays are stored in this browser (IndexedDB). Export JSON to move them to another browser.</p>

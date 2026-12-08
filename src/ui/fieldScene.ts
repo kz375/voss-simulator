@@ -20,6 +20,44 @@ export function place(geo:T.BufferGeometry,mat:T.Material,to:T.Object3D,x=0,y=0,
 export function sculpt(points:number[][],segments=32) {
   return new T.LatheGeometry(points.map(([r,z])=>new T.Vector2(meters(r),meters(z))),segments)
 }
+/** Box with rounded (chamfered) edges, like molded or machined field parts. */
+function rounded(w:number,l:number,h:number,x:number,y:number,z:number,mat:T.Material,to:T.Object3D,r=3) {
+  return place(new RoundedBoxGeometry(meters(w),meters(h),meters(l),3,meters(Math.min(r,w/3,l/3,h/3))),mat,to,x,y,z)
+}
+let decalCache: T.Material | undefined
+/** Small molded VEX mark used on field elements. */
+function decal() {
+  if(decalCache)return decalCache
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256
+  const c=canvas.getContext('2d')!
+  c.fillStyle='#1f2226';c.beginPath();c.roundRect(8,8,496,240,36);c.fill()
+  c.strokeStyle='#d8dadc';c.lineWidth=8;c.beginPath();c.roundRect(24,24,464,208,24);c.stroke()
+  c.fillStyle='#eceef0';c.font='italic 700 120px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('VEX',256,132)
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=16
+  decalCache=new T.MeshStandardMaterial({map,roughness:.5,metalness:.05,polygonOffset:true,polygonOffsetFactor:-2})
+  return decalCache
+}
+function label(width:number,x:number,y:number,z:number,facing:number,to:T.Object3D){
+  const mesh=place(new T.PlaneGeometry(meters(width),meters(width/2)),decal(),to,x,y,z)
+  mesh.rotation.y=facing;mesh.castShadow=false
+  return mesh
+}
+/** Soft studio cove around the field: the floor curves up into a dim backdrop, so there is no visible horizon. */
+function backdrop() {
+  const canvas=document.createElement('canvas');canvas.width=8;canvas.height=1024
+  const c=canvas.getContext('2d')!
+  const fade=c.createLinearGradient(0,1024,0,0)
+  fade.addColorStop(0,'#1a212b');fade.addColorStop(.18,'#1e2530');fade.addColorStop(.45,'#171d26');fade.addColorStop(1,'#0c1016')
+  c.fillStyle=fade;c.fillRect(0,0,8,1024)
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+  const profile:[number,number][]=[[7.6,-.06],[10.5,-.06]]
+  for(let i=1;i<=12;i++){const a=i/12*Math.PI/2;profile.push([10.5+2.5*Math.sin(a),-.06+2.5*(1-Math.cos(a))])}
+  profile.push([13,9])
+  const geometry=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),96)
+  const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({map,side:T.DoubleSide,toneMapped:false}))
+  mesh.castShadow=mesh.receiveShadow=false
+  return mesh
+}
 function cylinder(r1:number,r2:number,h:number,mat:T.Material,to:T.Object3D,x=0,y=0,z=0,sides=24) {
   return place(new T.CylinderGeometry(meters(r1),meters(r2),meters(h),sides),mat,to,x,y,z)
 }
@@ -77,7 +115,7 @@ export function compact(group:T.Group) {
   return result
 }
 function foamTextures() {
-  const size=2048
+  const size=4096
   const canvas=document.createElement('canvas')
   const relief=document.createElement('canvas')
   canvas.width=canvas.height=relief.width=relief.height=size
@@ -131,44 +169,48 @@ function foamTextures() {
   return {map,bumpMap}
 }
 function studioSurface() {
-  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=768
+  const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=1536
   const c=canvas.getContext('2d')!
+  c.scale(2,2)
   const halo=c.createRadialGradient(384,370,50,384,370,383)
-  halo.addColorStop(0,'#676e78');halo.addColorStop(.42,'#4a505a');halo.addColorStop(.8,'#282e39');halo.addColorStop(1,'#171e28')
+  halo.addColorStop(0,'#676e78');halo.addColorStop(.42,'#4a505a');halo.addColorStop(.8,'#282e39');halo.addColorStop(1,'#1a212b')
   c.fillStyle=halo;c.fillRect(0,0,768,768)
   const texture=new T.CanvasTexture(canvas)
-  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4
+  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=16
   return texture
 }
 export function contactTexture() {
-  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256
   const c=canvas.getContext('2d')!
+  c.scale(2,2)
   const shade=c.createRadialGradient(64,64,9,64,64,63)
   shade.addColorStop(0,'rgba(12,16,22,.88)');shade.addColorStop(.48,'rgba(12,16,22,.36)');shade.addColorStop(1,'rgba(12,16,22,0)')
   c.fillStyle=shade;c.fillRect(0,0,128,128)
   return new T.CanvasTexture(canvas)
 }
 function brushedTexture(){
-  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256
-  const c=canvas.getContext('2d')!,pixels=c.createImageData(256,256)
+  const size=512
+  const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size
+  const c=canvas.getContext('2d')!,pixels=c.createImageData(size,size)
   let state=971112
-  for(let y=0;y<256;y++){
+  for(let y=0;y<size;y++){
     state=(Math.imul(state,1103515245)+12345)>>>0
     const v=132+((state>>>23)&31)
-    for(let x=0;x<256;x++){
-      const i=(y*256+x)*4
+    for(let x=0;x<size;x++){
+      const i=(y*size+x)*4
       pixels.data[i]=v;pixels.data[i+1]=v;pixels.data[i+2]=v;pixels.data[i+3]=255
     }
   }
   c.putImageData(pixels,0,0)
   const texture=new T.CanvasTexture(canvas)
   texture.wrapS=texture.wrapT=T.RepeatWrapping
-  texture.repeat.set(1,9);texture.anisotropy=12
+  texture.repeat.set(1,9);texture.anisotropy=16
   return texture
 }
 function checkerTexture() {
-  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=24
+  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=48
   const c=canvas.getContext('2d')!
+  c.scale(2,2)
   c.fillStyle='#ebedf1';c.fillRect(0,0,1024,24);c.fillStyle='#282a2d'
   for(let i=0;i<64;i++)c.fillRect(i*16,i%2*12,16,12)
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=16
@@ -286,8 +328,9 @@ export function buildField(){
   ])) as Record<Color,T.MeshPhysicalMaterial>
   const distant=new T.MeshBasicMaterial({color:0x252b35,toneMapped:false})
   const frameFloor=new T.MeshBasicMaterial({map:studioSurface(),toneMapped:false})
-  const background=place(new T.PlaneGeometry(300,300).rotateX(-Math.PI/2),distant,stage,0,0,-58)
-  background.castShadow=false
+  const background=place(new T.PlaneGeometry(300,300).rotateX(-Math.PI/2),distant,stage,0,0,-80)
+  background.castShadow=false;background.receiveShadow=false
+  stage.add(backdrop())
   const pad=place(new T.PlaneGeometry(16,16).rotateX(-Math.PI/2),frameFloor,stage,0,0,-36)
   pad.castShadow=false
   const tile=new T.MeshStandardMaterial({color:0xced1d5,roughness:.94,...foamTextures(),bumpScale:.0022})
@@ -297,7 +340,9 @@ export function buildField(){
   const footprint=new T.MeshBasicMaterial({map:contactTexture(),transparent:true,opacity:.71,depthWrite:false,toneMapped:false})
   const fieldContact=place(new T.PlaneGeometry(6.7,6.7).rotateX(-Math.PI/2),footprint,stage,0,0,-35)
   fieldContact.castShadow=false
-  const clear=new T.MeshPhysicalMaterial({color:0xaeb6bd,transparent:true,opacity:.18,metalness:.035,roughness:.22,clearcoat:.45,clearcoatRoughness:.20,depthWrite:false,side:T.DoubleSide})
+  // Polycarbonate wall panels: nearly clear, glossy, slightly blue at grazing angles.
+  const clear=new T.MeshPhysicalMaterial({color:0xb9c3cc,transparent:true,opacity:.2,metalness:0,roughness:.08,clearcoat:1,clearcoatRoughness:.06,ior:1.58,specularIntensity:1,depthWrite:false,side:T.DoubleSide})
+  const panelEdge=new T.MeshPhysicalMaterial({color:0xcfd8e0,transparent:true,opacity:.55,roughness:.15,clearcoat:.8,depthWrite:false})
   const check=new T.MeshStandardMaterial({map:checkerTexture(),roughness:.74,side:T.DoubleSide})
   const h=halfField,w=wall.thickness,rail=wall.height
   for(const side of [-1,1])for(const horizontal of [false,true]){
@@ -312,6 +357,18 @@ export function buildField(){
     const z=rail/2
     const transparent=block(horizontal?span-26:4,horizontal?4:span-26,rail-60,x,y,z,clear,perimeter)
     transparent.castShadow=false
+    // Cut edges of the panel catch the light.
+    for(const ez of [31,rail-29]){
+      const rim=block(horizontal?span-26:5,horizontal?5:span-26,1.2,x,y,ez,panelEdge,perimeter);rim.castShadow=false
+    }
+    // Retaining screws along the top and bottom rails between the posts.
+    for(let at=-h+150;at<h;at+=305){
+      if(tileEdges.some(edge=>Math.abs(edge-at)<40))continue
+      for(const bz of [22,rail-22]){
+        const sx=horizontal?at:side*(h+w+1.8),sy=horizontal?side*(h+w+1.8):at
+        const screw=cylinder(2.6,2.9,2.2,blackBolt,perimeter,sx,sy,bz,10);screw.rotation[horizontal?'x':'z']=Math.PI/2
+      }
+    }
     const panel=place(new T.PlaneGeometry(meters(2*h),meters(27)),check,perimeter,
       horizontal?0:side*(h+6),horizontal?side*(h+6):0,rail-33)
     panel.rotation.y=horizontal?0:Math.PI/2
@@ -350,23 +407,26 @@ export function buildField(){
   }
   for(const t of toggles){
     const horizontal=t.angle===0, extent=t.length/2, location=t.y===-h?colored.red:gold
-    block(horizontal?t.length:34,horizontal?34:t.length,27,t.x,t.y,rail+31,location,pieces)
-    block(horizontal?t.length:21,horizontal?21:t.length,7,t.x,t.y,rail+45,gold,pieces)
+    rounded(horizontal?t.length:34,horizontal?34:t.length,27,t.x,t.y,rail+31,location,pieces,4)
+    rounded(horizontal?t.length:21,horizontal?21:t.length,7,t.x,t.y,rail+45,gold,pieces,2.5)
+    const out=Math.sign(t.y||t.x)||1
+    label(40,horizontal?t.x:t.x-out*17.4,horizontal?t.y-out*17.4:t.y,rail+31,horizontal?(out>0?0:Math.PI):(out>0?-Math.PI/2:Math.PI/2),pieces)
     for(const sign of [-1,1]) {
       const x=horizontal?t.x+sign*(extent-16):t.x,y=horizontal?t.y:t.y+sign*(extent-16)
-      block(54,54,23,x,y,rail+8,black,pieces);block(29,29,41,x,y,rail+19,black,pieces)
+      rounded(54,54,23,x,y,rail+8,black,pieces,4);rounded(29,29,41,x,y,rail+19,black,pieces,3)
       cylinder(12,12,17,alloy,pieces,x,y,rail+28,12).rotation[horizontal?'z':'x']=Math.PI/2
     }
   }
   for(const l of loaders){
     const mat=colored[l.color], x=l.x-l.side*27
     for(const dy of [-43,43]){
-      block(30,14,245,x,l.y+dy,rail-98,black,pieces)
-      block(53,17,39,x,l.y+dy,rail+38,mat,pieces)
+      rounded(30,14,245,x,l.y+dy,rail-98,black,pieces,2.5)
+      rounded(53,17,39,x,l.y+dy,rail+38,mat,pieces,3.5)
     }
-    block(75,108,17,x,l.y,rail+60,mat,pieces)
+    rounded(75,108,17,x,l.y,rail+60,mat,pieces,4)
+    label(28,x-l.side*38.6,l.y,rail+60,l.side>0?-Math.PI/2:Math.PI/2,pieces)
     place(sculpt([[43,rail+59],[45,rail+63],[44,rail+72],[38,rail+72],[37,rail+66]],24),mat,pieces,x-l.side*20,l.y)
-    block(53,102,29,x,l.y,rail-217,mat,pieces)
+    rounded(53,102,29,x,l.y,rail-217,mat,pieces,4)
   }
   const layout=compact(field), barriers=compact(perimeter), fixtures=compact(pieces)
   stage.add(layout,barriers,fixtures)

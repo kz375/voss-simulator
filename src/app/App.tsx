@@ -1,6 +1,6 @@
 import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUp, Box, Braces, Cable, ChevronDown, CircleHelp, CodeXml, Crosshair, Cpu, Flag, FolderOpen,
-  Gauge, Layers3, Maximize, Navigation, Pause, Play, RotateCcw, RotateCw, Save, Settings2, SkipForward, Sparkles, Square, X, ZoomIn, ZoomOut,
+  Gauge, Layers3, Maximize, Navigation, Pause, Play, RotateCcw, RotateCw, Save, Settings2, SkipForward, Square, X, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import { collisionSeverity } from '../core/collision'
 import { motors, v32 } from '../core/model'
@@ -75,7 +75,7 @@ export default function App(){
         </div>
         <section className="scene" style={{height:s.sceneSize}} aria-label="3D view">
           <Viewport options={s.sceneOptions} frame={s.sceneFrame} openingPreload={s.openingPreload} frames={s.pickingStart?emptyFrames:s.frames} overlay={s.pickingStart?undefined:s.overlay}
-            realPath={s.pickingStart?undefined:s.realOverlay} view={s.view} mapRotation={s.mapRotation} layers={s.layers} plan={s.ideal} quality={s.quality} cad={s.cad}
+            realPath={s.pickingStart?undefined:s.realOverlay} view={s.view} mapRotation={s.mapRotation} layers={s.layers} plan={s.ideal} cad={s.cad}
             collision={s.pickingStart?undefined:s.selectedCollision} cameraCommand={s.cameraCommand} pickingStart={s.pickingStart} startHeading={options.start.heading}
             onPickStart={s.pickStart} onStart={s.setAnchor} onMeasure={(mm,deg)=>s.setMeasure(f2(mm,1)+' mm · '+f2(deg,1)+'°')}/>
           <div className="scene-top"><div className="view-tabs">{(Object.keys(viewIcons) as View[]).map(k=>{const Glyph=viewIcons[k];return <button className={s.view===k?'active':''} key={k} aria-pressed={s.view===k} onClick={()=>{if(k!=='top')s.setPickingStart(undefined);s.setView(k)}}><Glyph size={14}/>{viewLabels[k]}</button>})}</div>
@@ -87,7 +87,6 @@ export default function App(){
             <ToolButton icon={ZoomIn} title="Zoom in" onClick={()=>s.camera('in')}/>
             <ToolButton icon={ZoomOut} title="Zoom out" onClick={()=>s.camera('out')}/>
             <ToolButton icon={Crosshair} title="Reset camera" onClick={()=>{if(s.view==='top')s.setMapRotation(0);s.camera('fit')}}/>
-            <ToolButton icon={Sparkles} title="High quality (ambient occlusion)" active={s.quality==='high'} onClick={()=>s.setQuality(q=>q==='high'?'medium':'high')}/>
             {s.view==='top'&&<>
               <div className="camera-divider"/>
               <ToolButton icon={RotateCcw} title="Rotate map 90° left" onClick={()=>s.setMapRotation(a=>wrapDegrees(a-90))}/>

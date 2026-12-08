@@ -22,7 +22,8 @@ export type Cad = { url: string; scale: number; yaw: number; height: number }
 const m = (n: number) => n / 1000
 const vec = (x: number, y: number, z: number) => new T.Vector3(m(x), m(z), -m(y))
 const settleDelay = 330
-const inspectionPixelBudget = 4_800_000
+// Still frames are supersampled 2× per axis, up to this many pixels.
+const inspectionPixelBudget = 14_000_000
 const fieldExtent = m(halfField + wall.thickness + 8)
 const fieldCorners = [-fieldExtent,fieldExtent].flatMap(x =>
   [-fieldExtent,fieldExtent].flatMap(z => [new T.Vector3(x,-.023,z),new T.Vector3(x,.34,z)]))
@@ -85,7 +86,7 @@ function makeLine(p:Pose[],color:number,dashed=false,z=8,width=1.9,alpha=1) {
   return route
 }
 type Props = {
-  options: Options; frame?: Frame; frames: Frame[]; overlay?: Frame[]; realPath?: Pose[]; view: View; layers: Layers; quality: Quality; cameraCommand?: {type:'in'|'out'|'fit';serial:number};
+  options: Options; frame?: Frame; frames: Frame[]; overlay?: Frame[]; realPath?: Pose[]; view: View; layers: Layers; cameraCommand?: {type:'in'|'out'|'fit';serial:number};
   cad?: Cad; collision?: Collision; onStart?: (p: Pose) => void; onMeasure?: (mm: number, deg: number) => void;
   mapRotation: number; pickingStart?: StartPicker; startHeading?: number; onPickStart?: (p: Pose) => void; openingPreload?: Piece; plan?: {path:Pose[];ends:Pose[]};
 }
@@ -121,7 +122,8 @@ export default function Viewport(props: Props) {
     const topView=new T.OrthographicCamera(-2.25,2.25,2.25,-2.25,.03,90)
     let camera:T.PerspectiveCamera|T.OrthographicCamera=perspective
     const controls=new OrbitControls<T.PerspectiveCamera | T.OrthographicCamera>(camera,renderer.domElement)
-    let ambient:ReturnType<typeof import('./ambientPass').createAmbientPass>,ambientRequested=false
+    let ambient:ReturnType<typeof import('./ambientPass').createAmbientPass>
+    let interactive:ReturnType<typeof import('./ambientPass').createInteractivePass>,interactiveSize=''
     let renderRevision=0,lastSignature='',lastSignatureChange=0
     let inspectionRendered=false,ambientRendered=false
     let viewportWidth=0,viewportHeight=0,ambientSize=''
@@ -140,7 +142,7 @@ export default function Viewport(props: Props) {
     const back = new T.DirectionalLight(0xf2f6ff,.92);back.position.set(4,4.5,-3);scene.add(back)
     const environment=new RoomEnvironment()
     const generator=new T.PMREMGenerator(renderer)
-    const lighting=generator.fromScene(environment,.04,.1,25,{size:512})
+    const lighting=generator.fromScene(environment,.04,.1,25,{size:1024})
     scene.environment=lighting.texture;scene.environmentIntensity=.66
     environment.dispose();generator.dispose()
     const {field,perimeter,placeables}=buildField(); scene.add(field)
@@ -156,17 +158,26 @@ export default function Viewport(props: Props) {
     scene.add(robot.robot,contact)
     let lastCommand=0
     let lastMapRotation: number | undefined
-    let lastProfile: Profile = live.current.options.profile, lastView: View | undefined, lastQuality: string | undefined
+    let lastProfile: Profile = live.current.options.profile, lastView: View | undefined
+    // Always the highest quality: 8K shadow map where the GPU allows it, ambient occlusion on still frames, SMAA while moving.
+    const shadowSize=renderer.capabilities.maxTextureSize>=16384?8192:Math.min(4096,renderer.capabilities.maxTextureSize)
+    light.shadow.mapSize.set(shadowSize,shadowSize)
+    light.shadow.radius=3.25
+    import('./ambientPass').then(({createAmbientPass,createInteractivePass})=>{
+      if(disposed)return
+      ambient=createAmbientPass(renderer,scene,perspective)
+      interactive=createInteractivePass(renderer,scene)
+      renderRevision++
+    }).catch(()=>setError('Post-processing failed to load; using standard rendering.'))
     let lastCad = '', lastCadTransform = '', cadMesh: T.Group | undefined, disposed=false
     let lastLayers = '', lastOrigin = '', lastLength = -1, lastFirst: Frame | undefined, lastOverlay: Frame[] | undefined, lastReal: Pose[] | undefined, lastLayout = ''
     let lastPlan: Props['plan']
     const objects=pieceInstances();scene.add(objects.group)
     let priorPieces: Piece[] | undefined
     let shadowState=''
-    const calculateRatio = (quality:Props['quality'],inspection:boolean) => {
-      const dpr = window.devicePixelRatio
-      const native = quality==='low'?Math.min(dpr,1):dpr
-      const factor = inspection ? quality==='high'?1.5:1.25 : 1
+    const calculateRatio = (inspection:boolean) => {
+      const native = window.devicePixelRatio
+      const factor = inspection ? 2 : 1
       const fit = Math.min(renderer.capabilities.maxTextureSize/viewportWidth,
         renderer.capabilities.maxTextureSize/viewportHeight)
       const budget = Math.sqrt(inspectionPixelBudget/(viewportWidth*viewportHeight))
@@ -239,7 +250,7 @@ export default function Viewport(props: Props) {
     let prevLimit=performance.now(), fpsFrames=0, id=0
     const render=(now:number)=>{
       id=requestAnimationFrame(render)
-      const {options,view,frame,frames,overlay,realPath,layers,quality,cad,cameraCommand,collision,mapRotation,pickingStart,previewPieces,plan}=live.current
+      const {options,view,frame,frames,overlay,realPath,layers,cad,cameraCommand,collision,mapRotation,pickingStart,previewPieces,plan}=live.current
       if(!viewportWidth||!viewportHeight)return
       if(element.dataset.nativePixelRatio!==String(window.devicePixelRatio))resize()
       const p=frame?.pose ?? options.start
@@ -265,24 +276,6 @@ export default function Viewport(props: Props) {
         const transform=[cad.scale,cad.yaw,cad.height].join(',')
         if(transform!==lastCadTransform) {
           cadMesh.scale.setScalar(cad.scale); cadMesh.rotation.y=-cad.yaw*DEG; cadMesh.position.y=m(cad.height); lastCadTransform=transform
-        }
-      }
-      if(lastQuality!==quality){
-        renderer.shadowMap.enabled=quality!=='low'
-        const shadowSize=Math.min(quality==='high'?4096:2048,renderer.capabilities.maxTextureSize)
-        if(quality!=='low'&&light.shadow.mapSize.width!==shadowSize){
-          light.shadow.map?.dispose()
-          light.shadow.map=null
-          light.shadow.mapSize.set(shadowSize,shadowSize)
-        }
-        light.shadow.radius=quality==='high'?3.25:2.1
-        renderer.shadowMap.needsUpdate=true
-        lastQuality=quality;renderRevision++
-        if(quality==='high'&&!ambientRequested){
-          ambientRequested=true
-          import('./ambientPass').then(({createAmbientPass})=>{
-            if(!disposed){ambient=createAmbientPass(renderer,scene,perspective);renderRevision++}
-          }).catch(()=>setError('Ambient occlusion failed to load; using standard rendering.'))
         }
       }
       if(cameraCommand && cameraCommand.serial!==lastCommand){
@@ -348,6 +341,11 @@ export default function Viewport(props: Props) {
         const a=robot.wheels[i*2],b=robot.wheels[i*2+1]
         robot.supportWheels[i].rotation.x=(a.rotation.x+b.rotation.x)/2
       }
+      // Idler gears turn with their side's wheels, alternating direction along the train.
+      for (const {gear,side,sign} of robot.gears) {
+        const a=robot.wheels[side<0?0:2],b=robot.wheels[side<0?1:3]
+        gear.rotation.x=sign*(a.rotation.x+b.rotation.x)/2
+      }
       const feed=(frame?.motors.Motor3?.turns??0)*Math.PI*2
       for (const {wheel,side} of robot.intake) wheel.rotation.y=side*feed
       const layerKey=JSON.stringify(layers), originKey=JSON.stringify(options.start)
@@ -383,7 +381,7 @@ export default function Viewport(props: Props) {
       grid.visible=layers.grid
       const fieldContacts=String(perimeter.visible)
       if(element.dataset.fieldContacts!==fieldContacts)element.dataset.fieldContacts=fieldContacts
-      const poseKey=[p.x,p.y,p.heading,frame?.lift,quality,options.profile.lengthMm,options.profile.widthMm,contactField,layers.objects,cad?.url,lastCadTransform].join('|')
+      const poseKey=[p.x,p.y,p.heading,frame?.lift,options.profile.lengthMm,options.profile.widthMm,contactField,layers.objects,cad?.url,lastCadTransform].join('|')
       if(poseKey!==shadowState) {
         renderer.shadowMap.needsUpdate=true;shadowState=poseKey
       }
@@ -393,13 +391,19 @@ export default function Viewport(props: Props) {
       if(changed){
         lastSignature=signature;lastSignatureChange=now
         inspectionRendered=false;ambientRendered=false
-        setRaster(calculateRatio(quality,false))
-        renderer.render(scene,camera);fpsFrames++
-        element.dataset.renderMode='interactive'
-      }else if(quality!=='low'&&!inspectionRendered&&now-lastSignatureChange>settleDelay){
-        const ratio=calculateRatio(quality,true)
+        const ratio=calculateRatio(false)
         setRaster(ratio)
-        if(ambient&&quality==='high'&&camera===perspective){
+        if(interactive){
+          const size=[viewportWidth,viewportHeight,ratio].join('/')
+          if(size!==interactiveSize){interactive.setSize(viewportWidth,viewportHeight,ratio);interactiveSize=size}
+          interactive.render(camera)
+        }else renderer.render(scene,camera)
+        fpsFrames++
+        element.dataset.renderMode='interactive'
+      }else if(!inspectionRendered&&now-lastSignatureChange>settleDelay){
+        const ratio=calculateRatio(true)
+        setRaster(ratio)
+        if(ambient&&camera===perspective){
           const size=[viewportWidth,viewportHeight,ratio].join('/')
           if(size!==ambientSize){
             ambient.setSize(viewportWidth,viewportHeight,ratio)
@@ -414,7 +418,7 @@ export default function Viewport(props: Props) {
       if(now-prevLimit>1150){
         metrics.current={fps:Math.round(fpsFrames*1000/(now-prevLimit)),draws:renderer.info.render.calls}
         const idle=now-lastSignatureChange>settleDelay
-        setRenderText(idle?(ambientRendered?'High quality · ':inspectionRendered?'Supersampled · ':'')+Number(renderer.getPixelRatio().toFixed(2))+'× pixels':metrics.current.fps+' FPS')
+        setRenderText(idle?(ambientRendered?'Ultra · ':inspectionRendered?'Supersampled · ':'')+Number(renderer.getPixelRatio().toFixed(2))+'× pixels':metrics.current.fps+' FPS')
         element.dataset.fps=String(metrics.current.fps)
         element.dataset.draws=String(metrics.current.draws)
         fpsFrames=0;prevLimit=now
@@ -426,7 +430,7 @@ export default function Viewport(props: Props) {
       renderer.domElement.removeEventListener('click',usePointer)
       renderer.domElement.removeEventListener('pointermove',previewHeading)
       renderer.domElement.removeEventListener('pointerleave',clearHeadingPreview)
-      controls.dispose();ambient?.dispose();collisionOverlay?.dispose();release(scene);light.shadow.dispose();lighting.dispose();renderer.dispose();renderer.domElement.remove()
+      controls.dispose();ambient?.dispose();interactive?.dispose();collisionOverlay?.dispose();release(scene);light.shadow.dispose();lighting.dispose();renderer.dispose();renderer.domElement.remove()
     }
   },[])
   return <div className={'viewport-canvas'+(props.pickingStart?' picking':'')} ref={mount} data-testid="viewport">

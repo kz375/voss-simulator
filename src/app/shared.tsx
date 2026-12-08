@@ -30,8 +30,6 @@ export const viewLabels: Record<View,string> = { orbit:'3D', top:'Top', follow:'
 export const viewIcons: Record<View,Icon> = { orbit:Box, top:Grid3X3, follow:Focus, drive:Gamepad2 }
 export const bottomLabels: Record<Bottom,string> = { timeline:'Timeline', telemetry:'Telemetry', tasks:'Tasks', log:'Log', collisions:'Collisions' }
 export const inspectorLabels: Record<Inspector,string> = { motors:'Motors', sensors:'Sensors', controller:'Controller' }
-export const qualityLabels: Record<Quality,string> = { low:'Low', medium:'Medium', high:'High' }
-export const legacyQuality: Record<string,Quality> = { '低':'low', '中':'medium', '高':'high', low:'low', medium:'medium', high:'high' }
 
 export const profileLabels: Record<Exclude<keyof Profile,'name'>,string> = {
   lengthMm:'Length (mm)', widthMm:'Width (mm)', massKg:'Mass (kg)', physicalTrackMm:'Track width, physical (mm)', wheelbaseMm:'Wheelbase (mm)',

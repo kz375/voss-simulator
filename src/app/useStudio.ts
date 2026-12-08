@@ -12,9 +12,9 @@ import { loadReplays, readReplay, storeGet, storePut, validateGlb } from '../cor
 import { benchResults, benchTests, type BenchResult } from '../core/testbench'
 import { timingAnalysis, type Timing } from '../core/timing'
 import { f2 } from '../ui/Telemetry'
-import type { Cad, Layers, Quality, StartPicker, View } from '../ui/Viewport'
+import type { Cad, Layers, StartPicker, View } from '../ui/Viewport'
 import {
-  gamepadMap, immutableSet, keyButtons, legacyQuality, projectName, routeShort, setText, startWorker, wrapDegrees,
+  gamepadMap, immutableSet, keyButtons, projectName, routeShort, setText, startWorker, wrapDegrees,
   type Bottom, type Inspector, type Panel, type Setup, type Source,
 } from './shared'
 
@@ -35,7 +35,7 @@ export function useStudio(){
   const [panel,setPanel]=useState<Panel>(), [bottom,setBottom]=useState<Bottom>('timeline'), [inspector,setInspector]=useState<Inspector>('motors')
   const [cameraCommand,setCameraCommand]=useState<{type:'in'|'out'|'fit';serial:number}>()
   const camera=(type:'in'|'out'|'fit')=>setCameraCommand(x=>({type,serial:(x?.serial??0)+1}))
-  const [view,setView]=useState<View>('orbit'), [layers,setLayers]=useState<Layers>(initialLayers), [quality,setQuality]=useState<Quality>('medium')
+  const [view,setView]=useState<View>('orbit'), [layers,setLayers]=useState<Layers>(initialLayers)
   const [pickingStart,setPickingStart]=useState<StartPicker>()
   const [mapRotation,setMapRotation]=useState(0)
   const [speed,setSpeed]=useState(1), [shown,setShown]=useState<Frame>(), [frames,setFrames]=useState<Frame[]>([]), [result,setResult]=useState<Replay>()
@@ -109,7 +109,7 @@ export function useStudio(){
         settings.start.x===origin.x&&settings.start.y===origin.y&&settings.start.heading===origin.heading
       const {start,layout}=legacyDefault?workspaceDefaults:settings
       setOptions(o=>({...o,profile,start,layout}))
-      if(settings.quality&&legacyQuality[settings.quality])setQuality(legacyQuality[settings.quality])
+      // settings.quality from older versions is ignored: the view always renders at the highest quality.
       if(typeof settings.speed==='number'&&[.25,.5,1,2,4].includes(settings.speed))setSpeed(settings.speed)
       if(settings.sceneSize&&settings.sceneSize>=310&&settings.sceneSize<=820)setSceneSize(settings.sceneSize)
       if(typeof settings.hideInspector==='boolean')setHideInspector(settings.hideInspector)
@@ -265,7 +265,7 @@ export function useStudio(){
     try {
       const validated=validateProfile(profile)
       setToast('Saving settings')
-      await storePut<Setup>('setup',{version:SIM_VERSION,profile:validated,start:options.start,layout:options.layout,quality,speed,sceneSize,hideInspector,mapRotation})
+      await storePut<Setup>('setup',{version:SIM_VERSION,profile:validated,start:options.start,layout:options.layout,speed,sceneSize,hideInspector,mapRotation})
       setToast('Settings saved in this browser')
     }catch(e){setToast('');setError(setText(e))}
   }
@@ -465,7 +465,7 @@ export function useStudio(){
 
   return {
     source,setSource,baseline,other,options,setOptions,phase,setPhase,panel,setPanel,bottom,setBottom,inspector,setInspector,
-    cameraCommand,camera,view,setView,layers,setLayers,quality,setQuality,pickingStart,setPickingStart,mapRotation,setMapRotation,
+    cameraCommand,camera,view,setView,layers,setLayers,pickingStart,setPickingStart,mapRotation,setMapRotation,
     speed,setSpeed,shown,frames,result,selectedCollision,setSelectedCollision,activeStep,toast,setToast,error,setError,
     breakpoints,breakText,setBreakText,overlay,setOverlay,selectedTab,setSelectedTab,showLayers,setShowLayers,focus,setFocus,
     hideInspector,setHideInspector,sceneSize,setSceneSize,measure,setMeasure,cad,setCad,library,batchRows,batchCount,setBatchCount,batchWorking,setBatchWorking,
