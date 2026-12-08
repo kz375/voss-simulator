@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { parseBlocks } from '../src/core/blocks'
 import { competitionStackCheckStart, localToField } from '../src/core/model'
-import { parseRealLines, parseViewerRuns } from '../src/core/realrun'
-import { activeRealStep, buildRealReplay, frameLookup, mechanismTrack, samplePose } from '../src/core/realReplay'
+import { parseRealLines, parseViewerRuns, readSavedReal, realKey, rememberRun } from '../src/core/realrun'
+import { activeRealStep, alignedTime, buildRealReplay, frameLookup, mechanismTrack, samplePose, stepAlignment } from '../src/core/realReplay'
 import { defaults, headless, type Options } from '../src/core/simulation'
 
 const program = parseBlocks(new Uint8Array(readFileSync('public/reference/v36.v5blocks')), 'Override V36')
@@ -97,3 +97,38 @@ test('With field objects on, the replayed robot pushes and picks up objects in p
   const recorded = localToField({ x: real.odo.at(-1)!.x, y: real.odo.at(-1)!.y, heading: real.odo.at(-1)!.yaw }, physics.start)
   expect(Math.hypot(last.pose.x - recorded.x, last.pose.y - recorded.y)).toBeLessThan(120)
 }, 120000)
+
+test('The ghost is aligned by step: a slower real robot still lines up with the simulation step by step', async () => {
+  const p = await program
+  const sim = await headless(p, kin)
+  // The same run, 25 % slower in every step.
+  const slow = sim.console!.map(c => c.text.replace(/^#O,(\d+)/, (_, t) => '#O,' + Math.round(+t * 1.25))
+    .replace(/^(#S,\d+,\d+,\w+,)(\d+),(\d+)/, (_, head, a, b) => head + Math.round(+a * 1.25) + ',' + Math.round(+b * 1.25)))
+  const real = parseRealLines(slow, 'slow robot')
+  const replay = await buildRealReplay({ real, options: kin, program: { name: p.name, hash: p.hash, motors: p.motors }, objects: false, sim })
+  const anchors = replay.real.align!
+  expect(anchors.length).toBeGreaterThan(5)
+  for (const [r, s] of anchors) expect(Math.abs(s - r / 1.25)).toBeLessThan(0.03)
+  expect(alignedTime(anchors, 5)).toBeCloseTo(4, 1)
+  // Aligned, the ghost stays with the robot; compared at the same clock time it would drift far ahead.
+  const gaps = replay.frames.filter(f => f.time > 1 && f.time < real.steps.at(-1)!.end).map(f => f.gap!)
+  expect(Math.max(...gaps)).toBeLessThan(80)
+  const at = frameLookup(sim.frames), t = 6
+  const unaligned = Math.hypot(at(t)!.pose.x - frameLookup(replay.frames)(t)!.pose.x, at(t)!.pose.y - frameLookup(replay.frames)(t)!.pose.y)
+  expect(unaligned).toBeGreaterThan(150)
+  expect(stepAlignment([])).toEqual([[0, 0]])
+})
+
+test('Runs opened from the Auto Viewer are kept once each, newest first', async () => {
+  const { real } = await fakeRealRun()
+  const a = { ...real, viewerId: 'a1', name: 'A' }, b = { ...real, viewerId: 'b2', name: 'B' }
+  let list = rememberRun([], a, new Date(1))
+  list = rememberRun(list, b, new Date(2))
+  list = rememberRun(list, { ...a, name: 'A again' }, new Date(3))
+  expect(list.map(x => x.name)).toEqual(['A again', 'B'])
+  expect(realKey(a)).toBe('vav:a1')
+  // Without an Auto Viewer id, the same records give the same key.
+  expect(realKey({ ...real })).toBe(realKey({ ...real, name: 'other name' }))
+  expect(readSavedReal(JSON.parse(JSON.stringify(list))).length).toBe(2)
+  expect(readSavedReal([{ key: 'x', name: 'bad', run: { steps: [{}], odo: [] } }, 'junk'])).toEqual([])
+})

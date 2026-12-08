@@ -1,8 +1,5 @@
 import type { ReactNode } from 'react'
-import {
-  Box, ChartNoAxesCombined, ClipboardList, Cpu, FileUp, Flag, FlaskConical, Focus, Gamepad2, GitCompareArrows,
-  Grid3X3, History, ListChecks, Ruler, SlidersHorizontal, Timer, Wrench,
-} from 'lucide-react'
+import { Box, ChartNoAxesCombined, Focus, Gamepad2, Grid3X3, Ruler, SlidersHorizontal } from 'lucide-react'
 import type { Program } from '../core/blocks'
 import type { Layout } from '../core/field'
 import type { Pose, Profile } from '../core/model'
@@ -21,11 +18,16 @@ export const labels: Record<Panel,string> = {
   replays:'Replays', compare:'Version compare', batch:'Batch test', rules:'Override rules', settings:'Settings', help:'Help',
 }
 export type Icon = typeof Box
-export const nav: {section:string; links:{p?:Panel;label?:string;icon:Icon}[]}[] = [
-  {section:'Project',links:[{label:'Workspace',icon:Grid3X3},{p:'robot',icon:Box},{p:'field',icon:Flag},{p:'auto',icon:ClipboardList},{p:'import',icon:FileUp}]},
-  {section:'Tuning',links:[{p:'tune',icon:SlidersHorizontal},{p:'sweep',icon:Wrench},{p:'bench',icon:ListChecks},{p:'calibrate',icon:FlaskConical},{p:'driver',icon:Gamepad2},{p:'brain',icon:Cpu}]},
-  {section:'Analysis',links:[{p:'real',icon:Ruler},{p:'timing',icon:Timer},{p:'replays',icon:History},{p:'compare',icon:GitCompareArrows},{p:'batch',icon:ChartNoAxesCombined}]},
+/** The sidebar: five sections. A section with several tools opens them as tabs in one window. */
+export type GroupId = 'workspace'|'setup'|'runs'|'tuning'|'analysis'
+export const groups: {id:GroupId; label:string; icon:Icon; panels:Panel[]}[] = [
+  {id:'workspace',label:'Workspace',icon:Grid3X3,panels:[]},
+  {id:'setup',label:'Setup',icon:Box,panels:['robot','field','auto','import']},
+  {id:'runs',label:'Real & replays',icon:Ruler,panels:['real','replays']},
+  {id:'tuning',label:'Tuning',icon:SlidersHorizontal,panels:['tune','sweep','bench','calibrate','driver','brain']},
+  {id:'analysis',label:'Analysis',icon:ChartNoAxesCombined,panels:['timing','compare','batch']},
 ]
+export const groupOf = (panel?: Panel) => panel ? groups.find(g => g.panels.includes(panel)) : undefined
 export const viewLabels: Record<View,string> = { orbit:'3D', top:'Top', follow:'Follow', drive:'Driver' }
 export const viewIcons: Record<View,Icon> = { orbit:Box, top:Grid3X3, follow:Focus, drive:Gamepad2 }
 export const bottomLabels: Record<Bottom,string> = { timeline:'Timeline', telemetry:'Telemetry', tasks:'Tasks', log:'Log', collisions:'Collisions' }

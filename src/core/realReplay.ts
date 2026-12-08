@@ -20,6 +20,8 @@ export type RealInfo = {
   /** The simulated run it is compared with, if any. */
   sim?: { frames: Frame[]; program: string }
   pairs?: StepPair[]
+  /** Real time → simulated time anchors: the ghost is shown aligned by step (see stepAlignment). */
+  align?: [number, number][]
 }
 export type RealReplay = Replay & { real: RealInfo }
 export const isRealReplay = (r: Replay | undefined): r is RealReplay => Boolean(r && (r as RealReplay).real)
@@ -96,6 +98,8 @@ export async function buildRealReplay({ real, options, program, objects, sim }: 
     hardware.groundDistanceMm = 0
     const frames: Frame[] = []
     const ghostAt = sim ? frameLookup(sim.frames) : undefined
+    const pairs = sim ? compareRuns(real, simAsReal(sim)).pairs : undefined
+    const align = pairs ? stepAlignment(pairs) : undefined
     let lastPose: Pose = hardware.pose
     const ticks = Math.round(duration / DT)
     for (let i = 0; i <= ticks; i++) {
@@ -112,7 +116,7 @@ export async function buildRealReplay({ real, options, program, objects, sim }: 
       const headingRate = frames.length ? (field.heading - lastPose.heading) / 0.05 : 0
       lastPose = { ...field }
       const done = step && t >= step.end
-      const ghost = ghostAt?.(t)
+      const ghost = ghostAt?.(alignedTime(align, t))
       frames.push({
         time: t, pose: { ...field }, local: fieldToLocal(field, start), odom: recorded.local, distance: hardware.groundDistanceMm, speed, headingRate,
         progress: 0, step: step?.n ?? 0, lift: hardware.lift, bumper: hardware.bumper, inertia: recorded.local.heading, mode: step?.type ?? '—',
@@ -139,11 +143,41 @@ export async function buildRealReplay({ real, options, program, objects, sim }: 
       real: {
         name: real.name, steps: real.steps, objects: withObjects,
         sim: sim ? { frames: sim.frames, program: sim.program } : undefined,
-        pairs: sim ? compareRuns(real, simAsReal(sim)).pairs : undefined,
+        pairs, align,
       },
     }
     return replay
   } finally { hardware.dispose() }
+}
+
+/**
+ * Anchors that map real time to simulated time so that every paired step starts and ends together.
+ * Compared at the same clock time, a simulated step that is 0.3 s quicker leaves the ghost ahead for the rest of the run,
+ * which looks like a different path. Aligned by step, the ghost shows how each step moved; the step badges show the timing.
+ * Chassis steps (DR, TN, AR) lead; other steps only add anchors where no chassis step is running.
+ */
+export function stepAlignment(pairs: StepPair[]): [number, number][] {
+  const matched = pairs.filter(p => p.sim && p.real.type !== 'AND')
+  const lead = matched.filter(p => chassisTypes.has(p.real.type))
+  const inside = (t: number) => lead.some(p => t > p.real.start + 1e-6 && t < p.real.end - 1e-6)
+  const raw: [number, number][] = []
+  for (const p of matched) {
+    const chassis = chassisTypes.has(p.real.type)
+    for (const [r, s] of [[p.real.start, p.sim!.start], [p.real.end, p.sim!.end]] as [number, number][]) if (chassis || !inside(r)) raw.push([r, s])
+  }
+  raw.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const anchors: [number, number][] = [[0, 0]]
+  for (const a of raw) { const last = anchors.at(-1)!; if (a[0] > last[0] + 1e-6 && a[1] > last[1] + 1e-6) anchors.push(a) }
+  return anchors
+}
+/** Simulated time that corresponds to real time t (linear between anchors, constant offset after the last). */
+export function alignedTime(anchors: [number, number][] | undefined, t: number) {
+  if (!anchors?.length) return t
+  let i = 0
+  while (i + 1 < anchors.length && anchors[i + 1][0] <= t) i++
+  const [r0, s0] = anchors[i], next = anchors[i + 1]
+  if (!next || t < r0) return s0 + (t - r0)
+  return s0 + (t - r0) * (next[1] - s0) / (next[0] - r0)
 }
 
 /** Frame at time t (the last frame at or before t). */

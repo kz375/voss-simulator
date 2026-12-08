@@ -6,8 +6,8 @@ import { parseProgram } from '../core/python'
 import { halfField } from '../core/field'
 import { combos, type CalibrationResult, type SweepRow, type SweepVar } from '../core/jobs'
 import { competitionStackCheckStart, DEG, firstStackCheckStart, fitTiming, idealRoute, legacyRoute, localToField, origin, routeForSource, validateProfile, v32, type Pose, type Profile } from '../core/model'
-import { calibrationKeys, compareRuns, parseRealFile, parseRealLines, realPath, simAsReal, viewerRuns, viewerRunsKey, type CalibrationKey, type RealRun, type ViewerEntry } from '../core/realrun'
-import { buildRealReplay, frameLookup, isRealReplay } from '../core/realReplay'
+import { calibrationKeys, compareRuns, parseRealFile, parseRealLines, readSavedReal, realKey, realPath, rememberRun, simAsReal, viewerRuns, viewerRunsKey, type CalibrationKey, type RealRun, type SavedReal, type ViewerEntry } from '../core/realrun'
+import { alignedTime, buildRealReplay, frameLookup, isRealReplay } from '../core/realReplay'
 import { batchStats, defaults, DT, headless, modeLimitS, perturb, Simulation, SIM_VERSION, v32PreloadAlliance, type BatchRow, type Frame, type Options, type Replay } from '../core/simulation'
 import { loadReplays, readReplay, storeGet, storePut, validateGlb } from '../core/storage'
 import { benchResults, benchTests, type BenchResult } from '../core/testbench'
@@ -61,6 +61,13 @@ export function useStudio(){
   // Real-run replays: runs saved by the Auto Viewer, playback, the simulated ghost and field objects.
   const [viewerList,setViewerList]=useState<ViewerEntry[]>([]), [playing,setPlaying]=useState(false)
   const [showGhost,setShowGhost]=useState(true), [realObjects,setRealObjects]=useState(true), [pendingWatch,setPendingWatch]=useState(false)
+  // Real runs kept in VOSS: every run opened from the Auto Viewer is saved here to watch again later.
+  const [savedReal,setSavedReal]=useState<SavedReal[]>([])
+  const savedRef=useRef<SavedReal[]>([])
+  const storeSavedReal=(next:SavedReal[])=>{savedRef.current=next;setSavedReal(next);storePut('realRuns',next).catch(()=>setError('Could not save the run in this browser'))}
+  const rememberReal=(run:RealRun)=>storeSavedReal(rememberRun(savedRef.current,run))
+  const forgetReal=(key:string)=>storeSavedReal(savedRef.current.filter(x=>x.key!==key))
+  useEffect(()=>{storeGet<unknown>('realRuns').then(value=>{const list=readSavedReal(value);savedRef.current=list;setSavedReal(list)}).catch(()=>undefined)},[])
 
   const programFile=useRef<HTMLInputElement>(null), compareFile=useRef<HTMLInputElement>(null), replayFile=useRef<HTMLInputElement>(null), calibrationFile=useRef<HTMLInputElement>(null), cadFile=useRef<HTMLInputElement>(null), profileFile=useRef<HTMLInputElement>(null), realFile=useRef<HTMLInputElement>(null)
   const sim=useRef<Simulation | undefined>(undefined), generation=useRef(0), worker=useRef<Worker | undefined>(undefined), pressed=useRef(new Set<string>())
@@ -102,7 +109,8 @@ export function useStudio(){
   const realReplay=isRealReplay(result)&&isReplay?result:undefined
   const ghostFrames=realReplay&&showGhost?realReplay.real.sim?.frames:undefined
   const ghostAt=useMemo(()=>ghostFrames?frameLookup(ghostFrames):undefined,[ghostFrames])
-  const ghost=ghostAt&&shown?ghostAt(shown.time):undefined
+  // The ghost is aligned by step: each paired step starts and ends with the real one.
+  const ghost=ghostAt&&shown?ghostAt(alignedTime(realReplay?.real.align,shown.time)):undefined
   const refreshViewerRuns=useCallback(()=>setViewerList(viewerRuns()),[])
   const realOverlay=useMemo(()=>real&&showReal?realPath(real,activeOptions.start,localToField):undefined,[real,showReal,activeOptions.start])
   const realComparison=useMemo(()=>{
@@ -322,10 +330,12 @@ export function useStudio(){
     refreshViewerRuns()
     const onStorage=(e:StorageEvent)=>{if(e.key===viewerRunsKey)refreshViewerRuns()}
     window.addEventListener('storage',onStorage)
-    const take=(d:{type?:string;name?:unknown;lines?:unknown}|null)=>{
+    const take=(d:{type?:string;id?:unknown;name?:unknown;lines?:unknown}|null)=>{
       if(!d||d.type!=='vav-run'||!Array.isArray(d.lines))return false
       const run=parseRealLines(d.lines.map(l=>String((l as {s?:unknown})?.s??l??'')),String(d.name||'Auto Viewer run').slice(0,80))
       if(!run.steps.length){setError('The run from the Auto Viewer has no #S step records');return true}
+      if(d.id)run.viewerId=String(d.id).slice(0,80)
+      rememberReal(run)
       setRealRuns([run]);setRealIndex(0);setShowReal(true);setRealSim(undefined);setPanel('real');setPendingWatch(true)
       return true
     }
@@ -441,12 +451,12 @@ export function useStudio(){
     return headless(source!.program,{...options,mode:'diagnostic',source:'source',bench:undefined,limitS:Math.min(90,end+3),profile:validateProfile(options.profile)})
   }
   /** Play a real run back on the field, with the simulated run of the same program as a ghost. */
-  const watchReal=async(run=real)=>{
+  const watchReal=async(run=real,fresh=false)=>{
     if(!run||!source)return
     setBusy(true)
     try{
       await new Promise(r=>setTimeout(r,20))
-      let simRun=realSim
+      let simRun=fresh||realSim&&run!==real?undefined:realSim
       if(showGhost&&!source.program.issues.length&&!simRun){simRun=await simulateReal(run);setRealSim(simRun)}
       const replay=await buildRealReplay({real:run,options:{...options,profile:validateProfile(options.profile)},
         program:{name:source.program.name,hash:source.program.hash,motors:source.program.motors},objects:realObjects,sim:showGhost?simRun:undefined})
@@ -454,8 +464,14 @@ export function useStudio(){
     }catch(e){setError(setText(e))}finally{setBusy(false)}
   }
   const loadViewerRun=(entry:ViewerEntry)=>{
+    rememberReal(entry.run)
     setRealRuns([entry.run]);setRealIndex(0);setShowReal(true);setCalibration(undefined);setRealSim(undefined)
-    setToast('Loaded “'+entry.run.name+'” from the Auto Viewer')
+    setToast('Loaded “'+entry.run.name+'” from the Auto Viewer and saved it in VOSS')
+  }
+  /** Watch a run saved in VOSS. */
+  const watchSaved=(entry:SavedReal)=>{
+    setRealRuns([entry.run]);setRealIndex(0);setShowReal(true);setCalibration(undefined);setRealSim(undefined)
+    void watchReal(entry.run,true)
   }
   useEffect(()=>{
     if(!pendingWatch||!source||!real)return
@@ -572,7 +588,7 @@ export function useStudio(){
     timing,analyzeTiming,benchPick,setBenchPick,bench,runBench,
     sweepVars,setSweepVars,sweepSeeds,setSweepSeeds,sweepRows,runSweep,job,stopJobs,
     realRuns,real,realIndex,setRealIndex,showReal,setShowReal,realOverlay,realComparison,realSim,runRealSim,loadReal,
-    viewerList,refreshViewerRuns,loadViewerRun,watchReal,realReplay,ghost,showGhost,setShowGhost,realObjects,setRealObjects,playing,togglePlay,
+    viewerList,refreshViewerRuns,loadViewerRun,watchReal,savedReal,watchSaved,forgetReal,realKey,realReplay,ghost,showGhost,setShowGhost,realObjects,setRealObjects,playing,togglePlay,
     calibKeys,setCalibKeys,calibration,runCalibration,applyCalibration,calibrationKeys,
   }
 }

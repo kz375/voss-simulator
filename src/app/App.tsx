@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUp, Box, Braces, Cable, ChevronDown, CircleHelp, CodeXml, Crosshair, Cpu, Flag, FolderOpen,
   Gauge, Layers3, Maximize, Navigation, Pause, Play, RotateCcw, RotateCw, Save, Settings2, SkipForward, Square, X, ZoomIn, ZoomOut,
@@ -11,8 +12,8 @@ import { Chart, f2, Logs } from '../ui/Telemetry'
 import Viewport, { type View } from '../ui/Viewport'
 import { PanelBody } from './panels'
 import {
-  bottomLabels, emptyFrames, inspectorLabels, labels, Metric, nav, openInViewer, telemetryText, ToolButton, viewIcons, viewLabels, wrapDegrees,
-  type Bottom, type Inspector,
+  bottomLabels, emptyFrames, inspectorLabels, groupOf, groups, labels, Metric, openInViewer, telemetryText, ToolButton, viewIcons, viewLabels, wrapDegrees,
+  type Bottom, type GroupId, type Inspector, type Panel,
 } from './shared'
 import { useStudio } from './useStudio'
 
@@ -20,6 +21,10 @@ const layerNames = { planned:'Planned route', actual:'Physical path', odom:'Odom
 
 export default function App(){
   const s = useStudio()
+  // Each section reopens on the tab used last.
+  const lastTab = useRef<Partial<Record<GroupId,Panel>>>({})
+  const openGroup = groupOf(s.panel)
+  if (openGroup && s.panel) lastTab.current[openGroup.id] = s.panel
   const { options, phase, running, isReplay, data, activeOptions, result, collisions, logs } = s
   return <div className={'studio'+(s.focus?' focus-mode':'')+(s.hideInspector?' no-inspector':'')}>
     <input ref={s.programFile} type="file" accept=".v5blocks,.py" className="hidden" onChange={e=>s.importProgram(e)}/>
@@ -65,8 +70,12 @@ export default function App(){
     <div className="workbody">
       <aside className="sidebar">
         <div className="project-card"><div className="project-icon"><Cpu size={18}/></div><div><strong>{s.programHeading}</strong><small>VEX V5RC · 2026–27</small></div></div>
-        {nav.map(group=><section className="nav-group" key={group.section}><div className="nav-heading">{group.section}</div>{group.links.map(({p,icon:Glyph,label})=>
-          <button key={p??'main'} className={(!s.panel&&!p)||s.panel===p&&p?'selected':''} aria-label={label??labels[p!]} onClick={()=>{s.setPickingStart(undefined);s.setPanel(p)}}><Glyph size={16}/><span>{label??labels[p!]}</span>{p==='replays'&&s.library.length>0&&<small>{s.library.length}</small>}{p==='real'&&s.realRuns.length>0&&<small>{s.realRuns.length}</small>}</button>)}</section>)}
+        <nav className="nav-group" aria-label="Sections">{groups.map(({id,label,icon:Glyph,panels})=>{
+          const selected=id==='workspace'?!s.panel:groupOf(s.panel)?.id===id
+          const badge=id==='runs'?s.savedReal.length+s.library.length:0
+          return <button key={id} className={selected?'selected':''} aria-label={label} aria-current={selected?'page':undefined}
+            onClick={()=>{s.setPickingStart(undefined);s.setPanel(panels.length?lastTab.current[id]??panels[0]:undefined)}}>
+            <Glyph size={16}/><span>{label}</span>{badge>0&&<small>{badge}</small>}</button>})}</nav>
         <div className="sidebar-footer"><button onClick={()=>s.setPanel('rules')}><Flag size={15}/>Game rules <code>2.1</code></button><button onClick={()=>s.setPanel('settings')}><Settings2 size={15}/>Settings <code>v{SIM_VERSION}</code></button></div>
       </aside>
       <main className="main-space">
@@ -102,7 +111,7 @@ export default function App(){
             {s.carriesStack&&<strong data-testid="held-stack">Claw holds a stack</strong>}
             {s.carriesPreload&&<strong data-testid="held-preload">Claw holds the preload</strong>}
           </div>
-          <div className="scene-bottom"><div className="legend">{s.ideal&&<span><i className="legend-plan"/>Planned</span>}<span><i className="legend-real"/>Physical</span><span><i className="legend-odom"/>{result?.odomSource==='program'||s.sim.current?.odomSource==='program'?'Odometry (program)':'Odometry'}</span>{s.overlay&&<span><i className="legend-compare"/>Compared</span>}{s.realOverlay&&<span><i className="legend-robot"/>Real robot</span>}{s.ghost&&<span><i className="legend-ghost"/>Simulated (ghost)</span>}</div>
+          <div className="scene-bottom"><div className="legend">{s.ideal&&<span><i className="legend-plan"/>Planned</span>}<span><i className="legend-real"/>Physical</span><span><i className="legend-odom"/>{result?.odomSource==='program'||s.sim.current?.odomSource==='program'?'Odometry (program)':'Odometry'}</span>{s.overlay&&<span><i className="legend-compare"/>Compared</span>}{s.realOverlay&&<span><i className="legend-robot"/>Real robot</span>}{s.ghost&&<span><i className="legend-ghost"/>Simulated (ghost, aligned by step)</span>}</div>
             <div className="axes"><b>X</b><ArrowRight size={13} style={{transform:'rotate('+s.axesRotation+'deg)'}}/><b>Y</b><ArrowUp size={13} style={{transform:'rotate('+s.axesRotation+'deg)'}}/><span>mm</span></div>
           </div>
           {s.selectedCollision&&!s.pickingStart&&<output className="collision-point" data-testid="collision-point">
@@ -163,7 +172,9 @@ export default function App(){
     {s.error&&<div className="toast error" role="alert"><span>{s.error}</span><ToolButton icon={X} title="Dismiss" onClick={()=>s.setError('')}/></div>}
     {s.panel&&<div className="dialog-scrim" onMouseDown={e=>{if(e.target===e.currentTarget)s.setPanel(undefined)}}>
       <section className="dialog" role="dialog" aria-modal="true" aria-label={labels[s.panel]}>
-        <div className="dialog-head"><div><small>VOSS WORKSPACE</small><h2>{labels[s.panel]}</h2></div><ToolButton icon={X} title="Close" onClick={()=>s.setPanel(undefined)}/></div>
+        <div className="dialog-head"><div><small>{(groupOf(s.panel)?.label??'VOSS').toUpperCase()}</small><h2>{labels[s.panel]}</h2></div><ToolButton icon={X} title="Close" onClick={()=>s.setPanel(undefined)}/></div>
+        {(()=>{const group=groupOf(s.panel);return group&&group.panels.length>1&&<div className="dialog-tabs" role="tablist" aria-label={group.label}>
+          {group.panels.map(p=><button key={p} role="tab" aria-selected={s.panel===p} className={s.panel===p?'active':''} onClick={()=>s.setPanel(p)}>{labels[p]}</button>)}</div>})()}
         <div className="dialog-body"><PanelBody s={s} panel={s.panel}/></div>
       </section>
     </div>}

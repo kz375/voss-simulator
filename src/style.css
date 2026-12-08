@@ -297,3 +297,11 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--muted)}
 .viewer-runs small{color:#8a919a}
 .button-link{display:inline-flex;align-items:center;padding:7px 12px;border:1px solid #4b525a;border-radius:7px;color:#c9d0d8;text-decoration:none;font-size:13px}
 .button-link:hover{border-color:#6b737c}
+.saved-run{display:flex;gap:6px;align-items:stretch}
+.saved-run>button:first-child{flex:1;display:flex;justify-content:space-between;gap:12px;text-align:left}
+.saved-run>button:first-child span{display:inline-flex;align-items:center;gap:6px}
+/* Section tabs inside a panel window */
+.dialog-tabs{display:flex;gap:4px;padding:8px 20px 0;border-bottom:1px solid #474e56;overflow-x:auto}
+.dialog-tabs button{border:1px solid transparent;border-bottom:none;border-radius:7px 7px 0 0;background:transparent;color:#a3aab3;padding:7px 12px;font-size:13px;white-space:nowrap}
+.dialog-tabs button.active{background:#363b41;color:#e6c27f;border-color:#474e56}
+.nav-group{display:flex;flex-direction:column;gap:2px}

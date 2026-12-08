@@ -1,10 +1,10 @@
-import { FileUp } from 'lucide-react'
+import { FileUp, Play, Trash2 } from 'lucide-react'
 import { calibrationLimits, type CalibrationKey } from '../core/realrun'
 import { steps as evenSteps } from '../core/jobs'
 import { benchSupport, benchTests } from '../core/testbench'
 import { download } from '../core/storage'
 import { f2 } from '../ui/Telemetry'
-import { assignmentNote, fileInput, Metric, profileLabels, usesLine, VIEWER_URL, weakInSim } from './shared'
+import { assignmentNote, fileInput, Metric, profileLabels, ToolButton, usesLine, VIEWER_URL, weakInSim } from './shared'
 import type { Studio } from './useStudio'
 
 const pct = (n: number) => f2(n * 100, 0) + '%'
@@ -112,6 +112,15 @@ export function SweepPanel({ s }: { s: Studio }) {
 export function RealPanel({ s }: { s: Studio }) {
   const real = s.real, cmp = s.realComparison, cal = s.calibration
   return <>
+    <h3>Saved in VOSS</h3>
+    {s.savedReal.length?<>
+      <p className="muted">Runs opened from the Auto Viewer are kept here, so you can watch them again any time.</p>
+      <div className="viewer-runs" role="group" aria-label="Saved real runs">{s.savedReal.map(v=>
+        <div className="saved-run" key={v.key}>
+          <button disabled={s.busy||!s.source||!v.run.odo.length} onClick={()=>s.watchSaved(v)}><span><Play size={13}/> {v.name}</span><small>{v.run.steps.length} steps · saved {new Date(v.saved).toLocaleString()}</small></button>
+          <ToolButton icon={Trash2} title={'Remove “'+v.name+'” from VOSS'} onClick={()=>s.forgetReal(v.key)}/>
+        </div>)}</div>
+    </>:<p className="muted">Nothing saved yet. Runs you open from the Auto Viewer are saved here automatically.</p>}
     <h3>From the Auto Viewer</h3>
     {s.viewerList.length?<>
       <p className="muted">Runs saved in the Auto Viewer in this browser. Pick one to watch it here.</p>

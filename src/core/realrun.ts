@@ -143,3 +143,27 @@ export function parseViewerRuns(raw: string | null): ViewerEntry[] {
 export function viewerRuns(): ViewerEntry[] {
   try { return parseViewerRuns(localStorage.getItem(viewerRunsKey)) } catch { return [] }
 }
+
+/* ---------- Real runs kept in VOSS (to watch again without the Auto Viewer) ---------- */
+export type SavedReal = { key: string; name: string; saved: string; run: RealRun }
+export const savedRealLimit = 30
+/** Same run, same key: the Auto Viewer id when there is one, else a fingerprint of its records. */
+export function realKey(run: RealRun) {
+  if (run.viewerId) return 'vav:' + run.viewerId
+  const o = run.odo, s = run.steps
+  return ['run', s.length, o.length, s[0]?.end, s.at(-1)?.end, o.at(-1)?.t, o.at(-1)?.x, o.at(-1)?.y].join(':')
+}
+/** Add a run to the saved list (newest first). Opening the same run again moves it to the top instead of adding a copy. */
+export function rememberRun(list: SavedReal[], run: RealRun, now = new Date()): SavedReal[] {
+  const key = realKey(run)
+  return [{ key, name: run.name, saved: now.toISOString(), run }, ...list.filter(x => x.key !== key)].slice(0, savedRealLimit)
+}
+/** Saved runs read back from storage; anything damaged is left out. */
+export function readSavedReal(value: unknown): SavedReal[] {
+  if (!Array.isArray(value)) return []
+  const finite = (...n: unknown[]) => n.every(x => typeof x === 'number' && Number.isFinite(x))
+  return value.filter((x): x is SavedReal => Boolean(x && typeof x.key === 'string' && typeof x.name === 'string' && x.run &&
+    Array.isArray(x.run.steps) && Array.isArray(x.run.odo) && x.run.steps.length <= 2000 && x.run.odo.length <= 20000 &&
+    x.run.steps.every((s: RealStep) => s && typeof s.type === 'string' && finite(s.n, s.start, s.end, s.target, s.err)) &&
+    x.run.odo.every((o: RealOdo) => o && finite(o.t, o.x, o.y, o.yaw)))).slice(0, savedRealLimit)
+}
