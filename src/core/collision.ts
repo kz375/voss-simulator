@@ -60,11 +60,11 @@ export function driveLayout(wheelbase: number) {
 }
 /**
  * Goal aligner at the front: two C-channel arms from the front corners in to a cross bar (a V that is open to the
- * front). The bar is as long as one straight edge of a goal's octagonal base, and placed so that an alliance goal
- * pressed against it sits under the intake's grip point, where the held pin is dropped onto it.
+ * front), each about 30° from the cross bar. The bar is as long as one straight edge of a goal's octagonal base; an
+ * alliance goal pressed against it sits under the intake, where the held pin is dropped onto it.
  */
 export function alignerBar(_width: number, length: number) {
-  return { y: length / 2 - 66, halfWidth: goalEdgeMm / 2 }
+  return { y: length / 2 - 84, halfWidth: goalEdgeMm / 2 }
 }
 export function alignerArm(width: number, length: number, side: number): [[number, number], [number, number]] {
   const bar = alignerBar(width, length)
