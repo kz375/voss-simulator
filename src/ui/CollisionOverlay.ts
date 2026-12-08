@@ -10,6 +10,7 @@ import { scenePoint } from './fieldScene'
 const wire = (shapes: Shape[]) => {
   const geometry = shapes.flatMap(shape => {
     if (shape.shape === 'box') return [new T.BoxGeometry(shape.width/1000,shape.height/1000,shape.length/1000)]
+    if (shape.shape === 'cylinder') return [new T.CylinderGeometry(shape.radius/1000,shape.radius/1000,shape.height/1000,16)]
     return convexSections(shape).map(vertices=>{
       const points: T.Vector3[]=[]
       for (let i=0;i<vertices.length;i+=3) points.push(new T.Vector3(vertices[i],vertices[i+1],vertices[i+2]))
@@ -43,6 +44,7 @@ export function createCollisionOverlay() {
   for (const fixture of fieldFixtures()) {
     const part = new T.LineSegments(wire([fixture]), fieldMaterial)
     part.position.copy(scenePoint(fixture.x, fixture.y, fixture.z))
+    if (fixture.rotation) part.quaternion.set(fixture.rotation.x, fixture.rotation.y, fixture.rotation.z, fixture.rotation.w)
     fixed.add(part)
   }
   const wires = { cup:wire(pieceShapes('cup')), pin:wire(pieceShapes('pin')) }
@@ -61,6 +63,7 @@ export function createCollisionOverlay() {
       for (const fixture of robotFixtures(options.profile, options.layout)) {
         const part = new T.LineSegments(wire([fixture]), frameMaterial)
         part.position.copy(scenePoint(fixture.x, fixture.y, fixture.z))
+        if (fixture.rotation) part.quaternion.set(fixture.rotation.x, fixture.rotation.y, fixture.rotation.z, fixture.rotation.w)
         robot.add(part)
         if (fixture.moving) movingParts.push({ part, baseZ:part.position.y })
       }
