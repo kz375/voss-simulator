@@ -129,7 +129,6 @@ export class Hardware {
   private colliders(shape: Shape) {
     const R = engine!
     if (shape.shape === 'box') return [R.ColliderDesc.cuboid(shape.width/2000, shape.height/2000, shape.length/2000)]
-    if (shape.shape === 'cylinder') return [R.ColliderDesc.cylinder(shape.height/2000, shape.radius/1000)]
     return convexSections(shape).map(vertices => {
       const collider = R.ColliderDesc.convexHull(vertices)
       if (!collider) throw new Error('Invalid collision geometry')
@@ -155,7 +154,6 @@ export class Hardware {
       for (const f of fieldFixtures()) {
         const material = f.id.endsWith('wall') ? fieldMaterial.rail : fieldMaterial.fixture
         for (const desc of this.colliders(f)) {
-          if (f.rotation) desc.setRotation(f.rotation)
           const collider = world.createCollider(this.surface(desc,material).setTranslation(f.x/1000, f.z/1000, -f.y/1000))
           this.solid.set(collider.handle, f.id)
         }
@@ -178,7 +176,6 @@ export class Hardware {
     for (const fixture of robotFixtures(p, this.layout)) {
       const base = fixture.id==='Chassis'
       for (const part of this.colliders(fixture)) {
-        if (fixture.rotation) part.setRotation(fixture.rotation)
         const shape = this.surface(part,base?fieldMaterial.body:fieldMaterial.mechanism)
           .setTranslation(fixture.x/1000, (fixture.z-chassisHeight)/1000, -fixture.y/1000)
           .setMass(this.layout==='relative'&&base ? p.massKg : 0)
