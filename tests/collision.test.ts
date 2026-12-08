@@ -290,7 +290,7 @@ describe('robot collision parts', () => {
     const { front, middle, rear } = driveLayout(defaultProfile.wheelbaseMm)
     expect(front - rear).toBeCloseTo(defaultProfile.wheelbaseMm)
     expect(middle).toBeGreaterThan(rear); expect(middle).toBeLessThan(front)
-    expect(alignerBar(defaultProfile.widthMm, defaultProfile.lengthMm).halfWidth).toBeGreaterThan(50)
+    expect(2 * alignerBar(defaultProfile.widthMm, defaultProfile.lengthMm).halfWidth).toBeCloseTo(80.8)
     expect(collisionSeverity({ time: 1, with: 'G3', part: 'Aligner', approachMmps: 400, impulseNs: 2.5 })).toBe('ok')
     expect(collisionSeverity({ time: 1, with: 'West wall', part: 'Aligner', approachMmps: 400, impulseNs: 2.5 })).toBe('hit')
   })

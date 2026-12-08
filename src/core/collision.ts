@@ -1,4 +1,4 @@
-import { goals, halfField, loaders, toggles, wall, type Layout, type Piece, type Rotation } from './field'
+import { goalEdgeMm, goals, halfField, loaders, toggles, wall, type Layout, type Piece, type Rotation } from './field'
 import { DEG, localToField, type Pose, type Profile } from './model'
 
 export type Point3 = { x: number; y: number; z: number }
@@ -59,17 +59,16 @@ export function driveLayout(wheelbase: number) {
   return { rear, middle, front, train: [0, 1, 2, 3, 4].map(k => rear + k * (middle - rear) / 4) }
 }
 /**
- * Goal aligner at the front: two C-channel arms from the front corners in towards the middle (a V that is open to the
- * front), and a cross bar between them that the goal is bumped against. The bar is placed so that an alliance goal
+ * Goal aligner at the front: two C-channel arms from the front corners in to a cross bar (a V that is open to the
+ * front). The bar is as long as one straight edge of a goal's octagonal base, and placed so that an alliance goal
  * pressed against it sits under the intake's grip point, where the held pin is dropped onto it.
  */
-export function alignerArm(width: number, length: number, side: number): [[number, number], [number, number]] {
-  return [[side * (width / 2 - 12), length / 2 - 4], [side * 34, length / 2 - 112]]
+export function alignerBar(_width: number, length: number) {
+  return { y: length / 2 - 66, halfWidth: goalEdgeMm / 2 }
 }
-export function alignerBar(width: number, length: number) {
-  const y = length / 2 - 66
-  const [[cx, cy], [ax, ay]] = alignerArm(width, length, 1)
-  return { y, halfWidth: ax + (cx - ax) * (y - ay) / (cy - ay) }
+export function alignerArm(width: number, length: number, side: number): [[number, number], [number, number]] {
+  const bar = alignerBar(width, length)
+  return [[side * (width / 2 - 12), length / 2 - 4], [side * bar.halfWidth, bar.y]]
 }
 export const intakeHeldHeight = (kind: Piece['kind'], liftMm: number) => liftMm+(kind==='pin'?82.5:82.25)
 

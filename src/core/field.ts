@@ -15,6 +15,8 @@ export const goals = ([
 ] as const).map(([i, j, color], n) => ({
   ...gridPoint(i, j), id: 'G' + (n + 1), color, height: n === 8 ? 222.7 : color === 'neutral' ? 146.5 : 82.5, radius: 81.9, opening: 60.1,
 }))
+/** Length of one straight edge of a goal's octagonal base (71.25 mm half across, 40.4 mm half edge). */
+export const goalEdgeMm = 80.8
 export const toggles = [[0, 1783.2], [1783.2, 0], [3566.4, 1783.2], [1783.2, 3566.4]].map(([x, y], i) => ({
   ...position(x, y), i, angle: i % 2 === 0 ? 90 : 0, length: 660.2, color: 'yellow' as Color,
 }))
