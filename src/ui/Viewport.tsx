@@ -134,8 +134,9 @@ export default function Viewport(props: Props) {
     controls.minDistance = .7; controls.maxDistance = 20; controls.maxPolarAngle = Math.PI * .491
     const light = new T.DirectionalLight(0xfff9f2,2.42)
     light.position.set(-3.5,8.2,3.2); light.castShadow=true
-    light.shadow.camera.left=-3;light.shadow.camera.right=3
-    light.shadow.camera.top=3;light.shadow.camera.bottom=-3
+    // Fitted to the field and walls (±1.83 m) plus room for shadows, so a smaller map keeps the same detail.
+    light.shadow.camera.left=-2.3;light.shadow.camera.right=2.3
+    light.shadow.camera.top=2.3;light.shadow.camera.bottom=-2.3
     light.shadow.camera.near=.75;light.shadow.camera.far=15
     light.shadow.camera.updateProjectionMatrix()
     light.shadow.bias=-.00022;light.shadow.normalBias=.0075
@@ -175,7 +176,8 @@ export default function Viewport(props: Props) {
     const rendererName=info?String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)):''
     const software=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(rendererName)
     element.dataset.renderer=software?'software':'gpu'
-    const shadowSize=software?2048:renderer.capabilities.maxTextureSize>=16384?8192:Math.min(4096,renderer.capabilities.maxTextureSize)
+    // The shadow map is redrawn every frame the robot moves: 6144 over the fitted ±2.3 m has the detail 8192 had over ±3 m, at 56 % of the cost.
+    const shadowSize=software?2048:renderer.capabilities.maxTextureSize>=8192?6144:Math.min(4096,renderer.capabilities.maxTextureSize)
     light.shadow.mapSize.set(shadowSize,shadowSize)
     light.shadow.radius=3.25
     if(!software)import('./ambientPass').then(({createAmbientPass,createInteractivePass})=>{
@@ -446,7 +448,8 @@ export default function Viewport(props: Props) {
       }
       if(now-prevLimit>1150){
         metrics.current={fps:Math.round(fpsFrames*1000/(now-prevLimit)),draws:renderer.info.render.calls}
-        const idle=now-lastSignatureChange>settleDelay
+        // Frames per second only mean something while the view keeps changing; a single still frame is not "1 FPS".
+        const idle=now-lastSignatureChange>settleDelay||fpsFrames<3
         setRenderText(idle?(ambientRendered?'Ultra · ':inspectionRendered?'Supersampled · ':'')+Number(renderer.getPixelRatio().toFixed(2))+'× pixels':metrics.current.fps+' FPS')
         element.dataset.fps=String(metrics.current.fps)
         element.dataset.draws=String(metrics.current.draws)

@@ -38,6 +38,13 @@ export type Frame = {
   motorOwners: Record<string, number>; vars: Record<string, Scalar>; logCount: number;
   /** Real-run replays: distance from the simulated robot at the same time, mm. */
   gap?: number;
+  /** What the sensors read at this moment (field layouts only; undefined = nothing in range). */
+  sensors?: SensorReadings;
+}
+export type SensorReadings = {
+  front?: number; side?: number
+  optical: { found: boolean; hue: number; brightness: number }
+  gps: { x: number; y: number; heading: number; quality: number }
 }
 export type Replay = {
   version: string; hash: string; program: string; options: Options; duration: number; frames: Frame[];
@@ -193,6 +200,7 @@ export class Simulation {
       motors: Object.fromEntries([...h.motors].map(([key, m]) => [key, m.sample()])),
       pieces: h.pieces.map(piece => ({ ...piece })), block: r.currentBlock, procedure: r.currentProcedure,
       motorOwners: Object.fromEntries(r.resources), vars: source, logCount: r.logs.length,
+      sensors: { front: h.distanceMm('Distance12'), side: h.distanceMm('Distance16'), optical: h.optical('Optical6'), gps: h.gps() },
     }
   }
   result(): Replay {

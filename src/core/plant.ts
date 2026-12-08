@@ -186,6 +186,29 @@ export class Hardware {
       }
     }
   }
+  /**
+   * Speed limits. An object pinched between the robot and a wall (or a goal) can be pushed out by the contact solver
+   * at several metres per second, and launch the robot with it. Real field objects never move like that, so
+   * horizontal speeds are capped: the robot near its own top speed, objects a little above it.
+   */
+  private speedLimits() {
+    const p = this.profile
+    const drive = [...this.motors.values()].filter(m => m.spec.resource === 'Drive')
+    const top = Math.max(...drive.map(m => m.spec.rpm / 60), 1) * p.physicalMmPerTurn / 1000
+    return { robot: top * 1.25, robotYaw: top * 2 / (p.physicalTrackMm / 1000) * 1.5, piece: Math.max(2.2, top * 1.6), pieceSpin: 40 }
+  }
+  private limitSpeeds(robot = true) {
+    if (!this.world) return
+    const limit = this.speedLimits()
+    const cap = (body: RAPIER.RigidBody, horizontal: number, spin: number) => {
+      const v = body.linvel(), speed = Math.hypot(v.x, v.z)
+      if (speed > horizontal) body.setLinvel({ x: v.x * horizontal / speed, y: v.y, z: v.z * horizontal / speed }, true)
+      const w = body.angvel(), turn = Math.hypot(w.x, w.y, w.z)
+      if (turn > spin) body.setAngvel({ x: w.x * spin / turn, y: w.y * spin / turn, z: w.z * spin / turn }, true)
+    }
+    if (robot && this.robot) cap(this.robot, limit.robot, limit.robotYaw)
+    for (const body of this.bodies.values()) if (body.isEnabled()) cap(body, limit.piece, limit.pieceSpin)
+  }
   private createPiece(piece: Piece) {
     const world = this.world!
     const R = engine!
@@ -399,9 +422,11 @@ export class Hardware {
         }
       }
       this.previousLift = this.lift
+      this.limitSpeeds()
       const impactVelocity=this.robot.linvel(), impactYawRate=this.robot.angvel().y
       this.world.timestep = dt
       this.world.step(this.forceEvents)
+      this.limitSpeeds()
       const tr = this.robot.translation(), r = this.robot.rotation()
       const wrapped = -Math.atan2(2 * r.w * r.y, 1 - 2 * r.y * r.y) / DEG
       const continuous = past.heading + ((wrapped - past.heading + 180) % 360 + 360) % 360 - 180
@@ -449,6 +474,7 @@ export class Hardware {
       const impactVelocity = this.robot.linvel(), impactYawRate = this.robot.angvel().y
       this.world.timestep = dt
       this.world.step(this.forceEvents)
+      this.limitSpeeds(false)
       const tr = this.robot.translation(), r = this.robot.rotation()
       const wrapped = -Math.atan2(2 * r.w * r.y, 1 - 2 * r.y * r.y) / DEG
       const continuous = past.heading + ((wrapped - past.heading + 180) % 360 + 360) % 360 - 180

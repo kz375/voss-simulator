@@ -374,8 +374,11 @@ export function buildField(){
     panel.rotation.y=horizontal?0:Math.PI/2
     panel.castShadow=false
     for(const at of tileEdges){
-      const xx=horizontal?at:x,yy=horizontal?y:at
-      block(horizontal?26:W+2,horizontal?L+2:26,rail-13,xx,yy,rail/2,alloy,perimeter)
+      // One square post per corner (drawn with the north and south walls), not two overlapping ones.
+      const corner=Math.abs(Math.abs(at)-h)<1
+      if(corner&&!horizontal)continue
+      const xx=horizontal?(corner?Math.sign(at)*(h+w/2):at):x,yy=horizontal?y:at
+      block(corner?w+2:horizontal?26:W+2,corner?w+2:horizontal?L+2:26,rail-13,xx,yy,rail/2,alloy,perimeter)
       for(const a of [-1,1])for(const z of [32,rail-34]){
         const bolt=cylinder(3.3,3.3,4,blackBolt,perimeter,horizontal?xx+a*6:side*(h+w+2),horizontal?side*(h+w+2):yy+a*6,z,8)
         bolt.rotation[horizontal?'x':'z']=Math.PI/2

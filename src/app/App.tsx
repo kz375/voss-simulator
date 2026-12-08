@@ -26,6 +26,8 @@ export default function App(){
   const openGroup = groupOf(s.panel)
   if (openGroup && s.panel) lastTab.current[openGroup.id] = s.panel
   const { options, phase, running, isReplay, data, activeOptions, result, collisions, logs } = s
+  // Before a run the time axis spans the mode's limit (60 s for skills), then the run's own length.
+  const axisEnd = result?.duration ?? Math.max(activeOptions.mode==='skills'?60:15, s.elapsed)
   return <div className={'studio'+(s.focus?' focus-mode':'')+(s.hideInspector?' no-inspector':'')}>
     <input ref={s.programFile} type="file" accept=".v5blocks,.py" className="hidden" onChange={e=>s.importProgram(e)}/>
     <input ref={s.compareFile} type="file" accept=".v5blocks,.py" className="hidden" onChange={e=>s.importProgram(e,true)}/>
@@ -129,8 +131,8 @@ export default function App(){
             <div className="timeline-top"><span>{result&&<button className="play-button" aria-label={s.playing?'Pause replay':'Play replay'} title={s.playing?'Pause replay':'Play replay'} onClick={s.togglePlay} disabled={running||phase==='paused'}>{s.playing?<Pause size={13} fill="currentColor"/>:<Play size={13} fill="currentColor"/>}</button>}
               <i className="yellow-dot"/>{s.realReplay?'Real run · '+s.realReplay.real.name:isReplay?'Replay':s.mission} <b>{s.activeStep || '—'} / {s.steps.length||'—'}</b></span>
               {s.realReplay&&<span className="muted real-note">Position: robot's own odometry · lift, intake{s.realReplay.real.objects?', field objects':''}: estimated</span>}<code>{f2(s.elapsed)} s</code></div>
-            <input type="range" aria-label="Replay time" min="0" max={result?.duration??Math.max(15,s.elapsed)} step=".05" disabled={!result?.frames.length} value={s.elapsed} onChange={e=>s.seek(Number(e.target.value))}/>
-            <div className="tick-labels">{[0,1,2,3,4,5].map(t=><span key={t}>{f2((result?.duration??Math.max(15,s.elapsed))*t/5,0)}s</span>)}</div>
+            <input type="range" aria-label="Replay time" min="0" max={axisEnd} step=".05" disabled={!result?.frames.length} value={s.elapsed} onChange={e=>s.seek(Number(e.target.value))}/>
+            <div className="tick-labels">{[0,1,2,3,4,5].map(t=><span key={t}>{f2(axisEnd*t/5,0)}s</span>)}</div>
             {s.realReplay?<div className="step-list">{s.realReplay.real.steps.map(step=>{
               const pair=s.realReplay!.real.pairs?.find(p=>p.real.n===step.n)
               const delta=pair?.sim?(pair.sim.end-pair.sim.start)-(step.end-step.start):undefined
@@ -161,7 +163,13 @@ export default function App(){
               })}
             </div>)}
           </>}
-          {s.inspector==='sensors'&&<div className="metrics"><Metric name="Inertial · 21" value={f2(data?.inertia??0)} unit="°"/><Metric name="Heading" value={f2(((data?.inertia??0)%360+360)%360)} unit="°"/><Metric name="LiftBumper · H" value={data?.bumper===false?'Released':'Pressed'}/><Metric name="Lift position" value={f2(data?.lift??0,3)} unit="turn"/><Metric name="Odometry X" value={f2(data?.odom.x??0,1)} unit="mm"/><Metric name="Odometry Y" value={f2(data?.odom.y??0,1)} unit="mm"/><Metric name="Physical X" value={f2(data?.local.x??0,1)} unit="mm"/><Metric name="Physical Y" value={f2(data?.local.y??0,1)} unit="mm"/></div>}
+          {s.inspector==='sensors'&&<div className="metrics"><Metric name="Inertial · 21" value={f2(data?.inertia??0)} unit="°"/><Metric name="Heading" value={f2(((data?.inertia??0)%360+360)%360)} unit="°"/><Metric name="LiftBumper · H" value={data?.bumper===false?'Released':'Pressed'}/><Metric name="Lift position" value={f2(data?.lift??0,3)} unit="turn"/><Metric name="Odometry X" value={f2(data?.odom.x??0,1)} unit="mm"/><Metric name="Odometry Y" value={f2(data?.odom.y??0,1)} unit="mm"/><Metric name="Physical X" value={f2(data?.local.x??0,1)} unit="mm"/><Metric name="Physical Y" value={f2(data?.local.y??0,1)} unit="mm"/>
+            {data?.sensors?<>
+              <Metric name="Distance12 · front" value={data.sensors.front===undefined?'—':f2(data.sensors.front,0)} unit={data.sensors.front===undefined?'':'mm'}/>
+              <Metric name="Distance16 · side" value={data.sensors.side===undefined?'—':f2(data.sensors.side,0)} unit={data.sensors.side===undefined?'':'mm'}/>
+              <Metric name="Optical6" value={data.sensors.optical.found?'hue '+f2(data.sensors.optical.hue,0)+' · '+f2(data.sensors.optical.brightness,0)+'%':'Nothing near'}/>
+              <Metric name="GPS14" value={data.sensors.gps.quality?f2(data.sensors.gps.x,0)+', '+f2(data.sensors.gps.y,0)+' · '+f2(data.sensors.gps.heading,1)+'°':'No signal'} unit={data.sensors.gps.quality?'mm':''}/>
+            </>:<p className="muted">Distance, optical and GPS readings appear on a field layout (match or skills).</p>}</div>}
           {s.inspector==='controller'&&<><div className="metrics"><Metric name="Active controller" value={data?.mode??'—'}/><Metric name="Distance feedback" value={f2(data?.progress??0,1)} unit="mm"/><Metric name="Heading error" value={f2(data?.headingError??0,1)} unit="°"/><Metric name="Lift target" value={String(data?.vars.elevatorTarget??'—')}/><Metric name="Latest result" value={s.latestLog?s.latestLog.tag+' '+s.latestLog.code:'—'}/><Metric name="Collisions" value={collisions.length}/><Metric name="Partial score" value={result?.score?result.score.red+' / '+result.score.blue:'—'}/></div><button className="normal-button" onClick={()=>s.setBottom('telemetry')}>Open telemetry chart</button></>}
         </div>
         <div className="inspector-foot"><span><i className="signal"/> Virtual hardware</span><span>5 ms fixed step</span></div>

@@ -49,7 +49,9 @@ export function startingPieces(layout: Layout): Piece[] {
     add('pin', p, color, 0, false, cup.z+nestedPinOffsetMm, undefined, color === 'red' ? 'blue' : color === 'blue' ? 'red' : 'yellow').stackOn = cup.id
   }
   for (const c of [1185.1, 2381.3]) {
-    for (const edge of [40.1, 3526.3]) {
+    // Against the wall per the drawing; 2.5 mm of clearance so the stacks do not start in contact with it
+    // (a pin is 40.15 mm in radius, so 40.1 mm put it inside the wall).
+    for (const edge of [42.6, 3523.8]) {
       for (const swap of [false, true]) {
         const p = (offset: number) => swap ? position(edge, c + offset) : position(c + offset, edge)
         add('cup', p(-80.2), 'neutral')

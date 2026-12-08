@@ -42,8 +42,10 @@ export function createAmbientPass(renderer:WebGLRenderer,scene:Scene,camera:Pers
 
 /** Frames while the camera or robot moves: native resolution, MSAA plus SMAA for edges inside shading. */
 export function createInteractivePass(renderer:WebGLRenderer,scene:Scene){
-  const samples=floatSamples(renderer)
-  if(samples===undefined)return
+  const available=floatSamples(renderer)
+  if(available===undefined)return
+  // On a high-density screen the pixels are already small: SMAA alone smooths the edges and MSAA would only cost time.
+  const samples=window.devicePixelRatio>=2?0:available
   const target=new WebGLRenderTarget(1,1,{type:HalfFloatType,samples})
   const composer=new EffectComposer(renderer,target)
   composer.setPixelRatio(1)

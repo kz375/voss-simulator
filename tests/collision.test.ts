@@ -68,6 +68,35 @@ describe('Match 实体碰撞', () => {
     } finally { hw.dispose() }
   })
 
+  test('A cup pinched between the robot and the wall is not launched, and neither is the robot', async () => {
+    await preparePhysics()
+    // Drive at full speed into the cup stack that stands against the south wall.
+    const stack = startingPieces('match').filter(p => p.y < -halfField + 60 && Math.abs(p.x + 598) < 100)
+    expect(stack.length).toBeGreaterThan(0)
+    const h = new Hardware(defaultProfile, { x: -598, y: -halfField + 420, heading: 180 }, 'physics', 'match')
+    try {
+      for (let i = 0; i < 200; i++) h.update(DT, i * DT, -1)
+      for (const [name, dir] of [['PIDLeft2', -1], ['PIDLeft10', -1], ['PIDRight11', 1], ['PIDRight17', 1]] as const) h.motor(name).spin(dir)
+      const robotTop = Math.max(...[...h.motors.values()].filter(m => m.spec.resource === 'Drive').map(m => m.spec.rpm)) / 60 * defaultProfile.physicalMmPerTurn
+      let robotFastest = 0, pieceFastest = 0, before = h.pieces.map(p => ({ ...p })), pose = h.pose
+      for (let i = 0; i < 400; i++) {
+        h.update(DT, (200 + i) * DT, i * DT)
+        robotFastest = Math.max(robotFastest, Math.hypot(h.pose.x - pose.x, h.pose.y - pose.y) / DT)
+        for (const p of h.pieces) {
+          const b = before.find(x => x.id === p.id)
+          if (b && !p.held) pieceFastest = Math.max(pieceFastest, Math.hypot(p.x - b.x, p.y - b.y) / DT)
+        }
+        before = h.pieces.map(p => ({ ...p })); pose = h.pose
+      }
+      // No metres-per-second launches: the robot stays near its top speed, objects a little above it.
+      expect(robotFastest).toBeLessThan(robotTop * 1.3)
+      expect(pieceFastest).toBeLessThan(Math.max(2200, robotTop * 1.6) * 1.05)
+      // Nothing ends up through the wall.
+      expect(Math.min(...h.pieces.map(p => p.y))).toBeGreaterThan(-halfField - 5)
+      expect(h.pose.y).toBeGreaterThan(-halfField)
+    } finally { h.dispose() }
+  })
+
   test('同一围栏的高速冲量明显大于低速冲量，车体都停在场内', async () => {
     await preparePhysics()
     const wallImpact=(pct:number)=>{
