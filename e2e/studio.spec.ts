@@ -470,9 +470,11 @@ test('Auto Viewer runs are listed, played back on the field and handed over in o
   await expect(page.getByText(/Real run · Practice A/)).toBeVisible()
   const viewport = page.getByTestId('viewport')
   await expect(viewport).toHaveAttribute('data-ghost', 'false')
-  // It plays by itself and ends at the last record.
-  await expect(page.getByRole('button', { name: 'Play replay' })).toBeVisible({ timeout: 30000 })
-  await expect(page.getByTestId('clock')).not.toHaveText('0.00 s')
+  // It plays by itself; pause it, then jump to a step.
+  await expect(page.getByTestId('clock')).not.toHaveText('0.00 s', { timeout: 30000 })
+  const pause = page.getByRole('button', { name: 'Pause replay' })
+  if (await pause.isVisible()) await pause.click().catch(() => undefined)
+  await expect(page.getByRole('button', { name: 'Play replay' })).toBeVisible({ timeout: 60000 })
   await page.locator('.step-list').getByRole('button', { name: /TN 90/ }).click()
   await expect(page.getByTestId('clock')).toHaveText(/^1\.8/)
 

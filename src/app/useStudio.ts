@@ -307,7 +307,8 @@ export function useStudio(){
       if(!state.playing||!state.result||!state.isReplay){setPlaying(false);return}
       // The slider or a step button moved the time: continue from there.
       if(serial!==userSeek.current.serial){serial=userSeek.current.serial;time=userSeek.current.time}
-      time=Math.min(state.result.duration,time+Math.min(.12,(now-last)/1000)*live.current.speed);last=now
+      // Real time even when frames are slow; a long gap (tab in the background) does not jump ahead.
+      time=Math.min(state.result.duration,time+Math.min(.5,(now-last)/1000)*live.current.speed);last=now
       if(now-lastView>=33||time>=state.result.duration){state.seek(time);lastView=now}
       if(time>=state.result.duration){setPlaying(false);return}
       handle=requestAnimationFrame(loop)
