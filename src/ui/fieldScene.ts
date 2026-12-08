@@ -340,45 +340,40 @@ export function buildField(){
   const footprint=new T.MeshBasicMaterial({map:contactTexture(),transparent:true,opacity:.71,depthWrite:false,toneMapped:false})
   const fieldContact=place(new T.PlaneGeometry(6.7,6.7).rotateX(-Math.PI/2),footprint,stage,0,0,-35)
   fieldContact.castShadow=false
-  // Polycarbonate wall panels: nearly clear, glossy, slightly blue at grazing angles.
-  const clear=new T.MeshPhysicalMaterial({color:0xb9c3cc,transparent:true,opacity:.2,metalness:0,roughness:.08,clearcoat:1,clearcoatRoughness:.06,ior:1.58,specularIntensity:1,depthWrite:false,side:T.DoubleSide})
-  const panelEdge=new T.MeshPhysicalMaterial({color:0xcfd8e0,transparent:true,opacity:.55,roughness:.15,clearcoat:.8,depthWrite:false})
-  const check=new T.MeshStandardMaterial({map:checkerTexture(),roughness:.74,side:T.DoubleSide})
-  const h=halfField,w=wall.thickness,rail=wall.height
+  // Field perimeter as on the team's practice field (videos 2026-12): solid white wall panels with a black and white
+  // checker band along the top of the inner face; the aluminium frame and posts sit behind the panels.
+  // The collision wall (core/collision.ts) is the same solid face at the field edge, full height.
+  const panelWhite=new T.MeshStandardMaterial({color:0xeceef0,roughness:.58,metalness:0})
+  const checker=checkerTexture()
+  const h=halfField,w=wall.thickness,rail=wall.height,panel=6
   for(const side of [-1,1])for(const horizontal of [false,true]){
-    const lo=side*(h+w/2), x=horizontal?0:lo, y=horizontal?lo:0
-    const span=2*h+(horizontal?2*w:0), W=horizontal?span:w,L=horizontal?w:span
-    place(new RoundedBoxGeometry(meters(W),.033,meters(L),2,.0018),alloy,perimeter,x,y,16)
-    place(new RoundedBoxGeometry(meters(W),.021,meters(L),2,.0022),frameWhite,perimeter,x,y,rail-12.5)
-    block(horizontal?span:3,horizontal?3:span,2.1,x,y,34,edgePlastic,perimeter)
-    block(horizontal?span:w-3,horizontal?w-3:span,1.6,x,y,rail-1.2,alloy,perimeter)
-    block(horizontal?span:w+3,horizontal?w+3:span,3.2,x,y,rail-24,alloy,perimeter)
-    block(W,L,5,x,y,rail-27,edgePlastic,perimeter)
-    const z=rail/2
-    const transparent=block(horizontal?span-26:4,horizontal?4:span-26,rail-60,x,y,z,clear,perimeter)
-    transparent.castShadow=false
-    // Cut edges of the panel catch the light.
-    for(const ez of [31,rail-29]){
-      const rim=block(horizontal?span-26:5,horizontal?5:span-26,1.2,x,y,ez,panelEdge,perimeter);rim.castShadow=false
-    }
-    // Retaining screws along the top and bottom rails between the posts.
-    for(let at=-h+150;at<h;at+=305){
-      if(tileEdges.some(edge=>Math.abs(edge-at)<40))continue
-      for(const bz of [22,rail-22]){
-        const sx=horizontal?at:side*(h+w+1.8),sy=horizontal?side*(h+w+1.8):at
-        const screw=cylinder(2.6,2.9,2.2,blackBolt,perimeter,sx,sy,bz,10);screw.rotation[horizontal?'x':'z']=Math.PI/2
-      }
-    }
-    const panel=place(new T.PlaneGeometry(meters(2*h),meters(27)),check,perimeter,
-      horizontal?0:side*(h+6),horizontal?side*(h+6):0,rail-33)
-    panel.rotation.y=horizontal?0:Math.PI/2
-    panel.castShadow=false
+    const span=2*h+(horizontal?2*w:0)
+    const along=(c:number):[number,number]=>horizontal?[0,c]:[c,0]
+    const size=(across:number):[number,number]=>horizontal?[span,across]:[across,span]
+    // White panel: its inner face is the field edge.
+    {const [sx,sy]=size(panel),[px,py]=along(side*(h+panel/2));block(sx,sy,rail,px,py,rail/2,panelWhite,perimeter)}
+    // Checker band on the inner face, under the top edge.
+    // Two rows of 20 mm squares (the texture holds 64 columns).
+    const map=checker.clone();map.wrapS=T.RepeatWrapping;map.repeat.set(span/(64*20),1);map.needsUpdate=true
+    const check=new T.MeshStandardMaterial({map,roughness:.62,polygonOffset:true,polygonOffsetFactor:-2})
+    const band=place(new T.PlaneGeometry(meters(span),meters(40)),check,perimeter,...along(side*(h-.3)),rail-22)
+    band.rotation.y=horizontal?(side>0?0:Math.PI):(side>0?-Math.PI/2:Math.PI/2)
+    band.castShadow=false
+    // Rounded white cap over the top of the wall.
+    place(new RoundedBoxGeometry(meters(size(w+2)[0]),.006,meters(size(w+2)[1]),2,.0025),frameWhite,perimeter,...along(side*(h+w/2)),rail+2)
+    // Aluminium frame behind the panel: bottom and top rails.
+    const back=w-panel, backAt=side*(h+panel+back/2)
+    place(new RoundedBoxGeometry(meters(size(back)[0]),.033,meters(size(back)[1]),2,.0018),alloy,perimeter,...along(backAt),16)
+    place(new RoundedBoxGeometry(meters(size(back)[0]),.021,meters(size(back)[1]),2,.0022),alloy,perimeter,...along(backAt),rail-14)
+    {const [sx,sy]=size(3),[px,py]=along(side*(h+w-1.5));block(sx,sy,2.1,px,py,34,edgePlastic,perimeter)}
     for(const at of tileEdges){
-      // One square post per corner (drawn with the north and south walls), not two overlapping ones.
+      // One square post per corner (drawn with the north and south walls), posts at every tile seam behind the panel.
       const corner=Math.abs(Math.abs(at)-h)<1
       if(corner&&!horizontal)continue
-      const xx=horizontal?(corner?Math.sign(at)*(h+w/2):at):x,yy=horizontal?y:at
-      block(corner?w+2:horizontal?26:W+2,corner?w+2:horizontal?L+2:26,rail-13,xx,yy,rail/2,alloy,perimeter)
+      const postAt=corner?Math.sign(at)*(h+w/2):at, depth=corner?w+2:back+2, wide=corner?w+2:26
+      const centre=corner?side*(h+w/2):side*(h+panel+back/2+1)
+      const [xx,yy]=horizontal?[postAt,centre]:[centre,postAt]
+      block(horizontal?wide:depth,horizontal?depth:wide,rail-13,xx,yy,rail/2,alloy,perimeter)
       for(const a of [-1,1])for(const z of [32,rail-34]){
         const bolt=cylinder(3.3,3.3,4,blackBolt,perimeter,horizontal?xx+a*6:side*(h+w+2),horizontal?side*(h+w+2):yy+a*6,z,8)
         bolt.rotation[horizontal?'x':'z']=Math.PI/2

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { parseBlocks, type Program } from '../src/core/blocks'
 import { preloadId } from '../src/core/collision'
 import { goals, halfField, loaders, nestedPinOffsetMm, startingPieces } from '../src/core/field'
-import { defaultProfile, firstStackCheckStart, origin } from '../src/core/model'
+import { competitionStackCheckStart, defaultProfile, firstStackCheckStart, origin } from '../src/core/model'
 import { Hardware, preparePhysics } from '../src/core/plant'
 import { defaults, DT, Simulation, headless, v32PreloadAlliance } from '../src/core/simulation'
 import { readReplay } from '../src/core/storage'
@@ -190,8 +190,9 @@ describe('Match 实体碰撞', () => {
     try {
       s.step(1320)
       expect(s.hardware.collisions.some(c=>c.with==='G9')).toBe(true)
-      expect(s.hardware.lift).toBeGreaterThan(.40)
-      expect(s.hardware.lift).toBeLessThan(.49)
+      // The intake slides up along the goal's side; it stops under the goal's upper part.
+      expect(s.hardware.lift).toBeGreaterThan(.30)
+      expect(s.hardware.lift).toBeLessThan(.40)
       const blocked=s.hardware.lift
       let previous=s.hardware.pose
       for(let i=0;i<60;i++){
@@ -204,11 +205,10 @@ describe('Match 实体碰撞', () => {
     } finally {s.dispose()}
   })
 
-  // With the 25 mm chassis clearance the robot no longer catches Goal G1's base plate at 4.3 s, so it reaches
-  // the stack ~20 mm further on and the claw hits the cup at ~430 mm/s: it now grabs the pin and leaves the cup.
-  // (Old 6 mm clearance: whole stack captured.) The check is that step 5 still grabs from this stack.
+  // Goal G1 meets the goal aligner (the V at the front) and stops the robot there. From the competition start
+  // (heading 93°) the robot then reaches the stack at step 5 and grabs from it.
   test('V32 在首抓验证起点用原程序在第 5 步抓到这组 Stack 的赛件', async () => {
-    const s=await Simulation.create(program,{layout:'match',start:firstStackCheckStart})
+    const s=await Simulation.create(program,{layout:'match',start:competitionStackCheckStart})
     try {
       s.step(1600)
       const picked=s.frames.find(f=>f.step===5&&f.pieces.some(p=>(p.id==='p23'||p.id==='c22')&&p.held))
@@ -229,7 +229,8 @@ describe('Match 实体碰撞', () => {
       expect(raised.held).toBe(true)
       expect(raised.z).toBeGreaterThan(initial[0].z+60)
       expect(Math.hypot(raised.x-initial[0].x,raised.y-initial[0].y)).toBeGreaterThan(100)
-      s.step(200)
+      // The robot waits against Goal G1 (stopped by the aligner) until its drive step times out, then releases.
+      s.step(400)
       const release=s.frames.find(f=>f.pieces.some(p=>p.id===preloadId&&!p.held))
       expect(release?.step).toBe(3)
       expect(s.frame.pieces.find(p=>p.id===preloadId)?.held).toBe(false)
@@ -267,5 +268,30 @@ describe('碰撞分级', () => {
     const { chassisClearance, robotFixtures } = await import('../src/core/collision')
     const chassis = robotFixtures(defaultProfile, 'match').filter(f => f.id === 'Chassis' && f.shape === 'box')
     for (const f of chassis) if (f.shape === 'box') expect(f.z - f.height / 2).toBeGreaterThanOrEqual(chassisClearance - 1)
+  })
+})
+
+describe('robot collision parts', () => {
+  test('match the drawn robot: open frame, three wheels a side, goal aligner, sensors, moving intake', async () => {
+    const { robotFixtures, driveLayout, alignerBar, collisionSeverity } = await import('../src/core/collision')
+    const parts = robotFixtures(defaultProfile, 'match')
+    const count = (id: string) => parts.filter(p => p.id === id).length
+    // 3 omni wheels + 3 idler gears per side.
+    expect(count('Wheel')).toBe(12)
+    expect(parts.filter(p => p.id === 'Wheel').every(p => p.shape === 'cylinder' && p.z - p.radius > 0)).toBe(true)
+    expect(count('Aligner')).toBe(3)
+    expect(count('Sensor')).toBe(2)
+    expect(parts.filter(p => p.moving).every(p => p.id === 'Claw' || p.id === 'Carriage')).toBe(true)
+    // Nothing reaches past the robot's measured footprint except the intake's flex wheels in front.
+    for (const p of parts) if (p.id !== 'Claw' && p.shape === 'box' && !p.rotation) {
+      expect(Math.abs(p.x) + p.width / 2).toBeLessThanOrEqual(defaultProfile.widthMm / 2 + 1)
+      expect(Math.abs(p.y) + p.length / 2).toBeLessThanOrEqual(defaultProfile.lengthMm / 2 + 1)
+    }
+    const { front, middle, rear } = driveLayout(defaultProfile.wheelbaseMm)
+    expect(front - rear).toBeCloseTo(defaultProfile.wheelbaseMm)
+    expect(middle).toBeGreaterThan(rear); expect(middle).toBeLessThan(front)
+    expect(alignerBar(defaultProfile.widthMm, defaultProfile.lengthMm).halfWidth).toBeGreaterThan(50)
+    expect(collisionSeverity({ time: 1, with: 'G3', part: 'Aligner', approachMmps: 400, impulseNs: 2.5 })).toBe('ok')
+    expect(collisionSeverity({ time: 1, with: 'West wall', part: 'Aligner', approachMmps: 400, impulseNs: 2.5 })).toBe('hit')
   })
 })

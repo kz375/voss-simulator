@@ -8,6 +8,11 @@ const impactWindowS = .035
 const newContactGapS = .045
 const maxLiftTurns = 1.92
 const liftClearanceM = .00035
+/** v rotated by the unit quaternion q. */
+function rotate(q: { x: number; y: number; z: number; w: number }, v: { x: number; y: number; z: number }) {
+  const tx = 2 * (q.y * v.z - q.z * v.y), ty = 2 * (q.z * v.x - q.x * v.z), tz = 2 * (q.x * v.y - q.y * v.x)
+  return { x: v.x + q.w * tx + q.y * tz - q.z * ty, y: v.y + q.w * ty + q.z * tx - q.x * tz, z: v.z + q.w * tz + q.x * ty - q.y * tx }
+}
 
 let ready: Promise<void> | undefined
 let engine:typeof RAPIER | undefined
@@ -129,6 +134,7 @@ export class Hardware {
   private colliders(shape: Shape) {
     const R = engine!
     if (shape.shape === 'box') return [R.ColliderDesc.cuboid(shape.width/2000, shape.height/2000, shape.length/2000)]
+    if (shape.shape === 'cylinder') return [R.ColliderDesc.cylinder(shape.height/2000, shape.radius/1000)]
     return convexSections(shape).map(vertices => {
       const collider = R.ColliderDesc.convexHull(vertices)
       if (!collider) throw new Error('Invalid collision geometry')
@@ -154,6 +160,7 @@ export class Hardware {
       for (const f of fieldFixtures()) {
         const material = f.id.endsWith('wall') ? fieldMaterial.rail : fieldMaterial.fixture
         for (const desc of this.colliders(f)) {
+          if (f.rotation) desc.setRotation(f.rotation)
           const collider = world.createCollider(this.surface(desc,material).setTranslation(f.x/1000, f.z/1000, -f.y/1000))
           this.solid.set(collider.handle, f.id)
         }
@@ -176,6 +183,7 @@ export class Hardware {
     for (const fixture of robotFixtures(p, this.layout)) {
       const base = fixture.id==='Chassis'
       for (const part of this.colliders(fixture)) {
+        if (fixture.rotation) part.setRotation(fixture.rotation)
         const shape = this.surface(part,base?fieldMaterial.body:fieldMaterial.mechanism)
           .setTranslation(fixture.x/1000, (fixture.z-chassisHeight)/1000, -fixture.y/1000)
           .setMass(this.layout==='relative'&&base ? p.massKg : 0)
@@ -351,9 +359,17 @@ export class Hardware {
       let distance = Math.min(travel,available) * metersPerTurn
       for (const {collider,fixture} of this.robotParts) {
         if (!fixture.moving || distance <= 0) continue
-        const hit = world.castShape(collider.translation(),collider.rotation(),{x:0,y:direction,z:0},
-          collider.shape,liftClearanceM,distance,false,engine!.QueryFilterFlags.ONLY_FIXED)
-        if (hit) distance = Math.min(distance,hit.time_of_impact)
+        // A part resting against the side of a goal or wall slides past it; only something above or below stops it.
+        const sliding = new Set<number>()
+        for (let tries = 0; tries < 4; tries++) {
+          const hit = world.castShape(collider.translation(),collider.rotation(),{x:0,y:direction,z:0},
+            collider.shape,liftClearanceM,distance,false,engine!.QueryFilterFlags.ONLY_FIXED,
+            undefined,undefined,undefined,other => !sliding.has(other.handle))
+          if (!hit) break
+          if (hit.time_of_impact < .0005 && Math.abs(rotate(collider.rotation(),hit.normal1).y) < .5) { sliding.add(hit.collider.handle); continue }
+          distance = Math.min(distance,hit.time_of_impact)
+          break
+        }
       }
       return distance >= Math.min(travel,available) * metersPerTurn ? available : distance / metersPerTurn
     }

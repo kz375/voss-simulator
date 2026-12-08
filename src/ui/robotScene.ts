@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { intakeGeometry } from '../core/collision'
+import { alignerArm, alignerBar, driveLayout, intakeGeometry } from '../core/collision'
 import type { Profile } from '../core/model'
 import { block, compact, material, meters as m, place, scenePoint as point } from './fieldScene'
 
@@ -409,13 +409,15 @@ export function robotModel(profile: Profile) {
     channel(l*.96,38.1,[sideX,0,frameZ],finish,frame).rotation.y=-side*Math.PI/2
     const innerX=side*(track/2-innerOffset)
     channel(l*.80,25.4,[innerX,-l*.03,frameZ+3],finish,frame).rotation.y=-side*Math.PI/2
-    brace([sideX,l*.477,frameZ],[side*w*.32,l*.442,frameZ],25.4,finish,frame,new T.Vector3(0,1,0))
-    brace([side*w*.32,l*.442,frameZ],[innerX,l*.37,frameZ],25.4,finish,frame,new T.Vector3(0,1,0))
+    // Goal aligner (front, on the chassis): a V of C-channel from the front corners towards the middle, with a cross bar.
+    const [corner,apex]=alignerArm(w,l,side)
+    brace([corner[0],corner[1],frameZ],[apex[0],apex[1],frameZ],25.4,finish,frame,new T.Vector3(0,1,0))
     for (const y of [-l*.22,-l*.025,l*.20]) {
       fastener([sideX+side*1.7,y,frameZ+8],finish,frame,new T.Vector3(side,0,0))
     }
   }
   channel(w-12,38.1,[0,-l*.476,frameZ],finish,frame).rotation.y=Math.PI
+  {const bar=alignerBar(w,l);brace([-bar.halfWidth,bar.y,frameZ+1],[bar.halfWidth,bar.y,frameZ+1],25.4,finish,frame,new T.Vector3(0,1,0))}
   for (const y of [-l*.31,-l*.08,l*.27]) {
     // Cross members end at the inner rails, clear of the gear train.
     channel(track-2*innerOffset,25.4,[0,y,frameZ+6],finish,frame).rotation.x=-Math.PI/2
@@ -423,15 +425,19 @@ export function robotModel(profile: Profile) {
   round(w*.54,l*.39,2,[0,-l*.14,frameZ-2],finish.recess,frame,1)
   brainAndBattery(w,l,finish,frame)
 
-  const pitch=axle/8, teeth=2*Math.round(pitch*.945)
+  // Three omni wheels per side (rear, middle, front, as built); the rear and middle wheels are linked by three idler gears.
+  const {rear,middle,front,train}=driveLayout(axle), pitch=(middle-rear)/8, teeth=2*Math.round(pitch*.945)
   for (const side of [-1,1]) {
     const x=side*track/2, gearX=x-side*gearOffset, innerX=side*(track/2-innerOffset), sideX=side*(w/2-5)
+    const frontWheel=driveWheel(wheelRadius,side,finish)
+    frontWheel.position.copy(point(x,front,wheelRadius))
+    shaftBetween(sideX,innerX,front,wheelRadius,finish.hardware,frame,2.3)
     for (let k=0;k<5;k++) {
-      const y=-axle/2+k*axle/4
+      const y=train[k]
       if (k===0||k===4) {
         const wheel=driveWheel(wheelRadius,side,finish,{teeth,pitch,offset:-side*gearOffset})
         wheel.position.copy(point(x,y,wheelRadius))
-        wheels.push(wheel)
+        if (k===0) wheels.push(wheel); else supportWheels.push(wheel)
       } else {
         const gear=compact(spurGear(teeth,pitch,12.7,finish.greenGear,finish,k%2?.5:0))
         gear.position.copy(point(gearX,y,wheelRadius))
@@ -442,9 +448,10 @@ export function robotModel(profile: Profile) {
       for (const bx of [sideX-side*1.5,innerX+side*1.5]) round(2.4,25,12,[bx,y,wheelRadius],finish.hub,frame,1)
       for (const cx of [innerX+side*6,sideX-side*6]) cylinder(5.5,5,[cx,y,wheelRadius],finish.hardware,frame,16).rotation.z=Math.PI/2
     }
+    wheels.push(frontWheel)
     // Two blue-cartridge (600 rpm) motors per side drive the 2nd and 4th gears through the inner rail.
     for (const k of [1,3]) {
-      const y=-axle/2+k*axle/4
+      const y=train[k]
       motor([innerX-side*30,y,wheelRadius+3],-side*Math.PI/2,finish,frame,'blue')
       lead([[innerX-side*30,y-28,wheelRadius+3],[innerX-side*44,y-40,wheelRadius+14],[side*w*.12,-l*.12,frameZ+22],[side*w*.05,-l*.2,frameZ+30]],2,finish.cable,frame)
       zipTie([innerX-side*44,y-40,wheelRadius+14],2,finish,frame,'x')
