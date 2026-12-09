@@ -273,8 +273,9 @@ export function convexSections(shape: Hull | Shell): Float32Array[] {
       const b = outline[(i + 1) % outline.length]
       // Round shells keep the original half-step offset so pieces sit between the polygon's vertices.
       const ends = round ? [i + .5, i + 1.5].map(k => [Math.cos(k * Math.PI / 6), Math.sin(k * Math.PI / 6)] as const) : [a, b]
+      // The inner points are set out by 1/cos 15° so that the flat between them lies on the true opening.
       if (round) return Float32Array.from(shape.rings.flatMap(([h, outer, inner]) =>
-        ends.flatMap(p => [...vertex(h, direction(p), inner), ...vertex(h, p, outer)])))
+        ends.flatMap(p => [...vertex(h, direction(p), inner / Math.cos(Math.PI / 12)), ...vertex(h, p, outer)])))
       // On an outline the inner wall follows the round opening: each edge is split into pieces of at most 15°,
       // each convex, with the inner points set out so that the flat between them never narrows the opening.
       const from = Math.atan2(a[1], a[0]), span = ((Math.atan2(b[1], b[0]) - from) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)

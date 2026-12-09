@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { parseBlocks, type Program } from '../src/core/blocks'
 import { preloadId } from '../src/core/collision'
 import { goals, halfField, loaders, nestedPinOffsetMm, startingPieces } from '../src/core/field'
-import { competitionStackCheckStart, defaultProfile, firstStackCheckStart, origin } from '../src/core/model'
+import { defaultProfile, firstStackCheckStart, origin } from '../src/core/model'
 import { Hardware, preparePhysics } from '../src/core/plant'
 import { defaults, DT, Simulation, headless, v32PreloadAlliance } from '../src/core/simulation'
 import { readReplay } from '../src/core/storage'
@@ -204,13 +204,14 @@ describe('Match 实体碰撞', () => {
     } finally {s.dispose()}
   })
 
-  // Goal G1 meets the goal aligner (the V at the front) and stops the robot there. From the competition start
-  // (heading 93°) the robot then reaches the stack at step 5 and grabs from it.
-  test('V32 在首抓验证起点用原程序在第 5 步抓到这组 Stack 的赛件', async () => {
-    const s=await Simulation.create(program,{layout:'match',start:competitionStackCheckStart})
+  // The intake catches a piece only when its rollers reach it. V36 from the user's start drives up to the first
+  // stack (cup c22 with pin p23) and takes it in.
+  test('V36 从实际起点开到第一组 Stack，滚轮碰到后吸入整组', async () => {
+    const v36=await parseBlocks(new Uint8Array(readFileSync('public/reference/v36.v5blocks')),'Override V36 with testing PID')
+    const s=await Simulation.create(v36,{layout:'match',start:{x:-1525,y:8,heading:90}})
     try {
       s.step(1600)
-      const picked=s.frames.find(f=>f.step===5&&f.pieces.some(p=>(p.id==='p23'||p.id==='c22')&&p.held))
+      const picked=s.frames.find(f=>['c22','p23'].every(id=>f.pieces.find(p=>p.id===id)?.held))
       expect(picked).toBeDefined()
       expect(picked!.time).toBeGreaterThan(4)
       expect(picked!.time).toBeLessThan(8)

@@ -7,10 +7,10 @@ export const wall = { thickness: 50.8, height: 293 }
  */
 export const goalSeatOffset = 15
 /**
- * Height of a nested pin's centre above its cup's centre: the pin's shoulder rests on the cup's lip (opening
- * 35.5 mm, a little less between the round collider's vertices).
+ * Height of a nested pin's centre above its cup's centre: where the pin's shoulder meets the inner edge of the
+ * cup's lip (35.5 mm).
  */
-export const nestedPinOffsetMm = 93
+export const nestedPinOffsetMm = 92.2
 export type Color = 'red' | 'blue' | 'yellow' | 'neutral'
 export type Layout = 'relative' | 'match' | 'skills'
 const position = (x: number, y: number) => ({ x: x - halfField, y: y - halfField })
