@@ -166,13 +166,13 @@ describe('Loads when the robot arrives', () => {
       const robot = s.hardware.robot!
       const moveTo = (x: number, y: number) => { robot.setTranslation({ x: x / 1000, y: robot.translation().y, z: -y / 1000 }, true); s.step(4) }
       // Into the red south Load Zone: one pin in a cup goes in (the last red/yellow pin).
-      moveTo(-halfField + 400, -halfField + 300)
+      moveTo(-halfField + 300, -halfField + 300)
       expect(count()).toBe(4)
       // Staying there loads nothing more; leaving and coming back loads the next one (blue/yellow now).
       s.step(40)
       expect(count()).toBe(4)
       moveTo(-900, -900)
-      moveTo(-halfField + 400, -halfField + 300)
+      moveTo(-halfField + 300, -halfField + 300)
       expect(count()).toBe(6)
       const loaded = s.result().loaded!
       expect(loaded.map(a => [a.loader, a.action, a.pin])).toEqual([[0, 'pin', 'red'], [1, 'pin', 'red'], [0, 'stack', 'red'], [0, 'stack', 'blue']])
