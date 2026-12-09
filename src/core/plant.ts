@@ -364,13 +364,18 @@ export class Hardware {
       for (const {collider,fixture} of this.robotParts) {
         if (!fixture.moving || distance <= 0 || collider.collisionGroups() === heldGhostGroups) continue
         // A part resting against the side of a goal or wall slides past it; only something above or below stops it.
-        const sliding = new Set<number>()
-        for (let tries = 0; tries < 4; tries++) {
-          const hit = world.castShape(collider.translation(),collider.rotation(),{x:0,y:direction,z:0},
-            collider.shape,liftClearanceM,distance,false,engine!.QueryFilterFlags.ONLY_FIXED,
-            undefined,undefined,undefined,other => !sliding.has(other.handle))
+        // The sweep is then repeated from 1.5 mm off that side, so a ledge or overhang of the same structure still
+        // stops the part.
+        let origin = collider.translation()
+        for (let tries = 0; tries < 3; tries++) {
+          const hit = world.castShape(origin,collider.rotation(),{x:0,y:direction,z:0},
+            collider.shape,liftClearanceM,distance,false,engine!.QueryFilterFlags.ONLY_FIXED)
           if (!hit) break
-          if (hit.time_of_impact < .0005 && Math.abs(rotate(collider.rotation(),hit.normal1).y) < .5) { sliding.add(hit.collider.handle); continue }
+          const normal = rotate(collider.rotation(),hit.normal1)
+          if (hit.time_of_impact < .0005 && Math.abs(normal.y) < .5 && tries < 2) {
+            origin = { x: origin.x - normal.x * .0015, y: origin.y, z: origin.z - normal.z * .0015 }
+            continue
+          }
           distance = Math.min(distance,hit.time_of_impact)
           break
         }

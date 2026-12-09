@@ -16,7 +16,7 @@ test('route60', async () => {
   const endOf = (r: any, step: number) => { const st = r.steps.find((s: any) => s.step === step); if (!st || st.end === undefined) return undefined; return r.frames.filter((f: any) => f.time <= st.end).at(-1) }
   for (const st of k.steps) {
     const fk = endOf(k, st.step), fp = endOf(p, st.step)
-    const block = k.frames.find((f: any) => f.step === st.step)?.block ?? ''
+    const block = (k.frames.find((f: any) => f.step === st.step)?.procedure ?? '') + ''
     const pst = p.steps.find((s: any) => s.step === st.step)
     const d = fk && fp ? Math.hypot(fk.pose.x - fp.pose.x, fk.pose.y - fp.pose.y).toFixed(0) : '-'
     const dh = fk && fp ? (((fp.pose.heading - fk.pose.heading + 540) % 360) - 180).toFixed(0) : '-'
