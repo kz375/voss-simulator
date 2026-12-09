@@ -619,7 +619,8 @@ export class Hardware {
   /**
    * One physics step, with a guard against solver blow-ups: when a body pinched between the robot and the field
    * is pushed out of a deep overlap, the solver can move the robot or a piece metres in one step. No body here can
-   * move that far in 5 ms, so such a step is undone for that body and it is stopped where it was.
+   * move that far in 5 ms, so such a step is cut down to what the body could really move (10 mm for the robot,
+   * 15 mm for a piece) and the body is stopped there; the overlap then clears over a few steps.
    */
   private stepWorld() {
     const world = this.world!, robot = this.robot!
@@ -632,8 +633,10 @@ export class Hardware {
       const r = body.rotation(), turned = 2 * Math.acos(Math.min(1, Math.abs(r.x*was.r.x + r.y*was.r.y + r.z*was.r.z + r.w*was.r.w)))
       const limit = body === robot ? .04 : .06
       if (moved <= limit && turned <= (body === robot ? .2 : .8)) continue
-      body.setTranslation(was.t, true)
-      body.setRotation(was.r, true)
+      // Keep the direction the solver chose (out of the overlap) but only as far as the body could really go.
+      const keep = Math.min(1, (body === robot ? .01 : .015) / Math.max(moved, 1e-9))
+      body.setTranslation({ x: was.t.x + (t.x - was.t.x) * keep, y: was.t.y + (t.y - was.t.y) * keep, z: was.t.z + (t.z - was.t.z) * keep }, true)
+      if (turned > (body === robot ? .2 : .8)) body.setRotation(was.r, true)
       body.setLinvel({ x: 0, y: 0, z: 0 }, true)
       body.setAngvel({ x: 0, y: 0, z: 0 }, true)
     }
