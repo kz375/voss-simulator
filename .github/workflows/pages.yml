@@ -49,7 +49,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx vitest run tests/zdiag.test.ts
+      - run: npx vitest run --exclude tests/zdiag.test.ts
 
   e2e:
     runs-on: ubuntu-latest
