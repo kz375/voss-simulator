@@ -152,33 +152,42 @@ describe('Match Loads', () => {
 })
 
 describe('Loads when the robot arrives', () => {
-  test('the next load goes in each time the robot comes into the Load Zone; any pin takes red first', async () => {
+  test('the tube opens while the robot is there; after it takes the load and leaves, the next one goes in', async () => {
     const plan: LoaderAction[] = [
+      { time: 0, loader: 0, action: 'raise', on: 'arrive' },
       { time: 0, loader: 0, action: 'pin', pin: 'red' },
       { time: 0, loader: 1, action: 'pin', pin: 'red' },
       ...[0, 1].flatMap(loader => [1, 2, 3].map((): LoaderAction => ({ time: 0, loader, action: 'stack', pin: 'any', on: 'arrive' }))),
     ]
     const s = await Simulation.create(program, { layout: 'skills', mode: 'driver', start: { x: -900, y: -900, heading: 0 }, loads: plan })
     try {
-      const count = () => s.frame.pieces.filter(p => p.id.startsWith('m')).length
-      expect(count()).toBe(2)
+      const loads = () => s.frame.pieces.filter(p => p.id.startsWith('m'))
+      expect(loads()).toHaveLength(2)
       expect(s.waitingAt(0)).toBe(3)
+      expect(s.opensOnArrival(0)).toBe(true)
       const robot = s.hardware.robot!
       const moveTo = (x: number, y: number) => { robot.setTranslation({ x: x / 1000, y: robot.translation().y, z: -y / 1000 }, true); s.step(4) }
+      const take = (id: string) => { const p = s.hardware.pieces.find(p => p.id === id)!; p.held = true; (s.hardware as any).bodies.get(id).setEnabled(false) }
       s.step(20)
-      // Into the red south Load Zone: one pin in a cup goes in (the last red/yellow pin).
+      // The robot comes: the tube opens.
       moveTo(-halfField + 300, -halfField + 300)
-      expect(count()).toBe(4)
-      // Staying there loads nothing more; leaving and coming back loads the next one (blue/yellow now).
-      s.step(40)
-      expect(count()).toBe(4)
+      s.step(Math.round(.5 / DT))
+      expect(s.frame.loaders![0]).toBe(loaderSpec.travel)
+      // It leaves without taking the pin: the tube closes, nothing more goes in.
       moveTo(-900, -900)
+      s.step(Math.round(.5 / DT))
+      expect(s.frame.loaders![0]).toBe(0)
+      expect(loads()).toHaveLength(2)
+      // Next visit it takes the pin and leaves: once the tube is down, a pin in a cup goes in (the last red/yellow pin).
       moveTo(-halfField + 300, -halfField + 300)
-      expect(count()).toBe(6)
-      const loaded = s.result().loaded!
-      expect(loaded.map(a => [a.loader, a.action, a.pin])).toEqual([[0, 'pin', 'red'], [1, 'pin', 'red'], [0, 'stack', 'red'], [0, 'stack', 'blue']])
+      take('m1')
+      moveTo(-900, -900)
+      s.step(Math.round(.6 / DT))
+      expect(loads().filter(p => !p.held)).toHaveLength(3)
+      const loaded = s.result().loaded!.filter(a => a.action !== 'raise' && a.action !== 'lower')
+      expect(loaded.map(a => [a.loader, a.action, a.pin])).toEqual([[0, 'pin', 'red'], [1, 'pin', 'red'], [0, 'stack', 'red']])
       expect(loaded[2].time).toBeGreaterThan(0)
-      expect(s.waitingAt(0)).toBe(1)
+      expect(s.waitingAt(0)).toBe(2)
       expect(s.waitingAt(1)).toBe(3)
       expect(s.hardware.ruleNotes).toEqual([])
     } finally { s.dispose() }

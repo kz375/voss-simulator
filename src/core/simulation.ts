@@ -97,9 +97,14 @@ export class Simulation {
   private loaded: LoaderAction[] = []
   /** How many arrival loads are still waiting for the robot at loader i. */
   waitingAt(i: number) { return this.arrivalQueues[i]?.length ?? 0 }
+  /** Whether loader i opens when the robot arrives. */
+  opensOnArrival(i: number) { return this.autoOpen[i] ?? false }
   /** The loads done so far in this run. */
   get loadedSoFar(): readonly LoaderAction[] { return this.loaded }
   private inZone = [false, false, false, false]
+  /** Loaders that open (raise) while the robot is in their Load Zone, and those with a load due once the tube is down. */
+  private autoOpen = [false, false, false, false]
+  private refillWaiting = [false, false, false, false]
   private get loading() { return this.options.physics === 'physics' && this.options.layout !== 'relative' }
   /** Carry out one loader action now, after the rule and stock checks. */
   private applyLoad(a: LoaderAction) {
@@ -117,18 +122,32 @@ export class Simulation {
   private applyLoadsUpTo(time: number) {
     while (this.pendingLoads.length && this.pendingLoads[0].time <= time + 1e-9) this.applyLoad(this.pendingLoads.shift()!)
   }
-  /** A drive team member loads the next arrival load when the robot comes into that loader's Load Zone. */
+  /**
+   * What a drive team member does when the robot visits a loader. With "open on arrival" (a planned 'raise' that waits
+   * for the robot), the tube goes up as the robot comes into the Load Zone and down as it leaves. When the robot
+   * leaves and the loader is empty (it took what was there), the next arrival load goes in once the tube is down.
+   */
   private checkArrivals() {
     if (!this.loading) return
-    const p = this.options.profile, pose = this.hardware.pose
+    const p = this.options.profile, pose = this.hardware.pose, now = Math.round(this.time * 1000) / 1000
     for (let i = 0; i < this.inZone.length; i++) {
       const inside = inLoadZone(p, pose, i)
-      if (inside && !this.inZone[i] && this.arrivalQueues[i].length) {
-        const { on: _on, ...next } = this.arrivalQueues[i].shift()!
-        this.applyLoad({ ...next, time: Math.round(this.time * 1000) / 1000 })
+      if (inside && !this.inZone[i] && this.autoOpen[i]) this.applyLoad({ time: now, loader: i, action: 'raise' })
+      if (!inside && this.inZone[i]) {
+        if (this.autoOpen[i]) this.applyLoad({ time: now, loader: i, action: 'lower' })
+        if (this.arrivalQueues[i].length && this.loaderEmpty(i)) this.refillWaiting[i] = true
       }
       this.inZone[i] = inside
+      if (this.refillWaiting[i] && !inside && this.hardware.loaderRaise[i] === 0) {
+        this.refillWaiting[i] = false
+        const { on: _on, ...next } = this.arrivalQueues[i].shift()!
+        this.applyLoad({ ...next, time: now })
+      }
     }
+  }
+  /** Nothing left standing in loader i (a piece the robot holds does not count). */
+  private loaderEmpty(i: number) {
+    return !this.hardware.pieces.some(piece => !piece.held && this.hardware.loaderAt(piece.x, piece.y) === i)
   }
   /**
    * A loader action from the interface during the run: done at the current time and added to this run's plan
@@ -144,16 +163,20 @@ export class Simulation {
   }
   /** Add an arrival load from the interface during the run (also to this run's plan). */
   queueOnArrival(action: Omit<LoaderAction, 'time' | 'on'>) {
-    if (this.finished || !this.loading) return
+    if (this.finished || !this.loading || action.action === 'lower') return
     const a: LoaderAction = { ...action, time: 0, on: 'arrive' }
-    this.arrivalQueues[a.loader]?.push(a)
+    if (a.action === 'raise') this.autoOpen[a.loader] = true
+    else this.arrivalQueues[a.loader]?.push(a)
     this.options.loads = [...(this.options.loads ?? []), a]
   }
   private initialize() {
     this.hardware.ruleNotes.push(...startZoneNotes(this.options.layout, this.options.profile, this.options.start))
     const plan = this.options.loads ?? []
     this.pendingLoads = plan.filter(a => a.on !== 'arrive').sort((a, b) => a.time - b.time)
-    for (const a of plan) if (a.on === 'arrive') this.arrivalQueues[a.loader]?.push(a)
+    for (const a of plan) if (a.on === 'arrive' && a.loader >= 0 && a.loader < 4) {
+      if (a.action === 'raise') this.autoOpen[a.loader] = true
+      else if (a.action !== 'lower') this.arrivalQueues[a.loader].push(a)
+    }
     // A robot that starts in a Load Zone has to leave it and come back before a load goes in.
     this.inZone = this.inZone.map((_, i) => inLoadZone(this.options.profile, this.options.start, i))
     // Loads planned for the start go in before the boot second, so they have settled by the time the run starts.

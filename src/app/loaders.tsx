@@ -44,8 +44,11 @@ export function LoaderBar({ s }: { s: Studio }) {
       <button onClick={() => go(raised ? 'lower' : 'raise')} title={raised ? 'Lower the tube' : 'Raise the tube'}>
         {raised ? <ArrowDownToLine size={13}/> : <ArrowUpFromLine size={13}/>}{raised ? 'Lower' : 'Raise'}</button>
     </div>
+    <label className="loader-arrive"><input type="checkbox" checked={s.opensOnArrival(s.loaderPick)} disabled={Boolean(s.liveSim) && s.opensOnArrival(s.loaderPick)}
+      onChange={e => s.setOpensOnArrival(s.loaderPick, e.target.checked)}/>
+      Open {loaders[s.loaderPick].name} when the robot arrives (the tube goes up while the robot is in the Load Zone)</label>
     <label className="loader-arrive"><input type="checkbox" checked={s.onArrival} onChange={e => s.setOnArrival(e.target.checked)}/>
-      Load when the robot arrives (next time it comes into this loader’s Load Zone)</label>
+      Load after the robot’s visit (once it has taken what was there and left, the next load goes in)</label>
     {queued > 0 && <p className="loader-queue">{queued} waiting for the robot at {loaders[s.loaderPick].name}</p>}
     <div className="loader-foot"><span>{station === 'red' ? 'Red' : 'Blue'} station · {stockText(stock)}</span>
       {s.loadActions.length > 0 && <span>{s.loadActions.length} in {s.liveSim ? 'this run' : 'the plan'}</span>}</div>
@@ -78,7 +81,7 @@ export function LoadPlan({ s }: { s: Studio }) {
         </tr>)}
       </tbody></table></div>
       {!plan.length && <p className="muted">No loads planned.</p>}
-      {plan.some(a => a.on === 'arrive') && <p className="muted">“Robot arrives” loads go in, in list order for each loader, each time the robot comes into that loader’s Load Zone (it has to leave the zone in between). They are skipped when the station has run out.</p>}
+      {plan.some(a => a.on === 'arrive') && <p className="muted">“Robot arrives” · Raise: the tube goes up while the robot is in the loader’s Load Zone and down when it leaves. Other “Robot arrives” loads go in one at a time, in list order for each loader: after the robot has been and left with the loader empty, once the tube is down. They are skipped when the station has run out.</p>}
       {(s.result?.loaded?.length ?? 0) > 0 && <><h3>Last run</h3><p className="muted">{s.result!.loaded!.map(a => f2(a.time) + ' s ' + describeAction(a)).join(' · ')}</p></>}
       <div className="dialog-actions">
         <button disabled={!canConfigure} onClick={() => s.setLoads([...plan, { time: plan.at(-1)?.time ?? 0, loader: s.loaderPick, action: 'stack', pin: layout === 'skills' ? 'red' : stationOf(layout, s.loaderPick) }])}><Plus size={14}/> Add</button>

@@ -616,12 +616,19 @@ export function useStudio(){
   const loadDone=liveSim?undefined:isReplay&&result?result.loaded:undefined
   const loadStock=useMemo(()=>stockAfter(loadLayout,liveSim?[...liveSim.loadedSoFar]:loadDone??loadActions.filter(a=>a.on!=='arrive')),[loadLayout,loadActions,liveSim,loadDone,sceneFrame])
   const loadsEnabled=sceneOptions.layout!=='relative'&&sceneOptions.physics==='physics'&&!pickingStart
+  /** Whether loader i opens (raises) while the robot is in its Load Zone. */
+  const opensOnArrival=(i:number)=>liveSim?liveSim.opensOnArrival(i):loadActions.some(a=>a.on==='arrive'&&a.action==='raise'&&a.loader===i)
+  const setOpensOnArrival=(i:number,on:boolean)=>{
+    if(liveSim){if(on)liveSim.queueOnArrival({loader:i,action:'raise'});capture(liveSim);return}
+    const rest=(options.loads??[]).filter(a=>!(a.on==='arrive'&&a.action==='raise'&&a.loader===i))
+    setLoads(on?[{time:0,loader:i,action:'raise',on:'arrive'},...rest]:rest)
+  }
   /** Whether a loader is (or, before the run, will start) raised. */
   const loaderRaised=(i:number)=>liveSim||isReplay?(sceneFrame?.loaders?.[i]??0)>loaderSpec.travel/2:
-    (options.loads??[]).filter(a=>a.loader===i&&(a.action==='raise'||a.action==='lower')).at(-1)?.action==='raise'
+    (options.loads??[]).filter(a=>a.loader===i&&a.on!=='arrive'&&(a.action==='raise'||a.action==='lower')).at(-1)?.action==='raise'
   const loadNow=(action:LoaderAction['action'],pin=loadPin)=>{
     const item={loader:loaderPick,action,...(action==='pin'||action==='stack'?{pin}:{})}
-    const arrival=onArrival&&action!=='raise'&&action!=='lower'
+    const arrival=onArrival&&action!=='lower'
     if(arrival&&liveSim){liveSim.queueOnArrival(item);capture(liveSim);return}
     if(arrival){if(phase!=='idle')reset();setOptions(o=>({...o,loads:[...(o.loads??[]),{...item,time:0,on:'arrive'}]}));return}
     if(liveSim){
@@ -665,7 +672,7 @@ export function useStudio(){
     realRuns,real,realIndex,setRealIndex,showReal,setShowReal,realOverlay,realComparison,realSim,runRealSim,loadReal,
     poll,viewerList,refreshViewerRuns,loadViewerRun,watchReal,savedReal,watchSaved,forgetReal,realKey,realReplay,ghost,showGhost,setShowGhost,realObjects,setRealObjects,playing,togglePlay,
     calibKeys,setCalibKeys,calibration,runCalibration,applyCalibration,calibrationKeys,
-    loaderPick,setLoaderPick,loadPin,setLoadPin,onArrival,setOnArrival,showLoads,setShowLoads,loadActions,loadStock,loadsEnabled,loaderRaised,loadNow,setLoads,keepRunLoads,liveSim,
+    loaderPick,setLoaderPick,loadPin,setLoadPin,onArrival,setOnArrival,opensOnArrival,setOpensOnArrival,showLoads,setShowLoads,loadActions,loadStock,loadsEnabled,loaderRaised,loadNow,setLoads,keepRunLoads,liveSim,
   }
 }
 export type Studio = ReturnType<typeof useStudio>
