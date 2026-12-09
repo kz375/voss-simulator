@@ -290,6 +290,8 @@ export const fieldMaterial = {
   foam: { friction:.74, restitution:.075 },
   rail: { friction:.38, restitution:.075 },
   fixture: { friction:.43, restitution:.12 },
+  /** Loader tube (clear polycarbonate). */
+  tube: { friction:.05, restitution:.1 },
   body: { friction:.38, restitution:.09 },
   mechanism: { friction:.52, restitution:.11 },
   // Masses as weighed (VEX Forum; together they match the official 0.15 kg of kit 276-9255). Pin friction is set so

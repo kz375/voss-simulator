@@ -168,7 +168,9 @@ export class Hardware {
       world.maxCcdSubsteps = 3
       world.numSolverIterations = 6
       world.integrationParameters.normalizedAllowedLinearError = .00035
-      world.integrationParameters.normalizedPredictionDistance = .006
+      // Contacts are predicted 2 mm ahead. Further than that and a pin or cup (80.3 mm across) in a loader's 86 mm
+      // tube, 2.9 mm from its wall, is held up by predicted contacts and sticks in the tube's mouth.
+      world.integrationParameters.normalizedPredictionDistance = .002
       for (const f of fieldFixtures()) {
         const material = f.id.endsWith('wall') ? fieldMaterial.rail : fieldMaterial.fixture
         for (const desc of this.colliders(f)) {
@@ -213,7 +215,8 @@ export class Hardware {
       const body = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(l.axisX/1000, bottom/1000, -l.y/1000))
       for (const f of loaderTube(l, 0)) for (const desc of this.colliders(f)) {
         if (f.rotation) desc.setRotation(f.rotation)
-        const collider = world.createCollider(this.surface(desc,fieldMaterial.fixture)
+        // Smooth clear plastic: loads slide down it (the lowest friction of the pair applies).
+        const collider = world.createCollider(this.surface(desc,fieldMaterial.tube).setFrictionCombineRule(R.CoefficientCombineRule.Min)
           .setTranslation((f.x - l.axisX)/1000, (f.z - bottom)/1000, -(f.y - l.y)/1000).setCollisionGroups(fieldGroups), body)
         this.solid.set(collider.handle, f.id)
       }
