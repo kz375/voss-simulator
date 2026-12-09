@@ -569,9 +569,14 @@ export class Hardware {
       if(piece.z+height<liftMm+49||piece.z-height>liftMm+99)continue
       const dx=piece.x-this.pose.x,dy=piece.y-this.pose.y
       const forward=dx*sin+dy*cos,lateral=dx*cos-dy*sin
-      // Only a piece that has come into the mouth between the rollers is caught: its centre between the roller
-      // faces and no more than 8 mm short of the grip point. Nothing is pulled in from in front of the intake.
-      if(forward<tipY-28||forward>gripY+8||Math.abs(lateral)>armX-rollerRadius-10)continue
+      // A piece is caught only when the rollers actually reach it: it touches a roller (within 3 mm of the flex
+      // wheel's surface), or it has come into the mouth between them, no more than 8 mm short of the grip point.
+      // Nothing is pulled in from further away.
+      if(forward<tipY-28)continue
+      const reach=rollerRadius+(piece.kind==='pin'?30:36)+3
+      const touching=Math.min(Math.hypot(lateral-armX,forward-tipY),Math.hypot(lateral+armX,forward-tipY))<=reach
+      const inMouth=forward<=gripY+8&&Math.abs(lateral)<=armX-rollerRadius
+      if(!touching&&!inMouth)continue
       const distance=Math.hypot(lateral,forward-gripY)+(piece.stackOn?25:0)
       if(distance<candidateDistance){candidate=piece;candidateDistance=distance}
     }

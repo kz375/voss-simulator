@@ -270,20 +270,21 @@ export function convexSections(shape: Hull | Shell): Float32Array[] {
     // One piece per edge: the outer wall on the outline, the inner wall on the round opening in the same directions.
     const direction = (p: readonly [number, number]) => { const l = Math.hypot(p[0], p[1]); return [p[0] / l, p[1] / l] as const }
     const round = !shape.outline
-    return outline.map((a, i) => {
+    return outline.flatMap((a, i) => {
       const b = outline[(i + 1) % outline.length]
       // Round shells keep the original half-step offset so pieces sit between the polygon's vertices.
       const ends = round ? [i + .5, i + 1.5].map(k => [Math.cos(k * Math.PI / 6), Math.sin(k * Math.PI / 6)] as const) : [a, b]
       if (round) return Float32Array.from(shape.rings.flatMap(([h, outer, inner]) =>
         ends.flatMap(p => [...vertex(h, direction(p), inner), ...vertex(h, p, outer)])))
-      // On an outline the inner wall follows the round opening in steps of at most 10°, set out so that the flat
-      // between two steps never narrows the opening.
+      // On an outline the inner wall follows the round opening: each edge is split into pieces of at most 15°,
+      // each convex, with the inner points set out so that the flat between them never narrows the opening.
       const from = Math.atan2(a[1], a[0]), span = ((Math.atan2(b[1], b[0]) - from) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)
-      const steps = Math.ceil(span / (10 * DEG)), out = 1 / Math.cos(span / steps / 2)
-      return Float32Array.from(shape.rings.flatMap(([h, outer, inner]) => [
-        ...vertex(h, a, outer), ...vertex(h, b, outer),
-        ...Array.from({ length: steps + 1 }, (_, k) => from + span * k / steps).flatMap(t => vertex(h, [Math.cos(t), Math.sin(t)], inner * out)),
-      ]))
+      const steps = Math.ceil(span / (15 * DEG)), out = 1 / Math.cos(span / steps / 2)
+      return Array.from({ length: steps }, (_, k) => Float32Array.from(shape.rings.flatMap(([h, outer, inner]) =>
+        [k, k + 1].flatMap(n => {
+          const t = from + span * n / steps, u = n / steps
+          return [...vertex(h, [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], outer), ...vertex(h, [Math.cos(t), Math.sin(t)], inner * out)]
+        }))))
     })
   }
   return [Float32Array.from(shape.rings.flatMap(([h, r]) => outline.flatMap(p => vertex(h, p, r))))]
