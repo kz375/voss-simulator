@@ -213,7 +213,8 @@ export function loaderPoint(l: (typeof loaders)[number], d: number, across = 0) 
 /**
  * The fixed part of a loader (loaderSpec): two side plates from the wall face out past the tube's axis, open to the
  * field between them, and the top collar the tube slides through, which narrows from the bracket's width at the wall
- * to its front bar. The back plate lies flat on the wall and the clamp over the wall top are part of the wall here.
+ * to its front bar. The back plate lies flat on the wall and the clamp over the wall top are part of the wall here;
+ * the collar's thin front bar (2.5 mm, in the drawing) is left to the angled sides, which run to the front corners.
  */
 export function loaderBracket(l: (typeof loaders)[number]): Fixture[] {
   const s = loaderSpec, id = 'Loader ' + (l.i + 1), half = s.bracketWidth / 2 - s.plate / 2
@@ -222,8 +223,6 @@ export function loaderBracket(l: (typeof loaders)[number]): Fixture[] {
     const c = loaderPoint(l, s.sideDepth / 2, side * half)
     return box(id, c.x, c.y, s.bracketHeight / 2, s.sideDepth, s.plate, s.bracketHeight)
   })
-  const front = loaderPoint(l, s.depth - s.plate / 2)
-  parts.push(box(id, front.x, front.y, collarZ, s.plate, s.collarFront, s.collarHeight))
   for (const side of [-1, 1]) {
     const a = loaderPoint(l, s.sideDepth, side * half), b = loaderPoint(l, s.depth, side * (s.collarFront / 2 - s.plate / 2))
     const yaw = Math.atan2(b.x - a.x, b.y - a.y) / DEG

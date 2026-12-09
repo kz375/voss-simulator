@@ -177,16 +177,6 @@ export class Hardware {
           this.solid.set(collider.handle, f.id)
         }
       }
-      // Each loader's tube is a fixed body of its own, moved when the tube is raised or lowered.
-      for (const l of loaders) {
-        const f = loaderTube(l, 0)
-        const body = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(f.x/1000, f.z/1000, -f.y/1000))
-        for (const desc of this.colliders(f)) {
-          const collider = world.createCollider(this.surface(desc,fieldMaterial.fixture).setCollisionGroups(fieldGroups), body)
-          this.solid.set(collider.handle, f.id)
-        }
-        this.tubes.push(body)
-      }
       for (const piece of this.pieces) this.createPiece(piece)
     }
     const angle = -this.pose.heading * DEG
@@ -215,6 +205,17 @@ export class Hardware {
         this.robotParts.push({ fixture, collider })
         this.partByHandle.set(collider.handle,fixture)
       }
+    }
+    // Each loader's tube is a fixed body of its own, moved when the tube is raised or lowered. Made last, so the
+    // bodies and colliders above keep the order (and the solver the same results) they had before the tubes.
+    if (this.layout !== 'relative') for (const l of loaders) {
+      const f = loaderTube(l, 0)
+      const body = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(f.x/1000, f.z/1000, -f.y/1000))
+      for (const desc of this.colliders(f)) {
+        const collider = world.createCollider(this.surface(desc,fieldMaterial.fixture).setCollisionGroups(fieldGroups), body)
+        this.solid.set(collider.handle, f.id)
+      }
+      this.tubes.push(body)
     }
   }
   /**

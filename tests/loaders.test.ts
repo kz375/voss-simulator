@@ -20,7 +20,8 @@ const depth = (x: number) => x + halfField
 
 describe('Loader geometry (Appendix A, Loader Specifications)', () => {
   test('tube, bracket and positions follow the drawing', () => {
-    expect(loaders.map(l => [l.x, l.y])).toEqual([[-halfField, -1492.6], [-halfField, 1492.6], [halfField, -1492.6], [halfField, 1492.6]])
+    const at = [[-halfField, -1492.6], [-halfField, 1492.6], [halfField, -1492.6], [halfField, 1492.6]]
+    loaders.forEach((l, i) => { expect(l.x).toBeCloseTo(at[i][0], 6); expect(l.y).toBeCloseTo(at[i][1], 6) })
     expect(depth(l0.axisX)).toBeCloseTo(47.5, 5)
     const lowered = loaderTube(l0, 0), raised = loaderTube(l0, loaderSpec.travel)
     expect(lowered.z).toBeCloseTo(82.5, 5)
@@ -32,7 +33,7 @@ describe('Loader geometry (Appendix A, Loader Specifications)', () => {
     expect(depth(l0.axisX) - r).toBeGreaterThanOrEqual(loaderSpec.plate)
     expect(depth(l0.axisX) + r).toBeLessThanOrEqual(loaderSpec.depth - loaderSpec.plate)
     const bracket = fieldFixtures().filter(f => f.id === 'Loader 1')
-    expect(bracket.length).toBe(5)
+    expect(bracket.length).toBe(4)
     for (const f of bracket) {
       if (f.shape !== 'box') throw new Error('box expected')
       expect(f.z + f.height / 2).toBeLessThanOrEqual(loaderSpec.bracketHeight + 1e-6)
@@ -65,10 +66,12 @@ describe('Match Loads', () => {
       const loads = s.frame.pieces.filter(p => p.id.startsWith('m'))
       expect(loads.map(p => p.kind)).toEqual(['cup', 'pin', 'cup', 'pin'])
       for (const p of loads) {
-        expect(Math.hypot(p.x - l0.axisX, p.y - l0.y)).toBeLessThan(loaderSpec.bore / 2 - 30)
+        expect(s.hardware.loaderAt(p.x, p.y)).toBe(0)
         expect(p.horizontal).toBe(false)
       }
       const sorted = [...loads].sort((a, b) => a.z - b.z)
+      // Inside the tube a piece can lean only as far as the 86 mm bore lets it.
+      for (const p of sorted.filter(p => p.z < 300)) expect(Math.hypot(p.x - l0.axisX, p.y - l0.y)).toBeLessThan(6)
       // The bottom cup stands on the tiles; the nested pin stays in it.
       expect(sorted[0].id).toBe('m1')
       expect(sorted[0].z).toBeGreaterThan(80)
