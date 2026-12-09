@@ -15,3 +15,15 @@ test('diag', async () => {
   console.log('STEPS', s.frame.step, held.length)
   s.dispose()
 }, 300000)
+import { competitionStackCheckStart, fieldToLocal } from '../src/core/model'
+test('v32 step5', async () => {
+  const program = await parseBlocks(new Uint8Array(readFileSync('public/reference/v32-legacy.v5blocks')))
+  const s = await Simulation.create(program, { layout: 'match', start: competitionStackCheckStart })
+  s.step(1600)
+  for (const f of s.frames.filter(f => f.step >= 4 && f.step <= 6 && Math.round(f.time * 40) % 4 === 0)) {
+    const c = f.pieces.find(p => p.id === 'c22')!, l = fieldToLocal({ x: c.x, y: c.y, heading: 0 }, f.pose)
+    console.log('V32', f.time.toFixed(2), f.step, f.procedure, 'lift', f.lift.toFixed(2), 'c22', l.x.toFixed(0), l.y.toFixed(0), c.z.toFixed(0), c.held ? 'H' : '')
+  }
+  for (const c of s.hardware.collisions.filter(c => c.time < 9)) console.log('V32HIT', c.time.toFixed(2), c.part, c.with)
+  s.dispose()
+}, 300000)

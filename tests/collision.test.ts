@@ -146,7 +146,8 @@ describe('Match 实体碰撞', () => {
   test('夹爪能在实际场地吸入、抬起并释放开局 Pin/Cup stack', async () => {
     await preparePhysics()
     const cupStart=startingPieces('match').find(p=>p.id==='c22')!
-    const h=new Hardware(defaultProfile,{x:cupStart.x+292,y:cupStart.y,heading:270},'physics','match')
+    // The stack stands in the intake's mouth, just short of the grip point: the rollers reach it without suction.
+    const h=new Hardware(defaultProfile,{x:cupStart.x+268,y:cupStart.y,heading:270},'physics','match')
     try {
       for(let i=0;i<400;i++)h.update(DT,i*DT,-1)
       h.motor('Motor3').spin(1)

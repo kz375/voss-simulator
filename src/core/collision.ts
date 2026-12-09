@@ -231,15 +231,14 @@ export const pinOutline: Outline = Array.from({ length: 8 }, (_, i) => [-18, 18]
   .flat().map(a => [Math.cos(a), Math.sin(a)] as const)
 const goalOutline: Outline = [[1, .567], [.567, 1], [-.567, 1], [-1, .567], [-1, -.567], [-.567, -1], [.567, -1], [1, -.567]]
 /**
- * Pin: two molded cones joined at a flange, each with an octagonal cross-section. Five convex pieces follow the
- * profile: the flange, and two pieces for each cone (the steep shoulder and the long taper to the end).
+ * Pin: two molded cones joined at a flange, each with an octagonal cross-section. Convex pieces follow the profile
+ * to within about 1 mm: the flange, then five along each cone (the shoulder, the upper taper, the long taper, the
+ * narrowing above the end, and the end with its chamfer), so a pin settles into a goal's seat at its true depth.
  */
-const pinCone = (s: 1 | -1): Hull[] => [
-  { shape: 'hull', outline: pinOutline, rings: [[s * 9.2, 37.5], [s * 11, 33.5], [s * 15, 30], [s * 30, 26]] },
-  { shape: 'hull', outline: pinOutline, rings: [[s * 30, 26], [s * 44, 23], [s * 56, 20.7], [s * 66, 18], [s * 80.4, 17.8], [s * 82.5, 16.6]] },
-]
+const pinCone = (s: 1 | -1): Hull[] => [[[11, 33.5], [15, 30]], [[15, 30], [30, 26]], [[30, 26], [44, 23], [56, 20.7]], [[56, 20.7], [66, 18]],
+  [[66, 18], [80.4, 17.8], [82.1, 16.6], [82.5, 14]]].map(rows => ({ shape: 'hull', outline: pinOutline, rings: rows.map(([y, r]) => [s * y, r] as const).sort((a, b) => a[0] - b[0]) }))
 const pin: Shape[] = [
-  { shape: 'hull', outline: pinOutline, rings: [[-9.2, 37.5], [-7.7, 39.7], [-5, 40.15], [5, 40.15], [7.7, 39.7], [9.2, 37.5]] },
+  { shape: 'hull', outline: pinOutline, rings: [[-11, 33.5], [-9.2, 37.5], [-7.7, 39.7], [-5, 40.15], [5, 40.15], [7.7, 39.7], [9.2, 37.5], [11, 33.5]] },
   ...pinCone(1), ...pinCone(-1),
 ]
 /**
