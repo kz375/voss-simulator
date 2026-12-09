@@ -165,7 +165,7 @@ export class Hardware {
         const material = f.id.endsWith('wall') ? fieldMaterial.rail : fieldMaterial.fixture
         for (const desc of this.colliders(f)) {
           if (f.rotation) desc.setRotation(f.rotation)
-          const collider = world.createCollider(this.surface(desc,material).setTranslation(f.x/1000, f.z/1000, -f.y/1000))
+          const collider = world.createCollider(this.surface(desc,material).setTranslation(f.x/1000, f.z/1000, -f.y/1000).setCollisionGroups(fieldGroups))
           this.solid.set(collider.handle, f.id)
         }
       }
@@ -362,7 +362,7 @@ export class Hardware {
     const sweep = (direction: number, available: number) => {
       let distance = Math.min(travel,available) * metersPerTurn
       for (const {collider,fixture} of this.robotParts) {
-        if (!fixture.moving || distance <= 0) continue
+        if (!fixture.moving || distance <= 0 || collider.collisionGroups() === heldGhostGroups) continue
         // A part resting against the side of a goal or wall slides past it; only something above or below stops it.
         const sliding = new Set<number>()
         for (let tries = 0; tries < 4; tries++) {
@@ -622,7 +622,7 @@ export class Hardware {
       parts = []
       for (const shape of pieceShapes(piece.kind)) for (const desc of this.colliders(shape)) {
         const fixture: Fixture = { id: 'Held', x, y, z, moving: true, ...shape } as Fixture
-        const d = this.surface(desc, fieldMaterial[piece.kind]).setMass(0).setCollisionGroups(heldGroups)
+        const d = this.surface(desc, fieldMaterial[piece.kind]).setMass(0).setCollisionGroups(heldGhostGroups)
         if (this.forceEvents) d.setActiveEvents(engine!.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(.1)
         const collider = this.world.createCollider(d, this.robot)
         parts.push({ collider, fixture })
@@ -635,6 +635,15 @@ export class Hardware {
     for (const { collider, fixture } of parts) {
       fixture.x = x; fixture.y = y; fixture.z = z
       collider.setTranslationWrtParent({ x: x/1000, y: (z - chassisHeight + liftMm)/1000, z: -y/1000 })
+    }
+    // A piece is often caught overlapping a loader, a goal or a wall (taken from a loader's opening, pressed
+    // against a goal). Its shapes pass through field structures until they are clear of them, and only then
+    // collide with them; switching on contact while overlapping would throw the robot.
+    for (const { collider } of parts) {
+      if (collider.collisionGroups() === heldGroups) continue
+      const overlap = this.world.castShape(collider.translation(), collider.rotation(), { x: 0, y: 1, z: 0 }, collider.shape, 0, 0, true,
+        engine!.QueryFilterFlags.ONLY_FIXED, undefined, undefined, undefined, other => other.collisionGroups() === fieldGroups)
+      if (!overlap) collider.setCollisionGroups(heldGroups)
     }
   }
   private dropFromRobot(id: string) {
@@ -668,3 +677,5 @@ function endOf(piece: Piece, half: number, side: 1 | -1) {
 // Collision groups (membership << 16 | filter). A held piece never touches the tiles: the lift's own sweep keeps it
 // off them, and a contact there would press on the robot's locked vertical axis.
 const tilesGroups = (0x0002 << 16) | 0xffff, heldGroups = (0x0004 << 16) | 0xfffd
+/** Goals, walls, loaders and toggles; a held piece still overlapping one of them ignores them (heldGhostGroups). */
+const fieldGroups = (0x0008 << 16) | 0xffff, heldGhostGroups = (0x0004 << 16) | 0xfff5
