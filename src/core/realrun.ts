@@ -13,6 +13,8 @@ export type RealRun = {
   name: string; steps: RealStep[]; odo: RealOdo[]
   /** Auto Viewer run id, when the run came straight from the Auto Viewer's storage. */
   viewerId?: string
+  /** A simulated run (VOSS telemetry sent to the Auto Viewer and back): not kept with the real runs, not used to calibrate. */
+  simulated?: boolean
   info?: { battery: number; imuScale: number; mmPerTurn: number; switches: string }
 }
 
@@ -137,6 +139,7 @@ export function parseViewerRuns(raw: string | null): ViewerEntry[] {
     const run = parseRealLines(r.lines.map(l => String(l?.s ?? '')), name)
     if (!run.steps.length) return []
     run.viewerId = String(r.id ?? '')
+    if (r.source === 'voss') run.simulated = true
     return [{ id: run.viewerId, name: String(r.name ?? ''), note: String(r.note ?? ''), created: String(r.created ?? ''), steps: run.steps.length, samples: run.odo.length, run }]
   }).reverse()
 }
@@ -153,7 +156,7 @@ export function realKey(run: RealRun) {
   const o = run.odo, s = run.steps
   return ['run', s.length, o.length, s[0]?.end, s.at(-1)?.end, o.at(-1)?.t, o.at(-1)?.x, o.at(-1)?.y].join(':')
 }
-/** Add a run to the saved list (newest first). Opening the same run again moves it to the top instead of adding a copy. */
+/** Add a run to the saved list (newest first). Simulated runs are not kept. Opening the same run again moves it to the top instead of adding a copy. */
 export function rememberRun(list: SavedReal[], run: RealRun, now = new Date()): SavedReal[] {
   const key = realKey(run)
   return [{ key, name: run.name, saved: now.toISOString(), run }, ...list.filter(x => x.key !== key)].slice(0, savedRealLimit)

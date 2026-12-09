@@ -126,11 +126,12 @@ export function RealPanel({ s }: { s: Studio }) {
       <p className="muted">Runs saved in the Auto Viewer in this browser. Pick one to watch it here.</p>
       <div className="viewer-runs" role="group" aria-label="Auto Viewer runs">{s.viewerList.map(v=>
         <button key={v.id} className={real?.viewerId===v.id?'selected':''} onClick={()=>s.loadViewerRun(v)}>
-          <span>{v.name}{v.note?<small> · {v.note}</small>:null}</span><small>{v.steps} steps · {v.samples?v.samples+' position samples':'no position samples'}</small></button>)}</div>
+          <span>{v.name}{v.note?<small> · {v.note}</small>:null}{v.run.simulated?<small className="sim-tag"> · simulated</small>:null}</span><small>{v.steps} steps · {v.samples?v.samples+' position samples':'no position samples'}</small></button>)}</div>
     </>:<p className="muted">No runs saved in the Auto Viewer in this browser yet. Record one there (or use its “Open in simulator”), or load a file below.</p>}
     <div className="dialog-actions"><button onClick={s.refreshViewerRuns}>Refresh list</button><a className="button-link" href={VIEWER_URL} target="_blank" rel="noopener">Open the Auto Viewer</a></div>
     {real&&<>
       <h3>Watch this run</h3>
+      {real.simulated&&<p className="muted">Simulated run: it came from VOSS through the Auto Viewer, and is not saved with the real runs.</p>}
       <p>Plays “{real.name}” on the field: the robot moves along its recorded position (its own odometry), with the steps it ran. The lift and intake follow the step targets (estimated).</p>
       <div className="dialog-actions">
         <button className="primary" disabled={s.busy||!s.source||!real.odo.length} onClick={()=>void s.watchReal()}>{s.busy?'Preparing…':'Watch this run'}</button>
@@ -175,7 +176,8 @@ export function RealPanel({ s }: { s: Studio }) {
       <p className="uses">{usesLine({...s.options,physics:'physics'})}</p>
       <div className="bench-list">{s.calibrationKeys.map(k=><label key={k}><input type="checkbox" checked={s.calibKeys.includes(k)} onChange={()=>s.setCalibKeys(v=>v.includes(k)?v.filter(x=>x!==k):[...v,k] as CalibrationKey[])}/>
         <b>{profileLabels[k]}</b><small>now {s.options.profile[k]} · allowed {calibrationLimits[k].join('–')}</small></label>)}</div>
-      <div className="dialog-actions"><button className="primary" disabled={!s.ready||!!s.job||!s.calibKeys.length} onClick={s.runCalibration}>Calibrate</button>
+      {real.simulated&&<p className="muted">This is a simulated run (sent from VOSS to the Auto Viewer), so it cannot calibrate the simulator. Use a run recorded on the robot.</p>}
+      <div className="dialog-actions"><button className="primary" disabled={!s.ready||!!s.job||!s.calibKeys.length||real.simulated} onClick={s.runCalibration}>Calibrate</button>
         {s.job?.kind==='calibrate'&&<button onClick={s.stopJobs}>Stop</button>}
         {cal&&<button className="primary" disabled={!Object.keys(cal.changed).length} onClick={s.applyCalibration}>Apply to robot profile</button>}</div>
       {s.job?.kind==='calibrate'&&<><progress value={s.job.done} max={s.job.total}/><p>{s.job.done} / {s.job.total} simulated runs</p></>}

@@ -11,12 +11,13 @@ import { calibrationKeys, compareRuns, parseRealFile, parseRealLines, readSavedR
 import { alignedTime, buildRealReplay, frameAt, frameLookup, isRealReplay } from '../core/realReplay'
 import { batchStats, defaults, DT, headless, modeLimitS, perturb, Simulation, SIM_VERSION, v32PreloadAlliance, type BatchRow, type Frame, type Options, type Replay } from '../core/simulation'
 import { loadReplays, readReplay, storeGet, storePut, validateGlb } from '../core/storage'
+import { createLink, linkMessage, type Link, type Received } from '../core/link'
 import { benchResults, benchTests, type BenchResult } from '../core/testbench'
 import { timingAnalysis, type Timing } from '../core/timing'
 import { f2 } from '../ui/Telemetry'
 import type { Cad, Layers, StartPicker, View } from '../ui/Viewport'
 import {
-  gamepadMap, immutableSet, keyButtons, projectName, routeShort, setText, startWorker, wrapDegrees,
+  gamepadMap, immutableSet, keyButtons, projectName, routeShort, setText, startWorker, VIEWER_URL, viewerPayload, wrapDegrees,
   type Bottom, type Inspector, type Panel, type Setup, type Source,
 } from './shared'
 
@@ -70,7 +71,7 @@ export function useStudio(){
   // Read the saved list once; every change waits for it, so a run handed over while the page loads is added to it, not written over it.
   const savedLoad=useRef<Promise<void>>(undefined)
   const savedReady=()=>savedLoad.current??=storeGet<unknown>('realRuns').then(value=>{const list=readSavedReal(value);savedRef.current=list;setSavedReal(list)}).catch(()=>undefined)
-  const rememberReal=(run:RealRun)=>void savedReady().then(()=>storeSavedReal(rememberRun(savedRef.current,run)))
+  const rememberReal=(run:RealRun)=>{if(!run.simulated)void savedReady().then(()=>storeSavedReal(rememberRun(savedRef.current,run)))}
   const forgetReal=(key:string)=>void savedReady().then(()=>storeSavedReal(savedRef.current.filter(x=>x.key!==key)))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(()=>{void savedReady()},[])
@@ -368,37 +369,63 @@ export function useStudio(){
     const real=isRealReplay(replay)?replay.real:undefined
     return {frame:frameAt(replay.frames,t),ghost:real?.sim&&state.showGhost?frameAt(real.sim.frames,alignedTime(real.align,t)):undefined}
   },[])
-  /* ----- Auto Viewer link: its saved runs (same site storage) and runs it hands over ----- */
+  /* ----- Auto Viewer link (core/link.ts): its saved runs (same site storage), runs it hands over, runs sent to it ----- */
+  const link=useRef<Link|undefined>(undefined)
+  const [linkNote,setLinkNote]=useState<{text:string;ok:boolean;retry?:()=>void}>()
+  useEffect(()=>{if(!linkNote?.ok)return;const id=setTimeout(()=>setLinkNote(undefined),4000);return ()=>clearTimeout(id)},[linkNote])
+  const receiveRef=useRef<(d:unknown)=>Received>(()=>({ok:false,reason:'not ready'}))
+  /** A run handed over by the Auto Viewer. A run in progress here is left alone: the run waits in Real robot. */
+  receiveRef.current=(d:unknown)=>{
+    const data=d as {kind?:string;type?:string;id?:unknown;name?:unknown;lines?:unknown;sim?:unknown}|null
+    if(!data||(data.kind??data.type)!=='vav-run'||!Array.isArray(data.lines))return {ok:false,reason:'not a run'}
+    const run=parseRealLines(data.lines.map(l=>String((l as {s?:unknown})?.s??l??'')),String(data.name||'Auto Viewer run').slice(0,80))
+    if(!run.steps.length)return {ok:false,reason:'the run has no #S step records'}
+    if(data.id)run.viewerId=String(data.id).slice(0,80)
+    if(data.sim)run.simulated=true
+    rememberReal(run)
+    setRealRuns([run]);setRealIndex(0);setShowReal(true);setRealSim(undefined);setCalibration(undefined)
+    const busyHere=live.current.phase==='running'||live.current.phase==='paused'
+    if(busyHere)setToast('Run “'+run.name+'” received: open Real robot to watch it after this run')
+    else{setPanel('real');setPendingWatch(true);setToast('Run “'+run.name+'” received from the Auto Viewer')}
+    try{window.focus()}catch{/* the browser decides */}
+    return {ok:true}
+  }
   useEffect(()=>{
     refreshViewerRuns()
     const onStorage=(e:StorageEvent)=>{if(e.key===viewerRunsKey)refreshViewerRuns()}
     window.addEventListener('storage',onStorage)
-    const take=(d:{type?:string;id?:unknown;name?:unknown;lines?:unknown}|null)=>{
-      if(!d||d.type!=='vav-run'||!Array.isArray(d.lines))return false
-      const run=parseRealLines(d.lines.map(l=>String((l as {s?:unknown})?.s??l??'')),String(d.name||'Auto Viewer run').slice(0,80))
-      if(!run.steps.length){setError('The run from the Auto Viewer has no #S step records');return true}
-      if(d.id)run.viewerId=String(d.id).slice(0,80)
-      rememberReal(run)
-      setRealRuns([run]);setRealIndex(0);setShowReal(true);setRealSim(undefined);setPanel('real');setPendingWatch(true)
-      return true
-    }
-    let onMessage:((e:MessageEvent)=>void)|undefined
+    const l=link.current=createLink({app:'voss',appVersion:SIM_VERSION,peerUrl:VIEWER_URL,onReceive:d=>receiveRef.current(d)})
     const params=new URLSearchParams(location.search)
+    // Older Auto Viewer pages (cached) still hand over with ?from=viewer and vav.toSim.
+    let onMessage:((e:MessageEvent)=>void)|undefined
     if(params.get('from')==='viewer'){
       history.replaceState(null,'',location.pathname)
       let handled=false
       try{
         const raw=localStorage.getItem('vav.toSim')
-        if(raw){localStorage.removeItem('vav.toSim');handled=take(JSON.parse(raw))}
+        if(raw){localStorage.removeItem('vav.toSim');handled=receiveRef.current({...JSON.parse(raw),kind:'vav-run'}).ok}
       }catch{/* fall back to postMessage */}
       if(!handled&&window.opener){
-        onMessage=e=>{if(e.source===window.opener&&take(e.data))window.removeEventListener('message',onMessage!)}
+        onMessage=e=>{if(e.source===window.opener&&e.data?.type==='vav-run'){receiveRef.current({...e.data,kind:'vav-run'});window.removeEventListener('message',onMessage!)}}
         window.addEventListener('message',onMessage)
         window.opener.postMessage({type:'voss-sim-ready'},'*')
-      }else if(!handled)setError('The run from the Auto Viewer was not found. Open it again from the Auto Viewer.')
+      }
     }
-    return ()=>{window.removeEventListener('storage',onStorage);if(onMessage)window.removeEventListener('message',onMessage)}
+    l.cleanup()
+    if(params.get('link')){
+      history.replaceState(null,'',location.pathname)
+      void l.takeFromUrl(params.toString()).then(r=>{if(r&&!r.ok)setError(r.reason==='missing'?'The run from the Auto Viewer was not found. Send it again from the Auto Viewer.':'Could not take the run from the Auto Viewer: '+(r.detail??r.reason))})
+    }
+    return ()=>{window.removeEventListener('storage',onStorage);if(onMessage)window.removeEventListener('message',onMessage);l.close();link.current=undefined}
   },[refreshViewerRuns])
+  /** Send the shown run to the Auto Viewer (its open tab, or a new one). Called straight from the click. */
+  const sendToViewer=(replay=result,forceNew=false)=>{
+    if(!replay||!link.current)return
+    const payload=viewerPayload(replay)
+    setLinkNote({text:'Sending to the Auto Viewer…',ok:true})
+    void link.current.send(payload,forceNew).then(r=>setLinkNote(r.ok?{text:linkMessage(r,'Auto Viewer'),ok:true}:
+      {text:linkMessage(r,'Auto Viewer'),ok:false,retry:()=>sendToViewer(replay,r.reason==='no-answer'||r.reason==='timeout'||r.reason==='version')}))
+  }
   const runBatch=async ()=>{
     if(!source||source.program.issues.length)return
     const configuration:Options={...options,mode:'diagnostic'}
@@ -509,7 +536,7 @@ export function useStudio(){
   const loadViewerRun=(entry:ViewerEntry)=>{
     rememberReal(entry.run)
     setRealRuns([entry.run]);setRealIndex(0);setShowReal(true);setCalibration(undefined);setRealSim(undefined)
-    setToast('Loaded “'+entry.run.name+'” from the Auto Viewer and saved it in VOSS')
+    setToast(entry.run.simulated?'Loaded the simulated run “'+entry.run.name+'” (not kept with the real runs)':'Loaded “'+entry.run.name+'” from the Auto Viewer and saved it in VOSS')
   }
   /** Watch a run saved in VOSS. */
   const watchSaved=(entry:SavedReal)=>{
@@ -522,7 +549,7 @@ export function useStudio(){
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[pendingWatch,source,real])
   const runCalibration=async()=>{
-    if(!source||source.program.issues.length||!real||!calibKeys.length)return
+    if(!source||source.program.issues.length||!real||real.simulated||!calibKeys.length)return
     stopJobs();setCalibration(undefined)
     let w:Worker
     try{w=await startWorker('jobs')}catch(e){setError(setText(e));return}
@@ -672,7 +699,7 @@ export function useStudio(){
     realRuns,real,realIndex,setRealIndex,showReal,setShowReal,realOverlay,realComparison,realSim,runRealSim,loadReal,
     poll,viewerList,refreshViewerRuns,loadViewerRun,watchReal,savedReal,watchSaved,forgetReal,realKey,realReplay,ghost,showGhost,setShowGhost,realObjects,setRealObjects,playing,togglePlay,
     calibKeys,setCalibKeys,calibration,runCalibration,applyCalibration,calibrationKeys,
-    loaderPick,setLoaderPick,loadPin,setLoadPin,onArrival,setOnArrival,opensOnArrival,setOpensOnArrival,showLoads,setShowLoads,loadActions,loadStock,loadsEnabled,loaderRaised,loadNow,setLoads,keepRunLoads,liveSim,
+    sendToViewer,linkNote,setLinkNote,loaderPick,setLoaderPick,loadPin,setLoadPin,onArrival,setOnArrival,opensOnArrival,setOpensOnArrival,showLoads,setShowLoads,loadActions,loadStock,loadsEnabled,loaderRaised,loadNow,setLoads,keepRunLoads,liveSim,
   }
 }
 export type Studio = ReturnType<typeof useStudio>

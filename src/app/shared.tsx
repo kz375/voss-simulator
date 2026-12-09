@@ -79,19 +79,20 @@ export const fileInput = (ref:{current:HTMLInputElement|null}) => ref.current?.c
 export const immutableSet = <T,>(values:T[], value:T) => values.includes(value)?values.filter(v=>v!==value):[...values,value]
 export const projectName = (name:string) => name.replace(/\.(v5blocks|py)$/i,'').replace(/_/g,' ')
 
-/** Auto Viewer (data site). Same GitHub Pages origin, so a run can be handed over through localStorage; postMessage covers other origins. */
-export const VIEWER_URL = 'https://kz375.github.io/override-auto-viewer/'
+/**
+ * Auto Viewer (data site), on the same GitHub Pages origin as VOSS, so the two hand runs over through the link
+ * (core/link.ts). Elsewhere (local dev, tests) it is looked for at /override-auto-viewer/ on the same origin.
+ */
+const PAGES_VIEWER = 'https://kz375.github.io/override-auto-viewer/'
+export const VIEWER_URL = typeof location === 'undefined' || location.hostname === 'kz375.github.io' || !/^https?:$/.test(location.protocol)
+  ? PAGES_VIEWER : location.origin + '/override-auto-viewer/'
 export const telemetryText = (r:Replay) => (r.console??[]).map(c=>c.text).join('\n')
-export function openInViewer(r:Replay){
-  const payload={type:'voss-run',program:r.program,hash:r.hash,text:telemetryText(r)}
-  try{localStorage.setItem('voss.run',JSON.stringify(payload))}catch{/* storage full or blocked: postMessage still works */}
-  const viewer=window.open(VIEWER_URL+'?from=voss','_blank')
-  const onMessage=(e:MessageEvent)=>{
-    if(e.source!==viewer||e.data?.type!=='voss-viewer-ready')return
-    viewer?.postMessage(payload,'*');window.removeEventListener('message',onMessage)
-  }
-  window.addEventListener('message',onMessage)
-  setTimeout(()=>window.removeEventListener('message',onMessage),30000)
+/** Same text, same id: the Auto Viewer keeps one copy of a simulated run however often it is sent. */
+function fingerprint(text:string){let h=2166136261;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619)>>>0;return h.toString(36)}
+/** What VOSS hands the Auto Viewer: a simulated run's telemetry (#R/#S/#O lines), marked as simulated. */
+export function viewerPayload(r:Replay){
+  const text=telemetryText(r)
+  return {kind:'voss-run',type:'voss-run',program:r.program,hash:r.hash,text,runId:'voss:'+r.hash.slice(0,12)+':'+fingerprint(text),sim:true}
 }
 
 /** Start a module worker; the offline single-file build inlines it instead. */

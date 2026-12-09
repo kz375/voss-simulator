@@ -13,7 +13,7 @@ import Viewport, { type View } from '../ui/Viewport'
 import { LoaderBar } from './loaders'
 import { PanelBody } from './panels'
 import {
-  bottomLabels, emptyFrames, inspectorLabels, groupOf, groups, labels, Metric, openInViewer, telemetryText, ToolButton, viewIcons, viewLabels, wrapDegrees,
+  bottomLabels, emptyFrames, inspectorLabels, groupOf, groups, labels, Metric, telemetryText, ToolButton, viewIcons, viewLabels, wrapDegrees,
   type Bottom, type GroupId, type Inspector, type Panel,
 } from './shared'
 import { useStudio } from './useStudio'
@@ -128,7 +128,7 @@ export default function App(){
           <div className="bottom-header"><div className="bottom-tabs">{(Object.keys(bottomLabels) as Bottom[]).map(tab=><button key={tab} className={s.bottom===tab?'active':''} aria-label={bottomLabels[tab]} onClick={()=>{s.setBottom(tab);if(tab==='collisions')s.setLayers(l=>({...l,collider:true}));else s.setSelectedCollision(undefined)}}>{bottomLabels[tab]}{tab==='log'&&logs.length>0&&<small>{logs.length}</small>}{tab==='collisions'&&collisions.length+s.ruleNotes.length>0&&<small className={s.ruleNotes.length||collisions.some(hit=>collisionSeverity(hit)==='hit')?'sev-badge-hit':''} title="Red: an unexpected hit or a rule check">{collisions.length+s.ruleNotes.length}</small>}</button>)}</div>
             <div className="bottom-actions">{result&&<><ToolButton icon={Save} title="Save replay" onClick={()=>s.saveReplay()}/><ToolButton icon={ArrowDownToLine} title="Export replay" onClick={()=>download('voss-replay.json',result)}/>
               <ToolButton icon={CodeXml} title="Export telemetry text (#R/#S/#O)" disabled={!result.console?.length} onClick={()=>download('voss-telemetry.txt',telemetryText(result))}/>
-              <ToolButton icon={Activity} title="Open in Auto Viewer" disabled={!result.console?.length} onClick={()=>openInViewer(result)}/></>}</div></div>
+              <ToolButton icon={Activity} title="Open in Auto Viewer" disabled={!result.console?.length} onClick={()=>s.sendToViewer(result)}/></>}</div></div>
           {s.bottom==='timeline'&&<div className="timeline">
             <div className="timeline-top"><span>{result&&<button className="play-button" aria-label={s.playing?'Pause replay':'Play replay'} title={s.playing?'Pause replay':'Play replay'} onClick={s.togglePlay} disabled={running||phase==='paused'}>{s.playing?<Pause size={13} fill="currentColor"/>:<Play size={13} fill="currentColor"/>}</button>}
               <i className="yellow-dot"/>{s.realReplay?'Real run · '+s.realReplay.real.name:isReplay?'Replay':s.mission} <b>{s.activeStep || '—'} / {s.steps.length||'—'}</b></span>
@@ -179,6 +179,8 @@ export default function App(){
     </div>
     <footer className="statusbar"><span><span className="signal"/>{s.programHeading}</span><span><Braces size={13}/>{activeOptions.bench?.length?'Test bench':activeOptions.source==='reference'?'Reference controller':options.source==='experiment'||options.crazy?'Experiment values':s.source?.program.kind==='python'?'Python subset':'Running the real blocks'}</span><span>{s.source?.program.hash.slice(0,12)??'Loading'}</span><div className="top-fill"/>{s.job&&<span className="job-status">{s.job.kind==='sweep'?'PID sweep':'Calibration'} {s.job.done}/{s.job.total}</span>}<span>{activeOptions.layout==='relative'?'Relative route · no field objects':activeOptions.physics==='physics'?'Physics · partial scoring':'Kinematic · no field objects'}</span><span>v{SIM_VERSION}</span></footer>
     {s.toast&&<div className="toast" role="status">{s.toast}</div>}
+    {s.linkNote&&<div className={'toast link-note'+(s.linkNote.ok?'':' error')} role={s.linkNote.ok?'status':'alert'} data-testid="link-note"><span>{s.linkNote.text}</span>
+      {s.linkNote.retry&&<button onClick={s.linkNote.retry}>Retry</button>}<ToolButton icon={X} title="Dismiss" onClick={()=>s.setLinkNote(undefined)}/></div>}
     {s.error&&<div className="toast error" role="alert"><span>{s.error}</span><ToolButton icon={X} title="Dismiss" onClick={()=>s.setError('')}/></div>}
     {s.panel&&<div className="dialog-scrim" onMouseDown={e=>{if(e.target===e.currentTarget)s.setPanel(undefined)}}>
       <section className="dialog" role="dialog" aria-modal="true" aria-label={labels[s.panel]}>

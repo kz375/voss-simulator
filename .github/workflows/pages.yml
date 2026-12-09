@@ -60,7 +60,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Browser tests against the dev server, using the runner's Google Chrome.
-      - run: npx playwright test e2e/studio.spec.ts
+      - run: npx playwright test e2e/studio.spec.ts e2e/link.spec.ts
       # Single-file offline build: package it, then open it with the network off.
       - run: npm run package:web -- /tmp/voss-web.zip --offline-html /tmp/voss-offline.html
       - run: npx playwright test e2e/offline.spec.ts
