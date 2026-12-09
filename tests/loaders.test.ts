@@ -23,11 +23,13 @@ describe('Loader geometry (Appendix A, Loader Specifications)', () => {
     const at = [[-halfField, -1492.6], [-halfField, 1492.6], [halfField, -1492.6], [halfField, 1492.6]]
     loaders.forEach((l, i) => { expect(l.x).toBeCloseTo(at[i][0], 6); expect(l.y).toBeCloseTo(at[i][1], 6) })
     expect(depth(l0.axisX)).toBeCloseTo(47.5, 5)
-    const lowered = loaderTube(l0, 0), raised = loaderTube(l0, loaderSpec.travel)
-    expect(lowered.z).toBeCloseTo(82.5, 5)
-    expect(lowered.z + loaderSpec.tubeLength).toBeCloseTo(365, 5)
-    expect(raised.z + loaderSpec.tubeLength).toBeCloseTo(583.5, 5)
-    expect(raised.z).toBeCloseTo(301, 5)
+    const lowered = loaderTube(l0, 0)[0], raised = loaderTube(l0, loaderSpec.travel)[0]
+    expect(lowered.z - loaderSpec.tubeLength / 2).toBeCloseTo(82.5, 5)
+    expect(lowered.z + loaderSpec.tubeLength / 2).toBeCloseTo(365, 5)
+    expect(raised.z + loaderSpec.tubeLength / 2).toBeCloseTo(583.5, 5)
+    expect(raised.z - loaderSpec.tubeLength / 2).toBeCloseTo(301, 5)
+    // The wall slabs leave the 86 mm opening clear.
+    for (const f of loaderTube(l0, 0)) expect(Math.hypot(f.x - l0.axisX, f.y - l0.y) - loaderSpec.tubeWall / 2).toBeCloseTo(43, 5)
     // The tube sits between the back plate and the collar's front bar, inside the 95 mm collar.
     const r = loaderSpec.bore / 2 + loaderSpec.tubeWall
     expect(depth(l0.axisX) - r).toBeGreaterThanOrEqual(loaderSpec.plate)

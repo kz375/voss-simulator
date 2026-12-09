@@ -230,12 +230,18 @@ export function loaderBracket(l: (typeof loaders)[number]): Fixture[] {
   }
   return parts
 }
-/** The loader's clear tube: a round shell from its bottom (z = 0) up, with the 86 mm opening. */
-export const loaderTubeShape: Shell = { shape: 'shell', rings: [[0, loaderSpec.bore / 2 + loaderSpec.tubeWall, loaderSpec.bore / 2],
-  [loaderSpec.tubeLength, loaderSpec.bore / 2 + loaderSpec.tubeWall, loaderSpec.bore / 2]] }
-/** Fixture of loader l's tube, raised `raise` mm. */
-export const loaderTube = (l: (typeof loaders)[number], raise: number): Fixture =>
-  ({ ...loaderTubeShape, id: 'Loader ' + (l.i + 1), x: l.axisX, y: l.y, z: loaderTubeBottom(raise) })
+/**
+ * Loader l's clear tube, raised `raise` mm: 24 thin wall slabs around the 86 mm opening (a round shell's pieces
+ * would be too thin for a 1.5 mm wall), each tangent to the bore, the full length of the tube.
+ */
+export function loaderTube(l: (typeof loaders)[number], raise: number): Fixture[] {
+  const s = loaderSpec, n = 24, r = s.bore / 2 + s.tubeWall / 2, z = loaderTubeBottom(raise) + s.tubeLength / 2
+  const width = 2 * (s.bore / 2 + s.tubeWall) * Math.tan(Math.PI / n)
+  return Array.from({ length: n }, (_, k) => {
+    const a = (k + .5) * 2 * Math.PI / n
+    return turnedBox('Loader ' + (l.i + 1), l.axisX + r * Math.cos(a), l.y + r * Math.sin(a), z, s.tubeWall, width, s.tubeLength, -a / DEG)
+  })
+}
 
 /** A game rule the run broke or came close to (loader and Load Zone checks). */
 export type RuleNote = { time: number; rule: string; text: string; loader?: number }

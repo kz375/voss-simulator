@@ -48,12 +48,18 @@ export function createCollisionOverlay() {
     if (fixture.rotation) part.quaternion.set(fixture.rotation.x, fixture.rotation.y, fixture.rotation.z, fixture.rotation.w)
     fixed.add(part)
   }
-  const tubeWire = wire([loaderTube(loaders[0], 0)])
+  // Each loader's tube: its wall slabs in one group, moved up and down as the tube is raised.
+  const tubeWire = wire([loaderTube(loaders[0], 0)[0]])
   const tubes = loaders.map(l => {
-    const part = new T.LineSegments(tubeWire, fieldMaterial), f = loaderTube(l, 0)
-    part.position.copy(scenePoint(f.x, f.y, f.z))
+    const part = new T.Group(), base = scenePoint(0, 0, loaderTube(l, 0)[0].z).y
+    for (const f of loaderTube(l, 0)) {
+      const slab = new T.LineSegments(tubeWire, fieldMaterial)
+      slab.position.copy(scenePoint(f.x, f.y, f.z))
+      if (f.rotation) slab.quaternion.set(f.rotation.x, f.rotation.y, f.rotation.z, f.rotation.w)
+      part.add(slab)
+    }
     fixed.add(part)
-    return { part, l }
+    return { part, l, base }
   })
   const wires = { cup:wire(pieceShapes('cup')), pin:wire(pieceShapes('pin')) }
   const byId = new Map<string, T.LineSegments>()
@@ -62,7 +68,7 @@ export function createCollisionOverlay() {
   function update(show: boolean, options: Options, pose: Pose, lift: number, pieces: Piece[], hit?: Collision, raise?: number[]) {
     group.visible = show && options.physics === 'physics'
     if (!group.visible) return
-    for (const { part, l } of tubes) part.position.y = scenePoint(0, 0, loaderTube(l, raise?.[l.i] ?? 0).z).y
+    for (const { part, l, base } of tubes) part.position.y = scenePoint(0, 0, loaderTube(l, raise?.[l.i] ?? 0)[0].z).y - base
     const fieldActive = options.layout !== 'relative'
     fixed.visible = objects.visible = fieldActive
     if (profile !== options.profile || layout !== options.layout) {
@@ -106,7 +112,7 @@ export function createCollisionOverlay() {
     if (hit?.point) impact.position.copy(scenePoint(hit.point.x, hit.point.y, hit.point.z))
   }
   function dispose() {
-    for (const object of [...fixed.children, ...robot.children]) (object as T.LineSegments).geometry.dispose()
+    for (const object of [...fixed.children, ...robot.children]) if (object instanceof T.LineSegments) object.geometry.dispose()
     tubeWire.dispose()
     wires.cup.dispose();wires.pin.dispose()
     for (const material of [frameMaterial, fieldMaterial, pieceMaterial, impactMaterial, halo.material]) material.dispose()

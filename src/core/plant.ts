@@ -209,10 +209,12 @@ export class Hardware {
     // Each loader's tube is a fixed body of its own, moved when the tube is raised or lowered. Made last, so the
     // bodies and colliders above keep the order (and the solver the same results) they had before the tubes.
     if (this.layout !== 'relative') for (const l of loaders) {
-      const f = loaderTube(l, 0)
-      const body = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(f.x/1000, f.z/1000, -f.y/1000))
-      for (const desc of this.colliders(f)) {
-        const collider = world.createCollider(this.surface(desc,fieldMaterial.fixture).setCollisionGroups(fieldGroups), body)
+      const bottom = loaderTubeBottom(0)
+      const body = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(l.axisX/1000, bottom/1000, -l.y/1000))
+      for (const f of loaderTube(l, 0)) for (const desc of this.colliders(f)) {
+        if (f.rotation) desc.setRotation(f.rotation)
+        const collider = world.createCollider(this.surface(desc,fieldMaterial.fixture)
+          .setTranslation((f.x - l.axisX)/1000, (f.z - bottom)/1000, -(f.y - l.y)/1000).setCollisionGroups(fieldGroups), body)
         this.solid.set(collider.handle, f.id)
       }
       this.tubes.push(body)
