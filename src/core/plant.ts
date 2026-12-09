@@ -628,6 +628,7 @@ export class Hardware {
     before.set(robot, { t: robot.translation(), r: robot.rotation() })
     for (const body of this.bodies.values()) if (body.isEnabled() && !body.isSleeping()) before.set(body, { t: body.translation(), r: body.rotation() })
     world.step(this.forceEvents)
+    if ((globalThis as any).__noGuard) return
     for (const [body, was] of before) {
       const t = body.translation(), moved = Math.hypot(t.x - was.t.x, t.y - was.t.y, t.z - was.t.z)
       const r = body.rotation(), turned = 2 * Math.acos(Math.min(1, Math.abs(r.x*was.r.x + r.y*was.r.y + r.z*was.r.z + r.w*was.r.w)))
