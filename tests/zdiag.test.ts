@@ -23,6 +23,7 @@ test('events60', async () => {
       }
     }
     const steps = r.steps.map((st: any) => { const f = r.frames.filter((f: any) => f.time <= (st.end ?? 99)).at(-1); return `s${st.step}:${st.start.toFixed(1)}-${st.end?.toFixed(1)}(${f.pose.x.toFixed(0)},${f.pose.y.toFixed(0)},${f.pose.heading.toFixed(0)})` })
+    if (file.includes('plan')) console.log('HITS', file, r.collisions.filter((c: any) => c.time > 23 && (c.impulseNs ?? 0) > .2).map((c: any) => `${c.time.toFixed(2)}:${c.part}>${c.with}:${(c.impulseNs ?? 0).toFixed(1)}`).join(' '))
     if (file.includes('plan')) console.log('POSES', file, steps.join(' '))
     const fin = r.final.pieces.filter((p: any) => p.goal).map((p: any) => p.id + '@' + p.goal)
     console.log('RUN', file, r.status, '|', out.join(' | '), '| SCORED', fin.join(' '), '| fails', r.logs.filter((l: any) => l.code < 0).length, '| bad hits', r.collisions.filter((c: any) => (c.impulseNs ?? 0) > 5).length)
