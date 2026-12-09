@@ -237,10 +237,7 @@ const goalOutline: Outline = [[1, .567], [.567, 1], [-.567, 1], [-1, .567], [-1,
  */
 const pinCone = (s: 1 | -1): Hull[] => [[[11, 33.5], [15, 30]], [[15, 30], [30, 26]], [[30, 26], [44, 23], [56, 20.7]],
   [[56, 20.7], [66, 18], [80.4, 17.8], [82.1, 16.6], [82.5, 14]]].map(rows => ({ shape: 'hull', outline: pinOutline, rings: rows.map(([y, r]) => [s * y, r] as const).sort((a, b) => a[0] - b[0]) }))
-const pin: Shape[] = [
-  { shape: 'hull', outline: pinOutline, rings: [[-11, 33.5], [-9.2, 37.5], [-7.7, 39.7], [-5, 40.15], [5, 40.15], [7.7, 39.7], [9.2, 37.5], [11, 33.5]] },
-  ...pinCone(1), ...pinCone(-1),
-]
+const pin: Shape[] = [{ shape: 'hull', rings: [[-82.5,17.2],[-66.3,17.8],[-8,29.8],[-3,40.15],[3,40.15],[8,29.8],[66.3,17.8],[82.5,17.2]] }]
 /**
  * Cup: two molded halves joined at the waist (one clear, one grey), each a round shell whose wall follows the
  * molded profile (outer and inner radius), with a solid plug at the waist. One band per half keeps the cost of the
