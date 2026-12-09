@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import { DEG, clamp, localToField, midpoint, motors, type MotorSpec, type Pose, type Profile } from './model'
-import { goals, halfField, nestedPinOffsetMm, startingPieces, type Layout, type Piece } from './field'
-import { chassisHeight, convexSections, createPreloadPin, fieldFixtures, fieldMaterial, intakeGeometry, intakeHeldHeight, pieceOrientation, pieceShapes, robotFixtures, type Collision, type Fixture, type PreloadAlliance, type Shape } from './collision'
+import { goals, halfField, loaders, loaderSpec, loaderTubeBottom, nestedPinOffsetMm, robotAlliance, startingPieces, type Layout, type LoaderAction, type Piece } from './field'
+import { chassisHeight, convexSections, createPreloadPin, fieldFixtures, fieldMaterial, intakeGeometry, intakeHeldHeight, loaderTube, pieceOrientation, pieceShapes, robotFixtures, type Collision, type Fixture, type PreloadAlliance, type RuleNote, type Shape } from './collision'
 
 const gravity = 9.81
 const impactWindowS = .035
@@ -128,6 +128,14 @@ export class Hardware {
   lastIntakeDir = 0
   axes: Record<string, number> = { Axis1: 0, Axis3: 0 }
   buttons = new Set<string>()
+  /** How far each loader's tube is raised (mm, 0 to loaderSpec.travel), and where it is going. */
+  loaderRaise = loaders.map(() => 0)
+  private loaderGoal = loaders.map(() => 0)
+  private tubes: RAPIER.RigidBody[] = []
+  private matchLoads = 0
+  private matchTime = -1
+  /** Loader and Load Zone rule checks (see loading.ts). */
+  ruleNotes: RuleNote[] = []
   constructor(readonly profile: Profile, readonly start: Pose, readonly mode: PhysicsMode, readonly layout: Layout, specs = motors) {
     for (const spec of specs) this.motors.set(spec.name, new Motor(spec))
     this.pose = { ...start }
@@ -168,6 +176,16 @@ export class Hardware {
           const collider = world.createCollider(this.surface(desc,material).setTranslation(f.x/1000, f.z/1000, -f.y/1000).setCollisionGroups(fieldGroups))
           this.solid.set(collider.handle, f.id)
         }
+      }
+      // Each loader's tube is a fixed body of its own, moved when the tube is raised or lowered.
+      for (const l of loaders) {
+        const f = loaderTube(l, 0)
+        const body = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(f.x/1000, f.z/1000, -f.y/1000))
+        for (const desc of this.colliders(f)) {
+          const collider = world.createCollider(this.surface(desc,fieldMaterial.fixture).setCollisionGroups(fieldGroups), body)
+          this.solid.set(collider.handle, f.id)
+        }
+        this.tubes.push(body)
       }
       for (const piece of this.pieces) this.createPiece(piece)
     }
@@ -242,6 +260,49 @@ export class Hardware {
     this.createPiece(pin)
     this.bodies.get(pin.id)!.setEnabled(false)
     this.pieces.push(pin)
+  }
+  /** Index of the loader whose tube a piece stands in, if any. */
+  loaderAt(x: number, y: number) {
+    const l = loaders.find(l => Math.hypot(x - l.axisX, y - l.y) < loaderSpec.bore / 2 + 6)
+    return l?.i
+  }
+  /**
+   * Carry out a loader action: raise or lower the tube, or drop a Match Load in through the top. The piece is let go
+   * just above the tube (or above the pieces already standing in it) and falls into place; a pin in a cup goes in
+   * nested. Only on a field layout with physics. Returns the new pieces.
+   */
+  loaderAction(a: LoaderAction): Piece[] {
+    const l = loaders[a.loader]
+    if (!l || !this.world || this.layout === 'relative') return []
+    if (a.action === 'raise' || a.action === 'lower') { this.loaderGoal[l.i] = a.action === 'raise' ? loaderSpec.travel : 0; return [] }
+    // Top of whatever already stands in this loader, pieces still falling in included.
+    let top = loaderTubeBottom(this.loaderRaise[l.i]) + loaderSpec.tubeLength
+    for (const p of this.pieces) if (!p.held && this.loaderAt(p.x, p.y) === l.i) top = Math.max(top, p.z + (p.horizontal ? 41 : 83))
+    const pin = a.pin ?? 'yellow', made: Piece[] = []
+    const piece = (kind: Piece['kind'], z: number): Piece => {
+      const p: Piece = { id: 'm' + ++this.matchLoads, kind, x: l.axisX, y: l.y, z, angle: 0, horizontal: false,
+        color: kind === 'pin' ? pin : 'neutral', bottom: kind === 'pin' ? 'yellow' : 'neutral' }
+      this.pieces.push(p); this.createPiece(p); made.push(p)
+      return p
+    }
+    if (a.action === 'pin') piece('pin', top + 6 + 82.5)
+    else {
+      const cup = piece('cup', top + 6 + 82.25)
+      if (a.action === 'stack') piece('pin', cup.z + nestedPinOffsetMm).stackOn = cup.id
+    }
+    return made
+  }
+  /** Moves the loader tubes toward their goals (raised or lowered) at the speed of a drive team member's lift. */
+  private moveLoaders(dt: number) {
+    const rate = loaderSpec.travel / loaderSpec.raiseS
+    this.tubes.forEach((body, i) => {
+      const now = this.loaderRaise[i], goal = this.loaderGoal[i]
+      if (now === goal) return
+      const next = now + clamp(goal - now, -rate * dt, rate * dt)
+      this.loaderRaise[i] = next
+      const t = body.translation()
+      body.setTranslation({ x: t.x, y: loaderTubeBottom(next) / 1000, z: t.z }, true)
+    })
   }
   private recordContacts(time: number, dt: number, velocity: RAPIER.Vector, yawRate: number, liftRate: number) {
     if (time<0 || !this.forceEvents) return
@@ -387,6 +448,7 @@ export class Hardware {
     return [this.lift-sweep(-1,this.lift),this.lift+sweep(1,maxLiftTurns-this.lift)]
   }
   update(dt: number, now: number, matchTime: number) {
+    this.matchTime = matchTime
     const p = this.profile
     const kin = this.mode === 'kinematic'
     const battery = p.batteryVolts
@@ -448,6 +510,7 @@ export class Hardware {
         }
       }
       this.previousLift = this.lift
+      this.moveLoaders(dt)
       this.limitSpeeds()
       const impactVelocity=this.robot.linvel(), impactYawRate=this.robot.angvel().y
       this.world.timestep = dt
@@ -472,6 +535,7 @@ export class Hardware {
    * lift: lift position (turns); intakeTurns: intake motor position (turns, + takes in).
    */
   follow(target: Pose, lift: number, intakeTurns: number, leftTurns: number, rightTurns: number, dt: number, matchTime: number) {
+    this.matchTime = matchTime
     const p = this.profile
     const past = this.pose
     // Set each motor so its reported position (as the program sees it) matches the recording.
@@ -497,6 +561,7 @@ export class Hardware {
         }
       }
       this.previousLift = this.lift
+      this.moveLoaders(dt)
       const impactVelocity = this.robot.linvel(), impactYawRate = this.robot.angvel().y
       this.world.timestep = dt
       this.stepWorld()
@@ -584,6 +649,13 @@ export class Hardware {
       }
       if(!canGrab)continue
       const height=piece.horizontal?40:82.5
+      // In a loader only the opening under the tube is open to a robot: a piece higher up, or the part of the bottom
+      // piece inside the tube, is behind the tube wall.
+      const inLoader=this.loaderAt(piece.x,piece.y)
+      if(inLoader!==undefined){
+        const opening=loaderTubeBottom(this.loaderRaise[inLoader])-4
+        if(piece.z-height>opening||liftMm+49>opening)continue
+      }
       if(piece.z+height<liftMm+49||piece.z-height>liftMm+99)continue
       const dx=piece.x-this.pose.x,dy=piece.y-this.pose.y
       const forward=dx*sin+dy*cos,lateral=dx*cos-dy*sin
@@ -606,6 +678,10 @@ export class Hardware {
       for (const p of inGoal) if (p!==keep) p.goal=undefined
     }
     if (candidate) {
+      const fromLoader=this.loaderAt(candidate.x,candidate.y)
+      if(fromLoader!==undefined&&this.matchTime>=0&&loaders[fromLoader].color!==robotAlliance(this.layout,this.start.x))
+        this.ruleNotes.push({time:this.matchTime,rule:'SG11',loader:fromLoader,
+          text:'The robot took a Match Load from the '+loaders[fromLoader].name+' loader; only a robot of that alliance may remove them'})
       const nested=candidate.kind==='cup'?this.pieces.find(p=>p.stackOn===candidate.id):undefined
       const dx=candidate.x-this.pose.x,dy=candidate.y-this.pose.y
       this.drawIn.set(candidate.id,{lateral:dx*cos-dy*sin,forward:dx*sin+dy*cos-gripY,up:candidate.z-intakeHeldHeight(candidate.kind,liftMm)})

@@ -1,4 +1,4 @@
-import { goalEdgeMm, goalProfile, goals, halfField, loaders, toggles, wall, type Layout, type Piece, type Rotation } from './field'
+import { goalEdgeMm, goalProfile, goals, halfField, loaders, loaderSpec, loaderTubeBottom, toggles, wall, type Layout, type Piece, type Rotation } from './field'
 import { DEG, localToField, type Pose, type Profile } from './model'
 
 export type Point3 = { x: number; y: number; z: number }
@@ -201,17 +201,45 @@ export function fieldFixtures(): Fixture[] {
     box('South wall', 0, -n-w/2, top/2, 2*n, w, top),
     box('North wall', 0, n+w/2, top/2, 2*n, w, top),
     ...goals.flatMap((g): Fixture[] => goalShapes(g.height).map(shape => ({ ...g, z: 0, ...shape }))),
-    ...loaders.flatMap((l, i) => {
-      const x = l.x - l.side * 27, id = 'Loader ' + (i + 1)
-      return [
-        box(id, x, l.y, h - 217, 53, 102, 29),
-        box(id, x, l.y, h + 60, 75, 108, 17),
-        ...[-43, 43].map(dy => box(id, x, l.y + dy, h - 98, 30, 14, 245)),
-      ]
-    }),
+    ...loaders.flatMap(loaderBracket),
     ...toggles.map(t => box('Toggle ' + (t.i + 1), t.x, t.y, h + 31, t.angle ? 34 : t.length, t.angle ? t.length : 34, 27)),
   ]
 }
+
+/** A point d mm into the field from a loader's wall, and `across` mm along the wall (field coordinates). */
+export function loaderPoint(l: (typeof loaders)[number], d: number, across = 0) {
+  return { x: l.x - l.side * d, y: l.y + across }
+}
+/**
+ * The fixed part of a loader (loaderSpec): two side plates from the wall face out past the tube's axis, open to the
+ * field between them, and the top collar the tube slides through, which narrows from the bracket's width at the wall
+ * to its front bar. The back plate lies flat on the wall and the clamp over the wall top are part of the wall here.
+ */
+export function loaderBracket(l: (typeof loaders)[number]): Fixture[] {
+  const s = loaderSpec, id = 'Loader ' + (l.i + 1), half = s.bracketWidth / 2 - s.plate / 2
+  const collarZ = s.bracketHeight - s.collarHeight / 2
+  const parts: Fixture[] = [-1, 1].map(side => {
+    const c = loaderPoint(l, s.sideDepth / 2, side * half)
+    return box(id, c.x, c.y, s.bracketHeight / 2, s.sideDepth, s.plate, s.bracketHeight)
+  })
+  const front = loaderPoint(l, s.depth - s.plate / 2)
+  parts.push(box(id, front.x, front.y, collarZ, s.plate, s.collarFront, s.collarHeight))
+  for (const side of [-1, 1]) {
+    const a = loaderPoint(l, s.sideDepth, side * half), b = loaderPoint(l, s.depth, side * (s.collarFront / 2 - s.plate / 2))
+    const yaw = Math.atan2(b.x - a.x, b.y - a.y) / DEG
+    parts.push(turnedBox(id, (a.x + b.x) / 2, (a.y + b.y) / 2, collarZ, s.plate, Math.hypot(b.x - a.x, b.y - a.y) + s.plate, s.collarHeight, yaw))
+  }
+  return parts
+}
+/** The loader's clear tube: a round shell from its bottom (z = 0) up, with the 86 mm opening. */
+export const loaderTubeShape: Shell = { shape: 'shell', rings: [[0, loaderSpec.bore / 2 + loaderSpec.tubeWall, loaderSpec.bore / 2],
+  [loaderSpec.tubeLength, loaderSpec.bore / 2 + loaderSpec.tubeWall, loaderSpec.bore / 2]] }
+/** Fixture of loader l's tube, raised `raise` mm. */
+export const loaderTube = (l: (typeof loaders)[number], raise: number): Fixture =>
+  ({ ...loaderTubeShape, id: 'Loader ' + (l.i + 1), x: l.axisX, y: l.y, z: loaderTubeBottom(raise) })
+
+/** A game rule the run broke or came close to (loader and Load Zone checks). */
+export type RuleNote = { time: number; rule: string; text: string; loader?: number }
 
 /**
  * Goal: octagonal molded base (flat edges 80.8 mm, 142.5 mm across the flats), tapering to the seat opening at the

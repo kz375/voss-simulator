@@ -6,7 +6,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
-import { buildField, contactTexture, pieceInstances } from './fieldScene'
+import { buildField, contactTexture, loaderTubes, pieceInstances } from './fieldScene'
 import { robotModel } from './robotScene'
 import { halfField, startingPieces, wall, type Piece } from '../core/field'
 import type { Collision } from '../core/collision'
@@ -192,6 +192,7 @@ export default function Viewport(props: Props) {
     let lastLayers = '', lastOrigin = '', lastLength = -1, lastFirst: Frame | undefined, lastOverlay: Frame[] | undefined, lastReal: Pose[] | undefined, lastLayout = ''
     let lastPlan: Props['plan']
     const objects=pieceInstances();scene.add(objects.group)
+    const tubes=loaderTubes();scene.add(tubes.group)
     let priorPieces: Piece[] | undefined
     let shadowState=''
     const calculateRatio = (inspection:boolean) => {
@@ -410,9 +411,10 @@ export default function Viewport(props: Props) {
         collisionOverlay=createCollisionOverlay()
         scene.add(collisionOverlay.group)
       }
-      collisionOverlay?.update(layers.collider,options,p,frame?.lift??0,pieces,collision)
+      if(tubes.update(contactField?frame?.loaders:undefined)){renderer.shadowMap.needsUpdate=true;renderRevision++}
+      collisionOverlay?.update(layers.collider,options,p,frame?.lift??0,pieces,collision,frame?.loaders)
       perimeter.visible=contactField
-      objects.group.visible=placeables.visible=contactField&&layers.objects
+      objects.group.visible=placeables.visible=tubes.group.visible=contactField&&layers.objects
       grid.visible=layers.grid
       const fieldContacts=String(perimeter.visible)
       if(element.dataset.fieldContacts!==fieldContacts)element.dataset.fieldContacts=fieldContacts

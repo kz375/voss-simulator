@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { goalProfile, goals, halfField, loaders, midfield, palette, tileEdges, toggles, wall, type Color, type Piece } from '../core/field'
-import { pieceOrientation } from '../core/collision'
+import { goalProfile, goals, halfField, loaders, loaderSpec, loaderTubeBottom, loadZones, loadZoneTape, midfield, palette, tileEdges, toggles, wall, type Color, type Piece } from '../core/field'
+import { loaderPoint, pieceOrientation } from '../core/collision'
 
 export const meters = (n:number) => n / 1000
 export const scenePoint = (x:number,y:number,z:number) => new T.Vector3(meters(x),meters(z),-meters(y))
@@ -448,11 +448,12 @@ export function buildField(){
       edge({x:corner,y:-corner},{x:299,y:-299},-17,14,tape,field)
     }
   }
-  for(const side of [-1,1])for(const sign of [-1,1]){
-    const mat=colored[side<0?'red':'blue']
-    const x=side*1487,y=sign*1196
-    paint({x:side*h,y},{x,y},16,mat,field)
-    paint({x,y},{x,y:sign*h},16,mat,field)
+  // Load Zone tape (Appendix A detail C): an L in front of each loader, inside the zone's edges.
+  for(const z of loadZones){
+    const mat=colored[z.color], sx=Math.sign(z.minX+z.maxX), sy=Math.sign(z.minY+z.maxY), t=loadZoneTape.width
+    const xb=sx<0?z.maxX:z.minX, yb=sy<0?z.maxY:z.minY, tx=xb+sx*t/2, ty=yb+sy*t/2
+    paint({x:tx,y:yb},{x:tx,y:sy*h},t,mat,field)
+    paint({x:xb,y:ty},{x:sx*h,y:ty},t,mat,field)
   }
   const localShade=new T.MeshBasicMaterial({map:contactTexture(),transparent:true,opacity:.47,depthWrite:false,toneMapped:false})
   for(const goal of goals){
@@ -472,20 +473,69 @@ export function buildField(){
       cylinder(12,12,17,alloy,pieces,x,y,rail+28,12).rotation[horizontal?'z':'x']=Math.PI/2
     }
   }
-  for(const l of loaders){
-    const mat=colored[l.color], x=l.x-l.side*27
-    for(const dy of [-43,43]){
-      rounded(30,14,245,x,l.y+dy,rail-98,black,pieces,2.5)
-      rounded(53,17,39,x,l.y+dy,rail+38,mat,pieces,3.5)
-    }
-    rounded(75,108,17,x,l.y,rail+60,mat,pieces,4)
-    label(28,x-l.side*38.6,l.y,rail+60,l.side>0?-Math.PI/2:Math.PI/2,pieces)
-    place(sculpt([[43,rail+59],[45,rail+63],[44,rail+72],[38,rail+72],[37,rail+66]],24),mat,pieces,x-l.side*20,l.y)
-    rounded(53,102,29,x,l.y,rail-217,mat,pieces,4)
-  }
+  for(const l of loaders)loaderBracket(l,black,blackBolt,alloy,pieces)
   const layout=compact(field), barriers=compact(perimeter), fixtures=compact(pieces)
   stage.add(layout,barriers,fixtures)
   return { field:stage, perimeter:barriers, placeables:fixtures }
+}
+
+/**
+ * A loader's black bracket (core/field.ts loaderSpec, Appendix A): the back plate on the wall, the two side plates,
+ * the collar the tube slides through, the hook over the wall top and the two thumbscrews on the collar.
+ */
+function loaderBracket(l:(typeof loaders)[number],black:T.Material,bolt:T.Material,metal:T.Material,to:T.Object3D){
+  const s=loaderSpec,half=s.bracketWidth/2,at=(d:number,across=0)=>loaderPoint(l,d,across)
+  const box=(d:number,across:number,dx:number,dy:number,h:number,z:number,mat=black,r=1)=>{
+    const c=at(d,across);return rounded(dx,dy,h,c.x,c.y,z,mat,to,r)
+  }
+  box(s.plate/2,0,s.plate,s.bracketWidth,s.bracketHeight,s.bracketHeight/2)
+  for(const side of [-1,1])box(s.sideDepth/2,side*(half-s.plate/2),s.sideDepth,s.plate,s.bracketHeight,s.bracketHeight/2)
+  const collarZ=s.bracketHeight-s.collarHeight/2
+  box(s.depth-s.plate/2,0,s.plate,s.collarFront,s.collarHeight,collarZ)
+  for(const side of [-1,1]){
+    const a=at(s.sideDepth,side*(half-s.plate/2)),b=at(s.depth,side*(s.collarFront/2-s.plate/2))
+    const bar=rounded(s.plate,Math.hypot(b.x-a.x,b.y-a.y)+s.plate,s.collarHeight,(a.x+b.x)/2,(a.y+b.y)/2,collarZ,black,to,1)
+    bar.rotation.y=-Math.atan2(b.x-a.x,b.y-a.y)
+    // Thumbscrew through the side plate under the collar: knurled black knob and a short metal shank.
+    const k=at(20,side*(half+9))
+    cylinder(9,9,10,bolt,to,k.x,k.y,collarZ-20,12).rotation.x=Math.PI/2
+    const shank=at(20,side*(half+2))
+    cylinder(3,3,6,metal,to,shank.x,shank.y,collarZ-20,10).rotation.x=Math.PI/2
+  }
+  // Hook over the white cap of the wall, and its lip down the back of the wall.
+  const w=wall.thickness
+  box(-w/2,0,w+4,40,5,wall.height+8.5)
+  box(-w-3,0,3,40,40,wall.height-11)
+}
+/**
+ * The four loader tubes: clear, with an alliance-colored band at each end, 86 mm inside. update() sets how far each
+ * is raised (mm), from the frame.
+ */
+export function loaderTubes(){
+  const group=new T.Group(), s=loaderSpec, r=s.bore/2, R=r+s.tubeWall
+  const clear=new T.MeshPhysicalMaterial({color:0xd5dde3,opacity:.24,transparent:true,roughness:.06,metalness:0,ior:1.49,
+    clearcoat:1,clearcoatRoughness:.05,specularIntensity:1,depthWrite:false,side:T.DoubleSide})
+  const wallGeometry=sculpt([[r,0],[R,0],[R,s.tubeLength],[r,s.tubeLength],[r,0]],48)
+  const tubes=loaders.map(l=>{
+    const tube=new T.Group()
+    const glass=new T.Mesh(wallGeometry,clear);glass.castShadow=false;glass.receiveShadow=false;glass.renderOrder=2;tube.add(glass)
+    const band=new T.MeshPhysicalMaterial({color:siteColors[l.color],roughness:.45,clearcoat:.3,transparent:true,opacity:.88})
+    // Colored ends as in the drawing: a wide band at the top (where loads go in) and a narrow one at the bottom.
+    for(const [z0,z1] of [[0,16],[s.tubeLength-24,s.tubeLength]])
+      place(sculpt([[R-.2,z0],[R+.9,z0],[R+.9,z1],[R-.2,z1],[R-.2,z0]],48),band,tube)
+    tube.position.copy(scenePoint(l.axisX,l.y,loaderTubeBottom(0)))
+    group.add(tube)
+    return tube
+  })
+  let last=''
+  function update(raise?: number[]){
+    const key=(raise??[]).join(',')
+    if(key===last)return false
+    last=key
+    tubes.forEach((tube,i)=>{tube.position.y=meters(loaderTubeBottom(raise?.[i]??0))})
+    return true
+  }
+  return {group,update}
 }
 
 export function pieceInstances() {

@@ -1,6 +1,7 @@
 import { routeSteps, type Program, type Scalar } from './blocks'
-import type { PreloadAlliance } from './collision'
-import { partialScore, type Layout, type Piece } from './field'
+import type { PreloadAlliance, RuleNote } from './collision'
+import { partialScore, type Layout, type LoaderAction, type Piece } from './field'
+import { actionNotes, outOfStock, startZoneNotes, stockNote } from './loading'
 import { defaultProfile, fieldToLocal, isV32Source, midpoint, origin, v32, type Pose, type Profile } from './model'
 import { Hardware, preparePhysics, type PhysicsMode, type SampleMotor } from './plant'
 import { Runtime, type Log, type Task } from './runtime'
@@ -19,6 +20,11 @@ export type Options = {
   limitS?: number
   /** Test bench: run these bench tests (T1…T8) instead of the Autonomous route. */
   bench?: string[]
+  /**
+   * Loader plan: Match Loads dropped in and tubes raised or lowered, at match times in seconds (0 or less: before
+   * the start, so they have settled when the run begins). Field layouts with physics only.
+   */
+  loads?: LoaderAction[]
 }
 export const defaults: Options = {
   mode: 'competition', physics: 'physics', layout: 'relative', profile: defaultProfile, start: origin,
@@ -40,6 +46,8 @@ export type Frame = {
   gap?: number;
   /** What the sensors read at this moment (field layouts only; undefined = nothing in range). */
   sensors?: SensorReadings;
+  /** How far each loader's tube is raised, mm (field layouts with physics). */
+  loaders?: number[];
 }
 export type SensorReadings = {
   front?: number; side?: number
@@ -55,6 +63,8 @@ export type Replay = {
   odomSource?: 'program' | 'sim';
   /** Program console output (v5_console_print), used for the Auto Viewer export. */
   console?: { time: number; text: string }[];
+  /** Loader and Load Zone rule checks. */
+  rules?: RuleNote[];
 }
 
 export class Simulation {
@@ -77,7 +87,41 @@ export class Simulation {
   private speed = 0
   private current?: Frame
   private wallStart = performance.now()
+  /** Loader actions not carried out yet, in time order, and those done (for the stock). */
+  private pendingLoads: LoaderAction[] = []
+  private doneLoads: LoaderAction[] = []
+  private get loading() { return this.options.physics === 'physics' && this.options.layout !== 'relative' }
+  /** Carry out one loader action now, after the rule and stock checks. */
+  private applyLoad(a: LoaderAction) {
+    const h = this.hardware, o = this.options
+    if (!this.loading) return false
+    const item = a.action !== 'raise' && a.action !== 'lower'
+    if (item && outOfStock(o.layout, this.doneLoads, a)) { h.ruleNotes.push(stockNote(a)); return false }
+    h.ruleNotes.push(...actionNotes(o.mode, o.layout, o.start.x, a))
+    h.loaderAction(a)
+    this.doneLoads.push(a)
+    return true
+  }
+  private applyLoadsUpTo(time: number) {
+    while (this.pendingLoads.length && this.pendingLoads[0].time <= time + 1e-9) this.applyLoad(this.pendingLoads.shift()!)
+  }
+  /**
+   * A loader action from the interface during the run: done at the current time and added to this run's plan
+   * (options.loads), so the replay and a re-run hold it. Returns false when the station has none left.
+   */
+  load(action: Omit<LoaderAction, 'time'>) {
+    if (this.finished || !this.loading) return false
+    const a: LoaderAction = { ...action, time: Math.round(this.time * 1000) / 1000 }
+    const done = this.applyLoad(a)
+    if (done) this.options.loads = [...(this.options.loads ?? []), a]
+    this.capture()
+    return done
+  }
   private initialize() {
+    this.hardware.ruleNotes.push(...startZoneNotes(this.options.layout, this.options.profile, this.options.start))
+    this.pendingLoads = [...(this.options.loads ?? [])].sort((a, b) => a.time - b.time)
+    // Loads planned for the start go in before the boot second, so they have settled by the time the run starts.
+    this.applyLoadsUpTo(0)
     this.runtime.boot()
     for (let i = 0; i < 400; i++) {
       this.runtime.tick(i * DT, -1)
@@ -127,6 +171,7 @@ export class Simulation {
       if (this.runtime.pauseRequested) { this.capture(); break }
       if (this.options.mode === 'diagnostic' && this.runtime.completed) { this.stop('Route finished', 'Autonomous returned'); break }
       const previousCollisions = this.hardware.collisions.length
+      this.applyLoadsUpTo(this.time + DT)
       this.hardware.update(DT, (this.tick + 1) * DT, this.time + DT)
       const collisionFrame = previousCollisions !== this.hardware.collisions.length && this.collisionFrames < 128
       if (collisionFrame) this.collisionFrames++
@@ -201,6 +246,7 @@ export class Simulation {
       pieces: h.pieces.map(piece => ({ ...piece })), block: r.currentBlock, procedure: r.currentProcedure,
       motorOwners: Object.fromEntries(r.resources), vars: source, logCount: r.logs.length,
       sensors: { front: h.distanceMm('Distance12'), side: h.distanceMm('Distance16'), optical: h.optical('Optical6'), gps: h.gps() },
+      ...(this.loading ? { loaders: [...h.loaderRaise] } : {}),
     }
   }
   result(): Replay {
@@ -211,7 +257,7 @@ export class Simulation {
       completed: this.runtime.completed, status: this.status, collisions: this.hardware.collisions,
       logs: this.runtime.logs, tasks: this.runtime.tasks, score: partialScore(this.hardware.pieces, this.options.layout),
       reason: this.reason, wallS: (performance.now() - this.wallStart) / 1000, final,
-      console: this.runtime.console, odomSource: this.odomSource,
+      console: this.runtime.console, odomSource: this.odomSource, rules: [...this.hardware.ruleNotes],
     }
   }
   dispose() { this.hardware.dispose() }

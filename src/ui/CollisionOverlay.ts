@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { convexSections, fieldFixtures, pieceOrientation, pieceShapes, robotFixtures, type Collision, type Shape } from '../core/collision'
+import { convexSections, fieldFixtures, loaderTube, pieceOrientation, pieceShapes, robotFixtures, type Collision, type Shape } from '../core/collision'
+import { loaders } from '../core/field'
 import type { Piece } from '../core/field'
 import { DEG, type Pose, type Profile } from '../core/model'
 import type { Options } from '../core/simulation'
@@ -47,13 +48,21 @@ export function createCollisionOverlay() {
     if (fixture.rotation) part.quaternion.set(fixture.rotation.x, fixture.rotation.y, fixture.rotation.z, fixture.rotation.w)
     fixed.add(part)
   }
+  const tubeWire = wire([loaderTube(loaders[0], 0)])
+  const tubes = loaders.map(l => {
+    const part = new T.LineSegments(tubeWire, fieldMaterial), f = loaderTube(l, 0)
+    part.position.copy(scenePoint(f.x, f.y, f.z))
+    fixed.add(part)
+    return { part, l }
+  })
   const wires = { cup:wire(pieceShapes('cup')), pin:wire(pieceShapes('pin')) }
   const byId = new Map<string, T.LineSegments>()
   let profile: Profile | undefined, layout: Options['layout'] | undefined
   let movingParts: { part: T.LineSegments; baseZ: number }[] = []
-  function update(show: boolean, options: Options, pose: Pose, lift: number, pieces: Piece[], hit?: Collision) {
+  function update(show: boolean, options: Options, pose: Pose, lift: number, pieces: Piece[], hit?: Collision, raise?: number[]) {
     group.visible = show && options.physics === 'physics'
     if (!group.visible) return
+    for (const { part, l } of tubes) part.position.y = scenePoint(0, 0, loaderTube(l, raise?.[l.i] ?? 0).z).y
     const fieldActive = options.layout !== 'relative'
     fixed.visible = objects.visible = fieldActive
     if (profile !== options.profile || layout !== options.layout) {
@@ -98,6 +107,7 @@ export function createCollisionOverlay() {
   }
   function dispose() {
     for (const object of [...fixed.children, ...robot.children]) (object as T.LineSegments).geometry.dispose()
+    tubeWire.dispose()
     wires.cup.dispose();wires.pin.dispose()
     for (const material of [frameMaterial, fieldMaterial, pieceMaterial, impactMaterial, halo.material]) material.dispose()
     sphere.geometry.dispose();halo.geometry.dispose()

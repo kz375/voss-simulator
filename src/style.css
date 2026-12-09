@@ -305,3 +305,30 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--muted)}
 .dialog-tabs button{border:1px solid transparent;border-bottom:none;border-radius:7px 7px 0 0;background:transparent;color:#a3aab3;padding:7px 12px;font-size:13px;white-space:nowrap}
 .dialog-tabs button.active{background:#363b41;color:#e6c27f;border-color:#474e56}
 .nav-group{display:flex;flex-direction:column;gap:2px}
+/* Match loads: loader bar on the 3D view */
+.loader-chip{position:absolute;left:13px;top:57px;z-index:2;font-size:11.5px;padding:6px 9px;background:#2e3238ed;border-color:#4a515a;color:#c3c9cf}
+.loader-chip b{font:600 10.5px var(--mono);color:var(--accent)}
+.loader-bar{position:absolute;left:13px;top:57px;z-index:2;width:min(318px,calc(100% - 90px));display:grid;gap:7px;padding:8px;border:1px solid #4a515a;border-radius:8px;background:#2b2f35f2;font-size:11.5px;color:#c3c9cf}
+.loader-head{display:flex;align-items:center;gap:7px}
+.loader-head span{flex:1;color:var(--muted);font:10.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.loader-bar button.icon{padding:4px;background:transparent;border-color:transparent}
+.loader-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.loader-pick button{padding:5px 4px;font-size:11px;border-left:3px solid}
+.loader-pick .loader-red{border-left-color:#c00e31}
+.loader-pick .loader-blue{border-left-color:#007fb6}
+.loader-pick button.active{background:#4a515a;border-color:#7d8794;border-left-color:inherit}
+.loader-pick .loader-red.active{border-left-color:#e0334f}
+.loader-pick .loader-blue.active{border-left-color:#2aa3dc}
+.loader-actions{display:flex;flex-wrap:wrap;gap:4px}
+.loader-actions select{flex:1 1 120px;padding:5px 22px 5px 7px;font-size:11px}
+.loader-actions button{padding:5px 8px;font-size:11px}
+.loader-foot{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font:10px var(--mono);flex-wrap:wrap}
+.loader-warn{color:#e2c08a;font-size:10.5px;line-height:1.35}
+/* Rule checks above the contact list */
+.rule-notes{display:grid;gap:3px;margin:0 0 8px}
+.rule-row{justify-content:flex-start;gap:10px;padding:6px 9px;text-align:left;white-space:normal;border-color:#6b5530;background:#3a3329;color:#e8d6b0;font-size:12px}
+.rule-row code{color:#c9b48c;flex:0 0 58px}
+.rule-row b{flex:0 0 46px;font:700 11px var(--mono);color:#f0b45c}
+.load-table input{width:72px;padding:5px 6px}
+.load-table select{padding:5px 22px 5px 7px}
+.load-table tr.bad td{color:var(--red)}

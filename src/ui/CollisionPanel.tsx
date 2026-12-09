@@ -1,4 +1,4 @@
-import { collisionSeverity, partName, preloadId, severityLabel, type Collision, type Severity } from '../core/collision'
+import { collisionSeverity, partName, preloadId, severityLabel, type Collision, type RuleNote, type Severity } from '../core/collision'
 import type { Options } from '../core/simulation'
 import { f2 } from './Telemetry'
 
@@ -9,15 +9,16 @@ export function collisionName(id: string) {
   if (id===preloadId) return 'Preload Pin'
   if (/^p\d+$/.test(id)) return 'Pin ' + id
   if (/^c\d+$/.test(id)) return 'Cup ' + id
+  if (/^m\d+$/.test(id)) return 'Match Load ' + id
   if (/^G\d+$/.test(id)) return 'Goal ' + id
   return id
 }
 
 type Props = {
-  options: Options; collisions: Collision[]; selected?: Collision; active: boolean; canRun: boolean; canSeek: boolean;
+  options: Options; collisions: Collision[]; rules?: RuleNote[]; selected?: Collision; active: boolean; canRun: boolean; canSeek: boolean;
   onSelect: (hit: Collision) => void; onRun: () => void;
 }
-export default function CollisionPanel({options, collisions, selected, active, canRun, canSeek, onSelect, onRun}:Props) {
+export default function CollisionPanel({options, collisions, rules = [], selected, active, canRun, canSeek, onSelect, onRun}:Props) {
   const enabled = options.physics === 'physics' && options.layout !== 'relative'
   const counts = collisions.reduce((n, hit) => { n[collisionSeverity(hit)]++; return n }, { hit: 0, bump: 0, ok: 0 } as Record<Severity, number>)
   return <section className="collision-report" aria-label="Collision log">
@@ -28,6 +29,10 @@ export default function CollisionPanel({options, collisions, selected, active, c
       </span>}
       <button onClick={onRun} disabled={!canRun}>Run Match collision check</button>
     </div>
+    {rules.length > 0 && <div className="rule-notes" aria-label="Rule checks">
+      {rules.map((note, i) => <button key={i} className="rule-row" data-testid="rule-note" disabled={!canSeek} onClick={()=>onSelect({ time: note.time, with: note.loader === undefined ? note.rule : 'Loader ' + (note.loader + 1) })}>
+        <code>{f2(note.time,2)} s</code><b>{note.rule}</b><span>{note.text}</span></button>)}
+    </div>}
     {collisions.length > 0 ? <div className="ordered-list collision-list">
       <div className="collision-row collision-head">
         <span>Time</span><span>Object</span><span>Robot part</span><span title="Horizontal impulse in the first 35 ms of contact">Impulse</span><span>Approach speed</span><span>Contact X / Y / Z</span>

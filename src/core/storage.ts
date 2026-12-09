@@ -1,4 +1,5 @@
 import { validateProfile } from './model'
+import { validLoad } from './loading'
 import { SIM_VERSION, type Replay } from './simulation'
 
 const db = () => new Promise<IDBDatabase>((resolve, reject) => {
@@ -35,13 +36,17 @@ export function readReplay(value: unknown): Replay {
       !(r.duration >= 0 && r.duration <= 90) || !r.options || !r.final ||
       ![r.frames,r.logs,r.tasks,r.steps,r.collisions].every(Array.isArray) || r.frames.length > 2001 ||
       r.logs.length > 4000 || r.tasks.length > 2500 ||
-      !['relative','match','skills'].includes(r.options.layout) || !['competition','diagnostic','driver'].includes(r.options.mode) ||
+      !['relative','match','skills'].includes(r.options.layout) || !['competition','skills','diagnostic','driver'].includes(r.options.mode) ||
       !['kinematic','physics'].includes(r.options.physics)) throw new Error('Replay version or data is not compatible')
   if (r.collisions.length > 1000 || r.collisions.some(c => !c || typeof c.with !== 'string' ||
       !Number.isFinite(c.time) || c.time < 0 || c.time > r.duration + 1e-8 ||
       (c.part !== undefined && typeof c.part !== 'string') ||
       [c.impulseNs,c.approachMmps].some(n=>n!==undefined&&(!Number.isFinite(n)||n<0)) ||
       (c.point !== undefined && (!c.point || ![c.point.x,c.point.y,c.point.z].every(Number.isFinite))))) throw new Error('Collision records are damaged')
+  const loads = r.options.loads
+  if (loads !== undefined && (!Array.isArray(loads) || loads.length > 200 || !loads.every(validLoad))) throw new Error('Loader plan is damaged')
+  if (r.rules !== undefined && (!Array.isArray(r.rules) || r.rules.length > 500 ||
+      r.rules.some(n => !n || !Number.isFinite(n.time) || typeof n.rule !== 'string' || typeof n.text !== 'string'))) throw new Error('Rule checks are damaged')
   validateProfile(r.options.profile)
   const pose = (p: Replay['final']['pose']) => p && [p.x,p.y,p.heading].every(x=>typeof x==='number' && Number.isFinite(x) && Math.abs(x)<1e7)
   if (!pose(r.options.start)) throw new Error('Invalid replay start pose')
@@ -49,6 +54,7 @@ export function readReplay(value: unknown): Replay {
   for (const f of [...r.frames,r.final]) {
     if (!f || !pose(f.pose) || !pose(f.local) || !pose(f.odom) || !Number.isFinite(f.time) || f.time < time ||
         f.time > r.duration || !Array.isArray(f.pieces) || f.pieces.length > 150 || !f.motors || !f.vars ||
+        (f.loaders !== undefined && (!Array.isArray(f.loaders) || f.loaders.length !== 4 || !f.loaders.every(Number.isFinite))) ||
         f.pieces.some(p => !p || !['pin','cup'].includes(p.kind) || !['red','blue','neutral','yellow'].includes(p.color) ||
           !['red','blue','neutral','yellow'].includes(p.bottom) || (![p.x,p.y,p.z,p.angle].every(Number.isFinite) ||
             (p.orientation !== undefined && (!p.orientation || ![p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w].every(Number.isFinite)))))) throw new Error('Replay frames are damaged')

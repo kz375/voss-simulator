@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Box, ChartNoAxesCombined, Focus, Gamepad2, Grid3X3, Ruler, SlidersHorizontal } from 'lucide-react'
 import type { Program } from '../core/blocks'
-import type { Layout } from '../core/field'
+import type { Layout, LoaderAction } from '../core/field'
 import type { Pose, Profile } from '../core/model'
 import type { Frame, Replay } from '../core/simulation'
 import type { Quality, View } from '../ui/Viewport'
@@ -10,7 +10,7 @@ export type Panel = 'robot'|'field'|'auto'|'import'|'brain'|'driver'|'tune'|'swe
 export type Bottom = 'timeline'|'telemetry'|'tasks'|'log'|'collisions'
 export type Inspector = 'motors'|'sensors'|'controller'
 export type Source = { program: Program; bytes: Uint8Array<ArrayBuffer> }
-export type Setup = { version?: string; profile: Profile; start: Pose; layout: Layout; quality?: Quality|'低'|'中'|'高'; speed?: number; sceneSize?: number; hideInspector?: boolean; mapRotation?: number }
+export type Setup = { version?: string; profile: Profile; start: Pose; layout: Layout; quality?: Quality|'低'|'中'|'高'; speed?: number; sceneSize?: number; hideInspector?: boolean; mapRotation?: number; loads?: LoaderAction[] }
 
 export const labels: Record<Panel,string> = {
   robot:'Robot setup', field:'Field setup', auto:'Autonomous route', import:'Import VEXcode', brain:'Virtual Brain', driver:'Driver practice',

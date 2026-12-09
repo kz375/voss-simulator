@@ -10,6 +10,7 @@ import { download } from '../core/storage'
 import CollisionPanel, { collisionName } from '../ui/CollisionPanel'
 import { Chart, f2, Logs } from '../ui/Telemetry'
 import Viewport, { type View } from '../ui/Viewport'
+import { LoaderBar } from './loaders'
 import { PanelBody } from './panels'
 import {
   bottomLabels, emptyFrames, inspectorLabels, groupOf, groups, labels, Metric, openInViewer, telemetryText, ToolButton, viewIcons, viewLabels, wrapDegrees,
@@ -120,10 +121,11 @@ export default function App(){
             {collisionName(s.selectedCollision.with)} · {f2(s.selectedCollision.time,3)} s
           </output>}
           {s.measure&&<output className="measure-tag"><Crosshair size={14}/>{s.measure}</output>}
+          <LoaderBar s={s}/>
         </section>
         <div className="resize-row" role="separator" aria-label="Resize the 3D view" tabIndex={0} onKeyDown={e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();s.setSceneSize(v=>Math.max(310,Math.min(820,v+(e.key==='ArrowDown'?24:-24))))}}} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))s.setSceneSize(v=>Math.max(310,Math.min(820,v+e.movementY)))}}><div/></div>
         <section className="telemetry-area">
-          <div className="bottom-header"><div className="bottom-tabs">{(Object.keys(bottomLabels) as Bottom[]).map(tab=><button key={tab} className={s.bottom===tab?'active':''} aria-label={bottomLabels[tab]} onClick={()=>{s.setBottom(tab);if(tab==='collisions')s.setLayers(l=>({...l,collider:true}));else s.setSelectedCollision(undefined)}}>{bottomLabels[tab]}{tab==='log'&&logs.length>0&&<small>{logs.length}</small>}{tab==='collisions'&&collisions.length>0&&<small className={collisions.some(hit=>collisionSeverity(hit)==='hit')?'sev-badge-hit':''} title="Red: there is an unexpected hit">{collisions.length}</small>}</button>)}</div>
+          <div className="bottom-header"><div className="bottom-tabs">{(Object.keys(bottomLabels) as Bottom[]).map(tab=><button key={tab} className={s.bottom===tab?'active':''} aria-label={bottomLabels[tab]} onClick={()=>{s.setBottom(tab);if(tab==='collisions')s.setLayers(l=>({...l,collider:true}));else s.setSelectedCollision(undefined)}}>{bottomLabels[tab]}{tab==='log'&&logs.length>0&&<small>{logs.length}</small>}{tab==='collisions'&&collisions.length+s.ruleNotes.length>0&&<small className={s.ruleNotes.length||collisions.some(hit=>collisionSeverity(hit)==='hit')?'sev-badge-hit':''} title="Red: an unexpected hit or a rule check">{collisions.length+s.ruleNotes.length}</small>}</button>)}</div>
             <div className="bottom-actions">{result&&<><ToolButton icon={Save} title="Save replay" onClick={()=>s.saveReplay()}/><ToolButton icon={ArrowDownToLine} title="Export replay" onClick={()=>download('voss-replay.json',result)}/>
               <ToolButton icon={CodeXml} title="Export telemetry text (#R/#S/#O)" disabled={!result.console?.length} onClick={()=>download('voss-telemetry.txt',telemetryText(result))}/>
               <ToolButton icon={Activity} title="Open in Auto Viewer" disabled={!result.console?.length} onClick={()=>openInViewer(result)}/></>}</div></div>
@@ -145,7 +147,7 @@ export default function App(){
           {s.bottom==='telemetry'&&<Chart frames={s.graphFrames} onSeek={s.seek} time={s.elapsed}/>}
           {s.bottom==='tasks'&&<div className="task-pane"><div><code>{s.shown?.procedure||'—'} · {s.shown?.block||'—'}</code><button onClick={s.nextBreak} disabled={!s.shown?.block}>{s.breakpoints.includes(s.shown?.block??'')?'Remove breakpoint here':'Breakpoint here'}</button></div><div className="ordered-list">{s.taskRows.filter(t=>t.stage!=='boot').map(t=><button className="log-row" onClick={()=>s.seek(Math.max(0,t.start))} key={t.id}><code>#{t.id} {t.parent?'↳ '+t.parent:''}</code><span>{t.name}</span><span>{t.resource??'stage thread'}</span><code>{f2(t.start)} s</code><span>{t.state}</span></button>)}</div></div>}
           {s.bottom==='log'&&<Logs logs={logs} onSeek={s.seek}/>}
-          {s.bottom==='collisions'&&<CollisionPanel options={activeOptions} collisions={collisions} selected={s.selectedCollision} active={running}
+          {s.bottom==='collisions'&&<CollisionPanel options={activeOptions} collisions={collisions} rules={s.ruleNotes} selected={s.selectedCollision} active={running}
             canRun={s.ready&&!s.busy&&phase!=='running'&&phase!=='paused'} onRun={()=>s.startRun({layout:'match',physics:'physics',mode:'competition'})}
             canSeek={Boolean(result?.frames.length)} onSelect={hit=>{s.seek(hit.time);s.setSelectedCollision(hit);s.setLayers(l=>({...l,collider:true}))}}/>}
         </section>

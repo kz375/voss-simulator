@@ -7,6 +7,7 @@ import { variability } from '../core/simulation'
 import { download } from '../core/storage'
 import { f2 } from '../ui/Telemetry'
 import { BenchPanel, RealPanel, SweepPanel, TimingPanel } from './tools'
+import { LoadPlan } from './loaders'
 import { assignmentNote, fileInput, keyButtons, Metric, profileGroups, profileLabels, ToolButton, weakInSim, type Panel } from './shared'
 import type { Studio } from './useStudio'
 
@@ -64,12 +65,12 @@ function FieldPanel({ s }: { s: Studio }) {
   const { options, canConfigure } = s
   return <>
     <p>Wall-to-wall width {fieldWidth} mm, origin at the field center. Heading 0° faces +Y, 90° faces +X. Alt-click two points to measure distance and angle.</p>
-    <div className="dialog-actions"><button className={s.selectedTab==='view'?'active':''} onClick={()=>s.setSelectedTab('view')}>Start pose</button><button className={s.selectedTab==='layout'?'active':''} onClick={()=>s.setSelectedTab('layout')}>Layout</button></div>
-    {s.selectedTab==='view'?<div className="form-grid">{(['x','y','heading'] as const).map((key,i)=><label key={key}>{['X mm','Y mm','Heading °'][i]}<input type="number" step="any" value={options.start[key]} disabled={!canConfigure} onChange={e=>s.setAnchor({...options.start,[key]:Number(e.target.value)})}/></label>)}</div>:
+    <div className="dialog-actions"><button className={s.selectedTab==='view'?'active':''} onClick={()=>s.setSelectedTab('view')}>Start pose</button><button className={s.selectedTab==='layout'?'active':''} onClick={()=>s.setSelectedTab('layout')}>Layout</button><button className={s.selectedTab==='loads'?'active':''} onClick={()=>s.setSelectedTab('loads')}>Match loads</button></div>
+    {s.selectedTab==='loads'?<LoadPlan s={s}/>:s.selectedTab==='view'?<div className="form-grid">{(['x','y','heading'] as const).map((key,i)=><label key={key}>{['X mm','Y mm','Heading °'][i]}<input type="number" step="any" value={options.start[key]} disabled={!canConfigure} onChange={e=>s.setAnchor({...options.start,[key]:Number(e.target.value)})}/></label>)}</div>:
     <div className="form-grid"><label>Field layout<select value={options.layout} disabled={!canConfigure} onChange={e=>s.setOpt('layout',e.target.value as Layout)}><option value="relative">Relative route · empty field</option><option value="match">Match · collision layout</option><option value="skills">Skills · collision layout</option></select></label>
       <label>Top-view rotation °<input type="number" min="0" max="359" step="1" value={s.mapRotation} onChange={e=>{if(e.currentTarget.value!==''&&e.currentTarget.validity.valid)s.setMapRotation(e.currentTarget.valueAsNumber)}}/></label></div>}
-    <p className="muted">Start points and planned-route dots use the robot center. The real start position still needs measuring.</p>
-    <div className="dialog-actions"><button className="primary" onClick={()=>s.saveSettings()}>Save</button><button disabled={!canConfigure} onClick={()=>s.setAnchor(origin)}>Diagnostic start</button><button disabled={!canConfigure} onClick={()=>s.beginStartPick('position')}>Pick on the top view</button><button disabled={!canConfigure} onClick={()=>s.beginStartPick('heading')}>Pick heading on the top view</button></div>
+    {s.selectedTab!=='loads'&&<><p className="muted">Start points and planned-route dots use the robot center. The real start position still needs measuring.</p>
+    <div className="dialog-actions"><button className="primary" onClick={()=>s.saveSettings()}>Save</button><button disabled={!canConfigure} onClick={()=>s.setAnchor(origin)}>Diagnostic start</button><button disabled={!canConfigure} onClick={()=>s.beginStartPick('position')}>Pick on the top view</button><button disabled={!canConfigure} onClick={()=>s.beginStartPick('heading')}>Pick heading on the top view</button></div></>}
   </>
 }
 

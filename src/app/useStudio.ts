@@ -3,7 +3,8 @@ import { analyzeSteps } from '../core/analysis'
 import { createPreloadPin, preloadId, type Collision } from '../core/collision'
 import { parseBlocks, routeSteps, type Program } from '../core/blocks'
 import { parseProgram } from '../core/python'
-import { halfField } from '../core/field'
+import { halfField, loaderSpec, stockAfter, type LoaderAction } from '../core/field'
+import { validLoad } from '../core/loading'
 import { combos, type CalibrationResult, type SweepRow, type SweepVar } from '../core/jobs'
 import { competitionStackCheckStart, DEG, firstStackCheckStart, fitTiming, idealRoute, legacyRoute, localToField, origin, routeForSource, validateProfile, v32, type Pose, type Profile } from '../core/model'
 import { calibrationKeys, compareRuns, parseRealFile, parseRealLines, readSavedReal, realKey, realPath, rememberRun, simAsReal, viewerRuns, viewerRunsKey, type CalibrationKey, type RealRun, type SavedReal, type ViewerEntry } from '../core/realrun'
@@ -44,7 +45,7 @@ export function useStudio(){
   const [selectedCollision,setSelectedCollision]=useState<Collision>()
   const [activeStep,setActiveStep]=useState(0), [toast,setToast]=useState(''), [error,setError]=useState('')
   const [breakpoints,setBreakpoints]=useState<string[]>([]), [breakText,setBreakText]=useState(''), [overlay,setOverlay]=useState<Frame[]>()
-  const [selectedTab,setSelectedTab]=useState<'layout'|'view'>('view'), [showLayers,setShowLayers]=useState(false)
+  const [selectedTab,setSelectedTab]=useState<'layout'|'view'|'loads'>('view'), [showLayers,setShowLayers]=useState(false)
   const [focus,setFocus]=useState(false), [hideInspector,setHideInspector]=useState(false), [sceneSize,setSceneSize]=useState(560)
   const [measure,setMeasure]=useState(''), [cad,setCad]=useState<Cad>()
   const [library,setLibrary]=useState<{id:string;title:string;replay:Replay}[]>([]), [batchRows,setBatchRows]=useState<BatchRow[]>([]), [batchCount,setBatchCount]=useState(10), [batchWorking,setBatchWorking]=useState(false)
@@ -88,6 +89,7 @@ export function useStudio(){
   const activeOptions=isReplay&&result ? result.options : runningOptions ?? options
   const graphFrames=phase==='replay'&&result?result.frames:frames
   const collisions=result?.collisions??sim.current?.hardware.collisions??[]
+  const ruleNotes=result?.rules??sim.current?.hardware.ruleNotes??[]
   const logs=result?.logs ?? sim.current?.runtime.logs ?? []
   const taskRows=result?.tasks??sim.current?.runtime.tasks??[]
   const latestLog=logs.at(-1)
@@ -134,7 +136,8 @@ export function useStudio(){
       const legacyDefault=settings.version===undefined&&settings.layout==='relative'&&
         settings.start.x===origin.x&&settings.start.y===origin.y&&settings.start.heading===origin.heading
       const {start,layout}=legacyDefault?workspaceDefaults:settings
-      setOptions(o=>({...o,profile,start,layout}))
+      const loads=Array.isArray(settings.loads)?settings.loads.filter(validLoad):undefined
+      setOptions(o=>({...o,profile,start,layout,...(loads?.length?{loads}:{})}))
       // settings.quality from older versions is ignored: the view always renders at the highest quality.
       if(typeof settings.speed==='number'&&[.25,.5,1,2,4].includes(settings.speed))setSpeed(settings.speed)
       if(settings.sceneSize&&settings.sceneSize>=310&&settings.sceneSize<=820)setSceneSize(settings.sceneSize)
@@ -311,7 +314,7 @@ export function useStudio(){
     try {
       const validated=validateProfile(profile)
       setToast('Saving settings')
-      await storePut<Setup>('setup',{version:SIM_VERSION,profile:validated,start:options.start,layout:options.layout,speed,sceneSize,hideInspector,mapRotation})
+      await storePut<Setup>('setup',{version:SIM_VERSION,profile:validated,start:options.start,layout:options.layout,speed,sceneSize,hideInspector,mapRotation,loads:options.loads})
       setToast('Settings saved in this browser')
     }catch(e){setToast('');setError(setText(e))}
   }
@@ -602,6 +605,30 @@ export function useStudio(){
   const openingPreload=useMemo(()=>preloadAlliance?createPreloadPin(sceneOptions.profile,sceneOptions.start,0,preloadAlliance):undefined,
     [preloadAlliance,sceneOptions.profile,sceneOptions.start])
   const carriesPreload=sceneFrame?sceneFrame.pieces.some(piece=>piece.id===preloadId&&piece.held):Boolean(openingPreload)
+  // Match Loads: the loader chosen in the loader bar, the pin type, and actions done live or added to the plan.
+  const [loaderPick,setLoaderPick]=useState(0), [loadPin,setLoadPin]=useState<'red'|'blue'|'yellow'>('red'), [showLoads,setShowLoads]=useState(false)
+  const liveSim=sim.current&&(phase==='running'||phase==='paused')&&!sim.current.finished?sim.current:undefined
+  const loadActions=liveSim?.options.loads??(isReplay&&result?result.options.loads:options.loads)??[]
+  const loadLayout=liveSim?.options.layout??activeOptions.layout
+  const loadStock=useMemo(()=>stockAfter(loadLayout,loadActions),[loadLayout,loadActions])
+  const loadsEnabled=sceneOptions.layout!=='relative'&&sceneOptions.physics==='physics'&&!pickingStart
+  /** Whether a loader is (or, before the run, will start) raised. */
+  const loaderRaised=(i:number)=>liveSim||isReplay?(sceneFrame?.loaders?.[i]??0)>loaderSpec.travel/2:
+    (options.loads??[]).filter(a=>a.loader===i&&(a.action==='raise'||a.action==='lower')).at(-1)?.action==='raise'
+  const loadNow=(action:LoaderAction['action'],pin=loadPin)=>{
+    const item={loader:loaderPick,action,...(action==='pin'||action==='stack'?{pin}:{})}
+    if(liveSim){
+      if(!liveSim.load(item))setToast('Nothing left of that in the Alliance Station')
+      capture(liveSim);return
+    }
+    // Before a run: the action goes into the plan at 0 s (in place before the start).
+    const plan=[...(options.loads??[]),{...item,time:0}]
+    if(action!=='raise'&&action!=='lower'&&stockAfter(options.layout,plan).refused.length>stockAfter(options.layout,options.loads??[]).refused.length){setToast('Nothing left of that in the Alliance Station');return}
+    if(phase!=='idle')reset()
+    setOptions(o=>({...o,loads:plan}))
+  }
+  const setLoads=(loads:LoaderAction[])=>{if(phase!=='idle')reset();setOptions(o=>({...o,loads:loads.length?loads:undefined}))}
+  const keepRunLoads=()=>{if(result)setLoads(result.options.loads??[])}
   const glbLoad=async (f:File)=>{
     if(f.size>40*1024*1024)throw new Error('GLB file is too large')
     const bytes=await f.arrayBuffer();validateGlb(bytes);if(cad)URL.revokeObjectURL(cad.url)
@@ -619,7 +646,7 @@ export function useStudio(){
     hideInspector,setHideInspector,sceneSize,setSceneSize,measure,setMeasure,cad,setCad,library,batchRows,batchCount,setBatchCount,batchWorking,setBatchWorking,
     comparison,busy,virtual,setVirtual,held,setHeld,fitTarget,setFitTarget,measurements,setMeasurements,fit,setFit,
     programFile,compareFile,replayFile,calibrationFile,cadFile,profileFile,realFile,sim,worker,
-    ready,isReplay,running,canConfigure,data,activeOptions,graphFrames,collisions,logs,taskRows,latestLog,elapsed,
+    ready,isReplay,running,canConfigure,data,activeOptions,graphFrames,collisions,ruleNotes,logs,taskRows,latestLog,elapsed,
     route,stackCheckStart,steps,stepAnalysis,cmpStats,ideal,testBench,
     reset,startRun,seek,pause,stop,single,setOpt,importProgram,loadProgram,loadBuiltIn,readFile,saveSettings,saveReplay,openReplay,
     runBatch,runPair,openWorst,setAnchor,beginStartPick,cancelStartPick,pickStart,nextBreak,editProfile,fitMeasurements,
@@ -630,6 +657,7 @@ export function useStudio(){
     realRuns,real,realIndex,setRealIndex,showReal,setShowReal,realOverlay,realComparison,realSim,runRealSim,loadReal,
     poll,viewerList,refreshViewerRuns,loadViewerRun,watchReal,savedReal,watchSaved,forgetReal,realKey,realReplay,ghost,showGhost,setShowGhost,realObjects,setRealObjects,playing,togglePlay,
     calibKeys,setCalibKeys,calibration,runCalibration,applyCalibration,calibrationKeys,
+    loaderPick,setLoaderPick,loadPin,setLoadPin,showLoads,setShowLoads,loadActions,loadStock,loadsEnabled,loaderRaised,loadNow,setLoads,keepRunLoads,liveSim,
   }
 }
 export type Studio = ReturnType<typeof useStudio>

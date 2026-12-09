@@ -18,6 +18,9 @@ VOSS 0.2.0 默认内置 **Override V36 with testing PID**（`public/reference/v3
 - 里程计轨迹直接用程序自己的 `poseX/poseY`（没有时用 `pidMmPerTurn` 和 `imuScale` 积分）。
 - 传感器安装位置（Distance12、Distance16、Optical6、GPS14）可在 Robot setup 里填写。
 - 碰撞：车身离地 25 mm；碰撞分为意外撞击 / 轻碰 / 正常接触三类。
+- **Loader（Match Load）**：按官方 Appendix A《Loader Specifications》重建。透明管内径 86 mm，放下时离地 82.5–365 mm，升起后顶端 583.5 mm（行程 218.5 mm）；黑色支架高 301 mm、宽 102.1 mm，顶部卡圈伸进场地 95 mm。管子和支架都有真实碰撞体（空心管、侧板、卡圈），赛件从顶部落进管内立在地上，机器人只能从管下的开口取走最下面那个。
+- **投放 Match Load**：3D 视图左上角的 **Match loads**：选 Loader，投 Pin / Cup / Pin 套 Cup，或升降 Loader。运行前点击会进计划（0 s 就位），运行中点击在当前时间投入，并记进这次运行。计划在 **Field setup → Match loads** 里编辑（时间、Loader、类型）。库存按手册：Skills 3 红黄 Pin、4 蓝黄 Pin、7 Cup，只用红方 Loader；Match 每方 10 Cup、10 本方 Pin、1 黄黄 Pin。
+- **规则检查**：Collisions 面板顶部列出 SG11（Match 只能在手控阶段、只能用本方 Loader 投放和升降；只有本方机器人能取）、RSC2（Skills 只用红方 Loader）、SG1（开局车身压到 Load Zone）以及库存不足。Load Zone 胶带按 Tape Line 图重画。
 - 代码结构：`src/app/useStudio.ts`（状态和操作）、`src/app/App.tsx`（布局）、`src/app/panels.tsx` 与 `src/app/tools.tsx`（各面板）、`src/core/`（仿真核心，新增 `timing.ts`、`testbench.ts`、`realrun.ts`、`jobs.ts`）。
 - `e2e/` 浏览器测试已改成英文界面，CI 里会跑（`e2e` 任务），也会打包离线单文件版并在断网状态下打开测试。
 

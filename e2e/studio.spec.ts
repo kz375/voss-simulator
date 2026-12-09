@@ -531,3 +531,23 @@ test('the last project loaded opens again after a reload', async ({ page }) => {
   await expect(run).toBeEnabled({ timeout: 120000 })
   await expect(page.getByText(/Opened your last project/)).toHaveCount(0)
 })
+
+test('match loads: plan loads at a loader, raise it, and list the plan', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Match loads/ }).click()
+  const bar = page.getByRole('region', { name: 'Match loads' })
+  await bar.getByRole('radio', { name: /Red S/ }).click()
+  await bar.getByRole('button', { name: 'Pin in cup', exact: true }).click()
+  await expect(bar).toContainText('1 in the plan')
+  // A 15 s match: the bar warns that loads go in only in the driver period.
+  await expect(bar).toContainText('SG11')
+  await bar.getByRole('button', { name: 'Raise', exact: true }).click()
+  await expect(bar.getByRole('radio', { name: /Red S ↑/ })).toBeVisible()
+  await bar.getByRole('button', { name: 'Plan list' }).click()
+  const field = page.getByRole('dialog', { name: 'Field setup' })
+  await expect(field.getByRole('row')).toHaveCount(3)
+  await expect(field.getByLabel('Action').first()).toHaveValue('stack')
+  expect(errors).toEqual([])
+})
