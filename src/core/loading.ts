@@ -1,5 +1,5 @@
 import type { RuleNote } from './collision'
-import { loaders, loadZones, robotAlliance, stockAfter, type Layout, type LoaderAction } from './field'
+import { loaders, loadZones, resolvePin, robotAlliance, stationOf, stockAfter, type Layout, type LoaderAction } from './field'
 import { localToField, type Pose, type Profile } from './model'
 
 /** Run modes as in simulation.ts (kept here to avoid an import cycle). */
@@ -7,7 +7,7 @@ type Mode = 'competition' | 'skills' | 'diagnostic' | 'driver'
 
 const actionName = (a: LoaderAction) =>
   a.action === 'raise' ? 'Raise' : a.action === 'lower' ? 'Lower' : a.action === 'cup' ? 'Cup' :
-    (a.pin === 'red' ? 'Red/yellow' : a.pin === 'blue' ? 'Blue/yellow' : 'Yellow/yellow') + (a.action === 'stack' ? ' pin in a cup' : ' pin')
+    (a.pin === 'red' ? 'Red/yellow' : a.pin === 'blue' ? 'Blue/yellow' : a.pin === 'any' ? 'Any' : 'Yellow/yellow') + (a.action === 'stack' ? ' pin in a cup' : ' pin')
 export const describeAction = (a: LoaderAction) => actionName(a) + ' · ' + (loaders[a.loader]?.name ?? '?') + ' loader'
 
 /**
@@ -36,13 +36,20 @@ export function actionNotes(mode: Mode, layout: Layout, startX: number, a: Loade
 export const validLoad = (a: unknown): a is LoaderAction => {
   const v = a as LoaderAction
   return Boolean(v) && Number.isFinite(v.time) && Math.abs(v.time) <= 120 && Number.isInteger(v.loader) && v.loader >= 0 && v.loader < loaders.length &&
-    ['pin', 'cup', 'stack', 'raise', 'lower'].includes(v.action) && (v.pin === undefined || ['red', 'blue', 'yellow'].includes(v.pin))
+    ['pin', 'cup', 'stack', 'raise', 'lower'].includes(v.action) && (v.pin === undefined || ['red', 'blue', 'yellow', 'any'].includes(v.pin)) &&
+    (v.on === undefined || v.on === 'arrive')
 }
 /** Refused for lack of stock in the Alliance Station. */
 export function stockNote(a: LoaderAction): RuleNote {
   return { time: Math.max(0, a.time), rule: 'Stock', loader: a.loader, text: describeAction(a) + ': none left in the Alliance Station, not loaded' }
 }
 export const outOfStock = (layout: Layout, done: readonly LoaderAction[], a: LoaderAction) => stockAfter(layout, [...done, a]).refused.includes(a)
+/** The action with an 'any' pin made concrete from what the station has left (unchanged when none is left). */
+export function concretePin(layout: Layout, done: readonly LoaderAction[], a: LoaderAction): LoaderAction {
+  if (a.pin !== 'any') return a
+  const station = stationOf(layout, a.loader), pin = resolvePin(stockAfter(layout, done).stock[station], station)
+  return pin ? { ...a, pin } : a
+}
 
 /** The robot's footprint at a pose: its four corners (profile width across, length along the heading). */
 export function footprint(profile: Pick<Profile, 'widthMm' | 'lengthMm'>, pose: Pose) {
@@ -62,6 +69,8 @@ function overlaps(points: { x: number; y: number }[], r: { minX: number; maxX: n
     return Math.max(...a) > Math.min(...b) + 1e-6 && Math.max(...b) > Math.min(...a) + 1e-6
   })
 }
+/** Whether the robot at a pose touches loader i's Load Zone. */
+export const inLoadZone = (profile: Pick<Profile, 'widthMm' | 'lengthMm'>, pose: Pose, i: number) => overlaps(footprint(profile, pose), loadZones[i])
 /** SG1: at the start of a match a robot may not touch a Load Zone. */
 export function startZoneNotes(layout: Layout, profile: Pick<Profile, 'widthMm' | 'lengthMm'>, start: Pose): RuleNote[] {
   if (layout === 'relative') return []

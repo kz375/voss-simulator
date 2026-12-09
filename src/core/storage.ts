@@ -45,6 +45,7 @@ export function readReplay(value: unknown): Replay {
       (c.point !== undefined && (!c.point || ![c.point.x,c.point.y,c.point.z].every(Number.isFinite))))) throw new Error('Collision records are damaged')
   const loads = r.options.loads
   if (loads !== undefined && (!Array.isArray(loads) || loads.length > 200 || !loads.every(validLoad))) throw new Error('Loader plan is damaged')
+  if (r.loaded !== undefined && (!Array.isArray(r.loaded) || r.loaded.length > 300 || !r.loaded.every(validLoad))) throw new Error('Loader record is damaged')
   if (r.rules !== undefined && (!Array.isArray(r.rules) || r.rules.length > 500 ||
       r.rules.some(n => !n || !Number.isFinite(n.time) || typeof n.rule !== 'string' || typeof n.text !== 'string'))) throw new Error('Rule checks are damaged')
   validateProfile(r.options.profile)

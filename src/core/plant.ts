@@ -284,7 +284,7 @@ export class Hardware {
     // Top of whatever already stands in this loader, pieces still falling in included.
     let top = loaderTubeBottom(this.loaderRaise[l.i]) + loaderSpec.tubeLength
     for (const p of this.pieces) if (!p.held && this.loaderAt(p.x, p.y) === l.i) top = Math.max(top, p.z + (p.horizontal ? 41 : 83))
-    const pin = a.pin ?? 'yellow', made: Piece[] = []
+    const pin = a.pin && a.pin !== 'any' ? a.pin : 'yellow', made: Piece[] = []
     const piece = (kind: Piece['kind'], z: number): Piece => {
       const p: Piece = { id: 'm' + ++this.matchLoads, kind, x: l.axisX, y: l.y, z, angle: 0, horizontal: false,
         color: kind === 'pin' ? pin : 'neutral', bottom: kind === 'pin' ? 'yellow' : 'neutral' }

@@ -73,9 +73,14 @@ export const loadZones = loaders.map(l => {
   const sx = Math.sign(l.x), sy = Math.sign(l.y)
   return { loader: l.i, color: l.color, minX: sx < 0 ? -halfField : x, maxX: sx < 0 ? -x : halfField, minY: sy < 0 ? -halfField : y, maxY: sy < 0 ? -y : halfField }
 })
-/** A Match Load, or moving a loader's tube. pin: the color of the pin's upper half (its lower half is yellow). */
+/**
+ * A Match Load, or moving a loader's tube. pin: the color of the pin's upper half (its lower half is yellow), or
+ * 'any': whichever pin the station still has, its own alliance's first. on: 'arrive' — done when the robot next
+ * comes into this loader's Load Zone (in plan order) rather than at `time`.
+ */
 export type LoadItem = 'pin' | 'cup' | 'stack'
-export type LoaderAction = { time: number; loader: number; action: LoadItem | 'raise' | 'lower'; pin?: 'red' | 'blue' | 'yellow' }
+export type PinColor = 'red' | 'blue' | 'yellow'
+export type LoaderAction = { time: number; loader: number; action: LoadItem | 'raise' | 'lower'; pin?: PinColor | 'any'; on?: 'arrive' }
 export type LoadStock = { cups: number; red: number; blue: number; yellow: number }
 /**
  * Match Loads waiting in each Alliance Station. Match (Field Overview): 10 cups and 10 alliance/yellow pins per
@@ -89,11 +94,17 @@ export function matchLoadStock(layout: Layout): Record<'red' | 'blue', LoadStock
 }
 /** Which station a loader's items come from: its own alliance in a match; the red station in skills. */
 export const stationOf = (layout: Layout, loader: number): 'red' | 'blue' => layout === 'skills' ? 'red' : loaders[loader].color
-/** What each action takes from the station. */
+/** The pin an 'any' load takes: the station's own alliance color first, then the other, then yellow. */
+export function resolvePin(stock: LoadStock, station: 'red' | 'blue'): PinColor | undefined {
+  const order: PinColor[] = station === 'red' ? ['red', 'blue', 'yellow'] : ['blue', 'red', 'yellow']
+  return order.find(c => stock[c] > 0)
+}
+/** What each action takes from the station (an 'any' pin must be resolved first). */
 export function loadCost(a: Pick<LoaderAction, 'action' | 'pin'>): Partial<LoadStock> {
+  const pin = a.pin === 'any' || !a.pin ? 'yellow' : a.pin
   if (a.action === 'cup') return { cups: 1 }
-  if (a.action === 'pin') return { [a.pin ?? 'yellow']: 1 }
-  if (a.action === 'stack') return { cups: 1, [a.pin ?? 'yellow']: 1 }
+  if (a.action === 'pin') return { [pin]: 1 }
+  if (a.action === 'stack') return { cups: 1, [pin]: 1 }
   return {}
 }
 /** Stock left after the given actions; actions that would run out are left out (they are refused). */
@@ -101,7 +112,10 @@ export function stockAfter(layout: Layout, actions: readonly LoaderAction[]) {
   const stock = matchLoadStock(layout)
   const refused: LoaderAction[] = []
   for (const a of actions) {
-    const s = stock[stationOf(layout, a.loader)], cost = loadCost(a)
+    const s = stock[stationOf(layout, a.loader)]
+    const pin = a.pin === 'any' ? resolvePin(s, stationOf(layout, a.loader)) : a.pin
+    if (a.pin === 'any' && !pin && a.action !== 'cup') { refused.push(a); continue }
+    const cost = loadCost({ ...a, pin })
     if ((Object.keys(cost) as (keyof LoadStock)[]).some(k => s[k] < cost[k]!)) { refused.push(a); continue }
     for (const k of Object.keys(cost) as (keyof LoadStock)[]) s[k] -= cost[k]!
   }

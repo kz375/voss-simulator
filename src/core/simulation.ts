@@ -1,7 +1,7 @@
 import { routeSteps, type Program, type Scalar } from './blocks'
 import type { PreloadAlliance, RuleNote } from './collision'
 import { partialScore, type Layout, type LoaderAction, type Piece } from './field'
-import { actionNotes, outOfStock, startZoneNotes, stockNote } from './loading'
+import { actionNotes, concretePin, inLoadZone, outOfStock, startZoneNotes, stockNote } from './loading'
 import { defaultProfile, fieldToLocal, isV32Source, midpoint, origin, v32, type Pose, type Profile } from './model'
 import { Hardware, preparePhysics, type PhysicsMode, type SampleMotor } from './plant'
 import { Runtime, type Log, type Task } from './runtime'
@@ -65,6 +65,8 @@ export type Replay = {
   console?: { time: number; text: string }[];
   /** Loader and Load Zone rule checks. */
   rules?: RuleNote[];
+  /** The loads and loader moves that happened, at the times they happened (arrival loads included). */
+  loaded?: LoaderAction[];
 }
 
 export class Simulation {
@@ -90,20 +92,43 @@ export class Simulation {
   /** Loader actions not carried out yet, in time order, and those done (for the stock). */
   private pendingLoads: LoaderAction[] = []
   private doneLoads: LoaderAction[] = []
+  /** Per loader: loads waiting for the robot to come into its Load Zone, and whether it is in the zone now. */
+  private arrivalQueues: LoaderAction[][] = [[], [], [], []]
+  private loaded: LoaderAction[] = []
+  /** How many arrival loads are still waiting for the robot at loader i. */
+  waitingAt(i: number) { return this.arrivalQueues[i]?.length ?? 0 }
+  /** The loads done so far in this run. */
+  get loadedSoFar(): readonly LoaderAction[] { return this.loaded }
+  private inZone = [false, false, false, false]
   private get loading() { return this.options.physics === 'physics' && this.options.layout !== 'relative' }
   /** Carry out one loader action now, after the rule and stock checks. */
   private applyLoad(a: LoaderAction) {
     const h = this.hardware, o = this.options
     if (!this.loading) return false
     const item = a.action !== 'raise' && a.action !== 'lower'
+    a = concretePin(o.layout, this.doneLoads, a)
     if (item && outOfStock(o.layout, this.doneLoads, a)) { h.ruleNotes.push(stockNote(a)); return false }
     h.ruleNotes.push(...actionNotes(o.mode, o.layout, o.start.x, a))
     h.loaderAction(a)
     this.doneLoads.push(a)
+    this.loaded.push({ ...a, time: Math.max(0, a.time) })
     return true
   }
   private applyLoadsUpTo(time: number) {
     while (this.pendingLoads.length && this.pendingLoads[0].time <= time + 1e-9) this.applyLoad(this.pendingLoads.shift()!)
+  }
+  /** A drive team member loads the next arrival load when the robot comes into that loader's Load Zone. */
+  private checkArrivals() {
+    if (!this.loading) return
+    const p = this.options.profile, pose = this.hardware.pose
+    for (let i = 0; i < this.inZone.length; i++) {
+      const inside = inLoadZone(p, pose, i)
+      if (inside && !this.inZone[i] && this.arrivalQueues[i].length) {
+        const { on: _on, ...next } = this.arrivalQueues[i].shift()!
+        this.applyLoad({ ...next, time: Math.round(this.time * 1000) / 1000 })
+      }
+      this.inZone[i] = inside
+    }
   }
   /**
    * A loader action from the interface during the run: done at the current time and added to this run's plan
@@ -117,9 +142,20 @@ export class Simulation {
     this.capture()
     return done
   }
+  /** Add an arrival load from the interface during the run (also to this run's plan). */
+  queueOnArrival(action: Omit<LoaderAction, 'time' | 'on'>) {
+    if (this.finished || !this.loading) return
+    const a: LoaderAction = { ...action, time: 0, on: 'arrive' }
+    this.arrivalQueues[a.loader]?.push(a)
+    this.options.loads = [...(this.options.loads ?? []), a]
+  }
   private initialize() {
     this.hardware.ruleNotes.push(...startZoneNotes(this.options.layout, this.options.profile, this.options.start))
-    this.pendingLoads = [...(this.options.loads ?? [])].sort((a, b) => a.time - b.time)
+    const plan = this.options.loads ?? []
+    this.pendingLoads = plan.filter(a => a.on !== 'arrive').sort((a, b) => a.time - b.time)
+    for (const a of plan) if (a.on === 'arrive') this.arrivalQueues[a.loader]?.push(a)
+    // A robot that starts in a Load Zone has to leave it and come back before a load goes in.
+    this.inZone = this.inZone.map((_, i) => inLoadZone(this.options.profile, this.options.start, i))
     // Loads planned for the start go in before the boot second, so they have settled by the time the run starts.
     this.applyLoadsUpTo(0)
     this.runtime.boot()
@@ -173,6 +209,7 @@ export class Simulation {
       const previousCollisions = this.hardware.collisions.length
       this.applyLoadsUpTo(this.time + DT)
       this.hardware.update(DT, (this.tick + 1) * DT, this.time + DT)
+      this.checkArrivals()
       const collisionFrame = previousCollisions !== this.hardware.collisions.length && this.collisionFrames < 128
       if (collisionFrame) this.collisionFrames++
       this.tick++; this.phaseTick++
@@ -257,7 +294,7 @@ export class Simulation {
       completed: this.runtime.completed, status: this.status, collisions: this.hardware.collisions,
       logs: this.runtime.logs, tasks: this.runtime.tasks, score: partialScore(this.hardware.pieces, this.options.layout),
       reason: this.reason, wallS: (performance.now() - this.wallStart) / 1000, final,
-      console: this.runtime.console, odomSource: this.odomSource, rules: [...this.hardware.ruleNotes],
+      console: this.runtime.console, odomSource: this.odomSource, rules: [...this.hardware.ruleNotes], loaded: [...this.loaded],
     }
   }
   dispose() { this.hardware.dispose() }
