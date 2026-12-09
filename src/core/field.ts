@@ -1,7 +1,11 @@
 export const fieldWidth = 3566.4
 export const halfField = fieldWidth / 2
 export const wall = { thickness: 50.8, height: 293 }
-export const goalSeatOffset = 21
+/**
+ * Height of a seated pin's centre above the top of its goal: where its taper meets the round seat opening
+ * (30.05 mm at the top, narrowing 0.16 mm per mm down).
+ */
+export const goalSeatOffset = 15
 /**
  * Height of a nested pin's centre above its cup's centre: the pin's shoulder rests on the cup's lip (opening
  * 35.5 mm, a little less between the round collider's vertices).

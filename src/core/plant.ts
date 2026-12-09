@@ -103,6 +103,8 @@ export class Hardware {
   robot?: RAPIER.RigidBody
   private solid = new Map<number, string>()
   private bodies = new Map<string, RAPIER.RigidBody>()
+  /** A piece the intake has just caught: how far it still is from the grip point (mm, robot frame) as the rollers draw it in. */
+  private drawIn = new Map<string, { lateral: number; forward: number; up: number }>()
   private robotParts: { collider: RAPIER.Collider; fixture: Fixture }[] = []
   private forceEvents?: RAPIER.EventQueue
   private partByHandle = new Map<number, Fixture>()
@@ -518,8 +520,19 @@ export class Hardware {
       const velocity=release?this.robot!.linvel():undefined
       const ejection=.48*Math.min(1,Math.abs(motor.rps)/this.profile.intakeRps)
       const members=this.pieces.filter(p=>p.held&&(p===held||p.stackOn===held.id))
+      // The rollers pull a caught piece in to the grip point at their surface speed.
+      const gap=this.drawIn.get(held.id)
+      if(gap&&motor.rps>0){
+        const left=Math.hypot(gap.lateral,gap.forward,gap.up),step=motor.rps*2*Math.PI*rollerRadius*dt
+        const keep=left>step?1-step/left:0
+        gap.lateral*=keep;gap.forward*=keep;gap.up*=keep
+        if(!keep)this.drawIn.delete(held.id)
+      }
+      const off=gap??{lateral:0,forward:0,up:0}
+      const px=x+off.lateral*cos+off.forward*sin,py=y-off.lateral*sin+off.forward*cos
+      if(release)this.drawIn.delete(held.id)
       for(const piece of members){
-        piece.x=x;piece.y=y;piece.z=intakeHeldHeight(held.kind,liftMm)+(piece===held?0:nestedPinOffsetMm)
+        piece.x=px;piece.y=py;piece.z=intakeHeldHeight(held.kind,liftMm)+off.up+(piece===held?0:nestedPinOffsetMm)
         piece.angle=this.pose.heading;piece.horizontal=false;piece.orientation=undefined
         if(!velocity)continue
         piece.held=false
@@ -556,12 +569,16 @@ export class Hardware {
       if(piece.z+height<liftMm+49||piece.z-height>liftMm+99)continue
       const dx=piece.x-this.pose.x,dy=piece.y-this.pose.y
       const forward=dx*sin+dy*cos,lateral=dx*cos-dy*sin
-      if(forward<tipY-28||forward>tipY+rollerRadius+42||Math.abs(lateral)>armX-rollerRadius+20)continue
+      // Only a piece that has come into the mouth between the rollers is caught: its centre between the roller
+      // faces and no more than 8 mm short of the grip point. Nothing is pulled in from in front of the intake.
+      if(forward<tipY-28||forward>gripY+8||Math.abs(lateral)>armX-rollerRadius-10)continue
       const distance=Math.hypot(lateral,forward-gripY)+(piece.stackOn?25:0)
       if(distance<candidateDistance){candidate=piece;candidateDistance=distance}
     }
     if (candidate) {
       const nested=candidate.kind==='cup'?this.pieces.find(p=>p.stackOn===candidate.id):undefined
+      const dx=candidate.x-this.pose.x,dy=candidate.y-this.pose.y
+      this.drawIn.set(candidate.id,{lateral:dx*cos-dy*sin,forward:dx*sin+dy*cos-gripY,up:candidate.z-intakeHeldHeight(candidate.kind,liftMm)})
       candidate.stackOn=undefined
       candidate.goal=undefined
       for(const piece of nested?[candidate,nested]:[candidate]){
