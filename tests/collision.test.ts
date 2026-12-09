@@ -212,7 +212,8 @@ describe('Match 实体碰撞', () => {
         expect(hw.lift).toBeGreaterThanOrEqual(lift-1e-6)
         previous=hw.pose;lift=hw.lift
       }
-      expect(hw.lift).toBeGreaterThan(.3)
+      // It slides up the pedestal's side until the claws reach the chamfer at its top edge.
+      expect(hw.lift).toBeGreaterThan(.15)
     } finally {hw.dispose()}
   })
 
