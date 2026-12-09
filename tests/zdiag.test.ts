@@ -15,3 +15,17 @@ test('diag', async () => {
   console.log('STEPS', s.frame.step, held.length)
   s.dispose()
 }, 300000)
+import { Hardware, preparePhysics } from '../src/core/plant'
+import { defaultProfile } from '../src/core/model'
+import { DT } from '../src/core/simulation'
+test('nested', async () => {
+  await preparePhysics()
+  const h = new Hardware(defaultProfile, { x: -885, y: -790, heading: 0 }, 'physics', 'match')
+  for (let i = 0; i < 400; i++) h.update(DT, i * DT, -1)
+  const pin = h.pieces.find(p => p.id === 'p23')!, cup = h.pieces.find(p => p.id === pin.stackOn)!
+  console.log('NEST before', (pin.z - cup.z).toFixed(2), cup.z.toFixed(1))
+  h.world!.forEachRigidBody(body => { const p = body.translation(); if (Math.hypot(p.x - pin.x / 1000, p.y - pin.z / 1000, p.z + pin.y / 1000) < .001) body.applyImpulse({ x: .065, y: .12, z: 0 }, true) })
+  const sx = cup.x, sy = cup.y
+  for (let i = 0; i < 160; i++) { h.update(DT, (400 + i) * DT, (i + 1) * DT); if (i % 10 === 0) console.log('NEST', i, 'pin', pin.x.toFixed(0), pin.y.toFixed(0), pin.z.toFixed(0), 'cup', (cup.x - sx).toFixed(0), (cup.y - sy).toFixed(0), cup.z.toFixed(0), cup.horizontal) }
+  h.dispose()
+}, 120000)
