@@ -8,7 +8,7 @@ import { DT, headless } from '../src/core/simulation'
 
 const program = parseBlocks(new Uint8Array(readFileSync('public/reference/v32.v5blocks')), 'Override V32')
 
-test('当前比赛积木进入 Match，带 Preload 完成 11 步并取得第一组 Stack',async()=>{
+test('当前比赛积木进入 Match，带 Preload 完成 11 步',async()=>{
   const source=await program
   expect(source.hash).toBe(v32.sources.blocks)
   expect(source.issues).toEqual([])
@@ -27,7 +27,8 @@ test('当前比赛积木进入 Match，带 Preload 完成 11 步并取得第一�
     expect.objectContaining({id:'preload',kind:'pin',color:'red'}),
   ])
   expect(replay.frames.find(frame=>frame.pieces.some(piece=>piece.id==='preload'&&!piece.held))?.step).toBe(4)
-  expect(replay.frames.find(frame=>frame.pieces.some(piece=>piece.held&&piece.stackOn))?.step).toBe(7)
+  // V32 stops about 24 mm short of the first stack; only the old long-range catch took it in. The V36 test in
+  // collision.test.ts checks that a real approach takes the stack in once the rollers reach it.
 })
 
 test('测距随朝向区分前方与侧面，Optical 读取场地实物',async()=>{

@@ -213,8 +213,8 @@ export function fieldFixtures(): Fixture[] {
 
 /**
  * Goal: octagonal molded base (flat edges 80.8 mm, 142.5 mm across the flats), tapering to the seat opening at the
- * top. Neutral and centre goals stand on an octagonal pedestal. Solid up to the cup's base flange, then a shell
- * around the seat hole in four bands that follow the molded profile.
+ * top. Neutral and centre goals stand on an octagonal pedestal. Solid up to the top of the cup's base flange, then
+ * a shell around the seat hole in three bands that follow the molded profile.
  */
 export function goalShapes(height: number): (Hull | Shell)[] {
   const h = height - 82.5, outline = goalOutline
@@ -222,8 +222,8 @@ export function goalShapes(height: number): (Hull | Shell)[] {
   const band = (rows: readonly (readonly [number, number])[]): Shell =>
     ({ shape: 'shell', outline, rings: rows.map(([dz, half]) => [h + dz, half, hole(h + dz)] as const) })
   return [
-    { shape: 'hull', outline, rings: [[0, goalProfile[1][1]], [h + 8, goalProfile[1][1]]] },
-    ...[[2, 3, 4], [4, 5], [5, 6], [6, 7, 8]].map(rows => band(rows.map(k => [goalProfile[k][0], goalProfile[k][1]] as const))),
+    { shape: 'hull', outline, rings: [[0, goalProfile[1][1]], ...[2, 3, 4].map(k => [h + goalProfile[k][0], goalProfile[k][1]] as const)] },
+    ...[[4, 5], [5, 6], [6, 7, 8]].map(rows => band(rows.map(k => [goalProfile[k][0], goalProfile[k][1]] as const))),
   ]
 }
 /** Pin cross-section: an octagon with chamfered corners (flats 36° wide, chamfers 9°), every vertex on the radius. */
@@ -231,15 +231,14 @@ export const pinOutline: Outline = Array.from({ length: 8 }, (_, i) => [-18, 18]
   .flat().map(a => [Math.cos(a), Math.sin(a)] as const)
 const goalOutline: Outline = [[1, .567], [.567, 1], [-.567, 1], [-1, .567], [-1, -.567], [-.567, -1], [.567, -1], [1, -.567]]
 /**
- * Pin: two molded cones joined at a flange, each with an octagonal cross-section. Five convex pieces follow the
- * profile: the flange, and two pieces for each cone (the steep shoulder and the long taper to the end).
+ * Pin: two molded cones joined at a flange, each with an octagonal cross-section. Convex pieces follow the profile
+ * to within about 1.5 mm: the flange, then four along each cone (the shoulder, the upper taper, the long taper, and
+ * the end with its chamfer), so a pin settles into a goal's seat at its true depth.
  */
-const pinCone = (s: 1 | -1): Hull[] => [
-  { shape: 'hull', outline: pinOutline, rings: [[s * 9.2, 37.5], [s * 11, 33.5], [s * 15, 30], [s * 30, 26]] },
-  { shape: 'hull', outline: pinOutline, rings: [[s * 30, 26], [s * 44, 23], [s * 56, 20.7], [s * 66, 18], [s * 80.4, 17.8], [s * 82.5, 16.6]] },
-]
+const pinCone = (s: 1 | -1): Hull[] => [[[11, 33.5], [15, 30]], [[15, 30], [30, 26]], [[30, 26], [44, 23], [56, 20.7]],
+  [[56, 20.7], [66, 18], [80.4, 17.8], [82.1, 16.6], [82.5, 14]]].map(rows => ({ shape: 'hull', outline: pinOutline, rings: rows.map(([y, r]) => [s * y, r] as const).sort((a, b) => a[0] - b[0]) }))
 const pin: Shape[] = [
-  { shape: 'hull', outline: pinOutline, rings: [[-9.2, 37.5], [-7.7, 39.7], [-5, 40.15], [5, 40.15], [7.7, 39.7], [9.2, 37.5]] },
+  { shape: 'hull', outline: pinOutline, rings: [[-11, 33.5], [-9.2, 37.5], [-7.7, 39.7], [-5, 40.15], [5, 40.15], [7.7, 39.7], [9.2, 37.5], [11, 33.5]] },
   ...pinCone(1), ...pinCone(-1),
 ]
 /**
@@ -270,12 +269,22 @@ export function convexSections(shape: Hull | Shell): Float32Array[] {
     // One piece per edge: the outer wall on the outline, the inner wall on the round opening in the same directions.
     const direction = (p: readonly [number, number]) => { const l = Math.hypot(p[0], p[1]); return [p[0] / l, p[1] / l] as const }
     const round = !shape.outline
-    return outline.map((a, i) => {
+    return outline.flatMap((a, i) => {
       const b = outline[(i + 1) % outline.length]
       // Round shells keep the original half-step offset so pieces sit between the polygon's vertices.
       const ends = round ? [i + .5, i + 1.5].map(k => [Math.cos(k * Math.PI / 6), Math.sin(k * Math.PI / 6)] as const) : [a, b]
-      return Float32Array.from(shape.rings.flatMap(([h, outer, inner]) =>
-        ends.flatMap(p => [...vertex(h, direction(p), inner), ...vertex(h, p, outer)])))
+      // The inner points are set out by 1/cos 15° so that the flat between them lies on the true opening.
+      if (round) return Float32Array.from(shape.rings.flatMap(([h, outer, inner]) =>
+        ends.flatMap(p => [...vertex(h, direction(p), inner / Math.cos(Math.PI / 12)), ...vertex(h, p, outer)])))
+      // On an outline the inner wall is a flat for each edge, set out so that it touches the round opening rather
+      // than cutting into it (one convex piece per edge keeps the cost of the nine goals down).
+      const from = Math.atan2(a[1], a[0]), span = ((Math.atan2(b[1], b[0]) - from) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)
+      const steps = Math.ceil(span / (60 * DEG)), out = 1 / Math.cos(span / steps / 2)
+      return Array.from({ length: steps }, (_, k) => Float32Array.from(shape.rings.flatMap(([h, outer, inner]) =>
+        [k, k + 1].flatMap(n => {
+          const t = from + span * n / steps, u = n / steps
+          return [...vertex(h, [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], outer), ...vertex(h, [Math.cos(t), Math.sin(t)], inner * out)]
+        }))))
     })
   }
   return [Float32Array.from(shape.rings.flatMap(([h, r]) => outline.flatMap(p => vertex(h, p, r))))]
