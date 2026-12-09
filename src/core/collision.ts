@@ -243,12 +243,12 @@ const pin: Shape[] = [
 ]
 /**
  * Cup: two molded halves joined at the waist (one clear, one grey), each a round shell whose wall follows the
- * molded profile (outer and inner radius), with a solid plug at the waist. One band per half keeps the cost of the
+ * molded profile (outer and inner radius; 59 mm across at the waist), with a solid plug at the waist. One band per half keeps the cost of the
  * 36 cups on the field close to the earlier, simpler shape.
  */
-const cupHalf = (s: 1 | -1): Shell => ({ shape: 'shell', rings: ([[0, 28, 26], [12, 30, 27.7], [34, 32.5, 29.7], [53, 34, 31.7], [70, 37, 34],
+const cupHalf = (s: 1 | -1): Shell => ({ shape: 'shell', rings: ([[0, 29.5, 27.5], [12, 30.9, 28.6], [34, 32.5, 29.7], [53, 34, 31.7], [70, 37, 34],
   [76.3, 40.1, 34.7], [79, 40.1, 34.7], [82.25, 37.7, 35.5]] as const).map(([z, r, inner]) => [s * z, r, inner] as const).sort((a, b) => a[0] - b[0]) })
-const cup: Shape[] = [cupHalf(1), cupHalf(-1), { shape: 'hull', rings: [[-2, 28.5], [2, 28.5]] }]
+const cup: Shape[] = [cupHalf(1), cupHalf(-1), { shape: 'hull', rings: [[-2, 29.5], [2, 29.5]] }]
 export const pieceShapes = (kind: Piece['kind']): Shape[] => kind === 'pin' ? pin : cup
 
 export const fieldMaterial = {
@@ -257,8 +257,11 @@ export const fieldMaterial = {
   fixture: { friction:.43, restitution:.12 },
   body: { friction:.38, restitution:.09 },
   mechanism: { friction:.52, restitution:.11 },
-  pin: { mass:.08, friction:.36, restitution:.16 },
-  cup: { mass:.07, friction:.42, restitution:.13 },
+  // Masses as weighed (VEX Forum; together they match the official 0.15 kg of kit 276-9255). Pin friction is set so
+  // that, averaged with the other surface, pin on goal and pin on cup come to about 0.3 (molded plastic on plastic)
+  // and pin on foam to about 0.47.
+  pin: { mass:.072, friction:.2, restitution:.16 },
+  cup: { mass:.077, friction:.42, restitution:.13 },
 }
 
 // Both the solver and inspection wireframe use the same convex sections in metres.

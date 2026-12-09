@@ -496,8 +496,8 @@ export function pieceInstances() {
   const poly=new T.MeshPhysicalMaterial({color:0xffffff,metalness:.018,roughness:.42,clearcoat:.31,clearcoatRoughness:.32,specularIntensity:.60})
   const half=facetedLathe([[0,0],[35,0],[39.85,3],[40.15,5],[39.7,7.7],[37.5,9.2],[33.5,11],[30,15],[26,30],
     [23,44],[20.7,56],[18,66],[17.8,80.4],[16.6,82.1],[14,82.5],[0,82.5]],16,64,1.1)
-  const cupProfile=[[28,0],[29.5,2],[30,12],[32.5,34],[34,53],[37,70],[39.1,75],[40.1,76.3],
-    [40.1,79],[39.2,81.4],[37.7,82.25],[35.5,82.25],[34.7,80.5],[34.7,77],[34,70],[31.7,53],[27,5],[26,0]]
+  const cupProfile=[[29.5,0],[30.4,2],[30.9,12],[32.5,34],[34,53],[37,70],[39.1,75],[40.1,76.3],
+    [40.1,79],[39.2,81.4],[37.7,82.25],[35.5,82.25],[34.7,80.5],[34.7,77],[34,70],[31.7,53],[28.2,5],[27.5,0]]
   // Grey half: twelve molded flutes and four notches at the waist; clear half: smooth wall and rolled lip.
   const greyHalf=notches(moldRibs(sculpt(cupProfile,96),.034,12,y=>y>.012&&y<.072),4,.0085,.09)
   const clearHalf=moldRibs(sculpt(cupProfile,96),.012,6,y=>y>.012&&y<.072)
@@ -506,7 +506,7 @@ export function pieceInstances() {
   const op=new T.InstancedMesh(greyHalf,opaque,160)
   const cp=new T.InstancedMesh(clearHalf,clear,160)
   // The waist ring between the halves shows through the clear wall.
-  const waist=new T.InstancedMesh(new T.TorusGeometry(meters(27.4),meters(1.7),8,48).rotateX(Math.PI/2),opaque,160)
+  const waist=new T.InstancedMesh(new T.TorusGeometry(meters(28.9),meters(1.7),8,48).rotateX(Math.PI/2),opaque,160)
   for(const o of [upper,lower,op,cp,waist]) {
     o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.frustumCulled=false;o.count=0;o.castShadow=o!==cp;o.receiveShadow=true;group.add(o)
   }

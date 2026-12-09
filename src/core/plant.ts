@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import { DEG, clamp, localToField, midpoint, motors, type MotorSpec, type Pose, type Profile } from './model'
-import { goalSeatOffset, goals, halfField, nestedPinOffsetMm, startingPieces, type Layout, type Piece } from './field'
+import { goals, halfField, nestedPinOffsetMm, startingPieces, type Layout, type Piece } from './field'
 import { chassisHeight, convexSections, createPreloadPin, fieldFixtures, fieldMaterial, intakeGeometry, intakeHeldHeight, pieceOrientation, pieceShapes, robotFixtures, type Collision, type Fixture, type PreloadAlliance, type Shape } from './collision'
 
 const gravity = 9.81
@@ -546,6 +546,7 @@ export class Hardware {
     }
     const canGrab=!held&&motor.rps>.2&&dt>0
     let candidate: Piece | undefined, candidateDistance=Infinity
+    const nestedDepth=new Map<string,number>()
     for (const piece of this.pieces) {
       if (piece.held) continue
       const b = this.bodies.get(piece.id)!
@@ -556,13 +557,20 @@ export class Hardware {
       piece.horizontal = vertical < 0.5
       if (piece.horizontal) piece.angle = Math.atan2(2 * (rot.x * rot.y - rot.w * rot.z), -2 * (rot.y * rot.z + rot.w * rot.x)) / DEG
       if (piece.kind==='pin') {
-        piece.goal=vertical>.91 ? goals.find(g=>Math.hypot(g.x-piece.x,g.y-piece.y)<15 &&
-          Math.abs(piece.z-g.height-goalSeatOffset)<7)?.id : undefined
+        // Nested in a goal (game manual): a pin half breaks the plane of the goal's opening, i.e. the pin's lower
+        // end is below the goal's top and inside the round opening.
+        const end=lowerEnd(piece,pinHalfMm)
+        const goal=goals.find(g=>end.z<g.height&&end.z>g.height-pinHalfMm&&Math.hypot(end.x-g.x,end.y-g.y)<goalOpeningMm/2)
+        piece.goal=goal?.id
+        nestedDepth.set(piece.id,goal?goal.height-end.z:0)
       }
       if (piece.stackOn) {
+        // Nested in a cup: the pin's lower end is below the plane of the cup's upper rim, inside the rim.
         const cup=this.pieces.find(p=>p.id===piece.stackOn)
-        if (!cup || cup.held || Math.hypot(cup.x-piece.x,cup.y-piece.y)>35 ||
-          Math.abs(piece.z-cup.z-nestedPinOffsetMm)>40) piece.stackOn=undefined
+        const rim=cup&&!cup.held?upperEnd(cup,cupHalfMm):undefined
+        const end=lowerEnd(piece,pinHalfMm)
+        const across=rim&&Math.hypot(end.x-rim.x,end.y-rim.y)
+        if (!rim || end.z>=rim.z || end.z<rim.z-cupHalfMm || across!>cupOpeningMm/2) piece.stackOn=undefined
       }
       if(!canGrab)continue
       const height=piece.horizontal?40:82.5
@@ -580,6 +588,13 @@ export class Hardware {
       const distance=Math.hypot(lateral,forward-gripY)+(piece.stackOn?25:0)
       if(distance<candidateDistance){candidate=piece;candidateDistance=distance}
     }
+    // Each goal opening holds one pin half: the deepest pin keeps it.
+    for (const g of goals) {
+      const inGoal=this.pieces.filter(p=>p.goal===g.id&&!p.held)
+      if (inGoal.length<2) continue
+      const keep=inGoal.reduce((a,b)=>(nestedDepth.get(b.id)??0)>(nestedDepth.get(a.id)??0)?b:a)
+      for (const p of inGoal) if (p!==keep) p.goal=undefined
+    }
     if (candidate) {
       const nested=candidate.kind==='cup'?this.pieces.find(p=>p.stackOn===candidate.id):undefined
       const dx=candidate.x-this.pose.x,dy=candidate.y-this.pose.y
@@ -593,4 +608,19 @@ export class Hardware {
     }
   }
   dispose() { this.forceEvents?.free(); this.forceEvents=undefined; this.world?.free(); this.world = undefined; this.robot = undefined }
+}
+
+const pinHalfMm=82.5, cupHalfMm=82.25, goalOpeningMm=60.1, cupOpeningMm=71
+/** A piece's axis (unit, field frame: x, y, z up) from its body rotation. */
+function axisOf(q: { x: number; y: number; z: number; w: number }) {
+  const sx=2*(q.x*q.y-q.w*q.z), sy=1-2*(q.x**2+q.z**2), sz=2*(q.y*q.z+q.w*q.x)
+  return { x: sx, y: -sz, z: sy }
+}
+/** The centre of a piece's end that is lowest (or highest), half its length along its axis. */
+function lowerEnd(piece: Piece, half: number) { return endOf(piece, half, -1) }
+function upperEnd(piece: Piece, half: number) { return endOf(piece, half, 1) }
+function endOf(piece: Piece, half: number, side: 1 | -1) {
+  const a=piece.orientation?axisOf(piece.orientation):{x:0,y:0,z:1}
+  const s=(a.z>=0?1:-1)*side*half
+  return { x: piece.x+a.x*s, y: piece.y+a.y*s, z: piece.z+a.z*s }
 }
