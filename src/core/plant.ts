@@ -728,6 +728,15 @@ export class Hardware {
       body.setLinvel({ x: 0, y: 0, z: 0 }, true)
       body.setAngvel({ x: 0, y: 0, z: 0 }, true)
     }
+    // The robot's tilt is locked, but rounding still tilts it by a hair each step. Over 20 s or so it added up
+    // until the chassis lay on its side: it stood still and its heading spun (V37 Skills from about 35 s).
+    // Keep only its turn about the vertical.
+    const q = robot.rotation()
+    if (q.x || q.z) {
+      const n = Math.hypot(q.y, q.w) || 1
+      robot.setRotation({ x: 0, y: q.y / n, z: 0, w: q.w / n }, true)
+      robot.setAngvel({ x: 0, y: robot.angvel().y, z: 0 }, true)
+    }
   }
   /**
    * Puts a held piece's collision shapes on the robot at its place in the intake (robot frame, height at the bottom
