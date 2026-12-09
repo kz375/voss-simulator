@@ -192,6 +192,7 @@ export class Hardware {
           .setTranslation(fixture.x/1000, (fixture.z-chassisHeight)/1000, -fixture.y/1000)
           .setMass(this.layout==='relative'&&base ? p.massKg : 0)
         if (this.forceEvents) shape.setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(.1)
+        if (this.layout !== 'relative') shape.setCollisionGroups(robotGroups)
         const collider = world.createCollider(shape,this.robot)
         this.robotParts.push({ fixture, collider })
         this.partByHandle.set(collider.handle,fixture)
@@ -628,7 +629,6 @@ export class Hardware {
     before.set(robot, { t: robot.translation(), r: robot.rotation() })
     for (const body of this.bodies.values()) if (body.isEnabled() && !body.isSleeping()) before.set(body, { t: body.translation(), r: body.rotation() })
     world.step(this.forceEvents)
-    if ((globalThis as any).__noGuard) return
     for (const [body, was] of before) {
       const t = body.translation(), moved = Math.hypot(t.x - was.t.x, t.y - was.t.y, t.z - was.t.z)
       const r = body.rotation(), turned = 2 * Math.acos(Math.min(1, Math.abs(r.x*was.r.x + r.y*was.r.y + r.z*was.r.z + r.w*was.r.w)))
@@ -707,6 +707,9 @@ function endOf(piece: Piece, half: number, side: 1 | -1) {
 
 // Collision groups (membership << 16 | filter). A held piece never touches the tiles: the lift's own sweep keeps it
 // off them, and a contact there would press on the robot's locked vertical axis.
-const tilesGroups = (0x0002 << 16) | 0xffff, heldGroups = (0x0004 << 16) | 0xfffd
+// The robot's parts never touch the tiles either: its height and tilt are locked and the drive is modelled by
+// impulses, so a wheel contact could only press on a locked axis, and a slightly tilted contact normal there
+// turned into a huge sideways push (the robot jumped half a metre in one step).
+const tilesGroups = (0x0002 << 16) | 0xffef, heldGroups = (0x0004 << 16) | 0xfffd, robotGroups = (0x0010 << 16) | 0xffff
 /** Goals, walls, loaders and toggles; a held piece still overlapping one of them ignores them (heldGhostGroups). */
 const fieldGroups = (0x0008 << 16) | 0xffff, heldGhostGroups = (0x0004 << 16) | 0xfff5
