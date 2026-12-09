@@ -2,7 +2,7 @@ name: Build and deploy
 
 on:
   push:
-    branches: [main, diag-colliders]
+    branches: [main, timing-A]
   workflow_dispatch:
 
 permissions:

@@ -217,14 +217,8 @@ export function fieldFixtures(): Fixture[] {
  * a shell around the seat hole in three bands that follow the molded profile.
  */
 export function goalShapes(height: number): (Hull | Shell)[] {
-  const h = height - 82.5, outline = goalOutline
-  const hole = (z: number) => 18.4 + (30.05 - 18.4) * (z - h - 9) / 73.5
-  const band = (rows: readonly (readonly [number, number])[]): Shell =>
-    ({ shape: 'shell', outline, rings: rows.map(([dz, half]) => [h + dz, half, hole(h + dz)] as const) })
-  return [
-    { shape: 'hull', outline, rings: [[0, goalProfile[1][1]], ...[2, 3, 4].map(k => [h + goalProfile[k][0], goalProfile[k][1]] as const)] },
-    ...[[4, 5], [5, 6], [6, 7, 8]].map(rows => band(rows.map(k => [goalProfile[k][0], goalProfile[k][1]] as const))),
-  ]
+  const base = height - 82.5
+  return [{ shape: 'hull', rings: [[0, 81.9], [height - 72, 81.9]] }, { shape: 'shell', rings: [[base + 9, 81.9, 18.4], [height, 50.7, 30.05]] }]
 }
 /** Pin cross-section: an octagon with chamfered corners (flats 36° wide, chamfers 9°), every vertex on the radius. */
 export const pinOutline: Outline = Array.from({ length: 8 }, (_, i) => [-18, 18].map(d => (i * 45 + d) * DEG))
