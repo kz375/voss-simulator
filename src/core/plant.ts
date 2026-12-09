@@ -187,6 +187,10 @@ export class Hardware {
       .enabledTranslations(true, false, true).enabledRotations(false, true, false)
       .setCanSleep(false).setCcdEnabled(true)
       .setRotation({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) })
+      // A 6 kg robot hardly feels a 75 g pin or cup, but the solver let a piece in the way push it off its line,
+      // turn it or prop it up. The robot dominates the pieces: it moves them, they never move it (fixed field
+      // structures still stop it). Held pieces are colliders on this body, so they dominate too.
+      .setDominanceGroup(1)
     if(this.layout!=='relative'){
       // Keep the measured mass and the original chassis inertia with the open frame.
       const w=p.widthMm/1000,l=p.lengthMm/1000,h=.12,k=p.massKg/12
