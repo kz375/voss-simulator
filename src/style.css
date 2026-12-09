@@ -309,7 +309,8 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--muted)}
 .loader-chip{position:absolute;left:13px;top:57px;z-index:2;font-size:11.5px;padding:6px 9px;background:#2e3238ed;border-color:#4a515a;color:#c3c9cf}
 .loader-chip b{font:600 10.5px var(--mono);color:var(--accent)}
 .loader-bar{position:absolute;left:13px;top:57px;z-index:2;width:min(318px,calc(100% - 90px));display:grid;gap:7px;padding:8px;border:1px solid #4a515a;border-radius:8px;background:#2b2f35f2;font-size:11.5px;color:#c3c9cf}
-.loader-head{display:flex;align-items:center;gap:7px}
+.loader-head{display:flex;align-items:center;gap:8px}
+.loader-head b{flex:none}
 .loader-head span{flex:1;color:var(--muted);font:10.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .loader-bar button.icon{padding:4px;background:transparent;border-color:transparent}
 .loader-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
