@@ -437,14 +437,15 @@ export class Hardware {
         if (!fixture.moving || distance <= 0 || collider.collisionGroups() === heldGhostGroups) continue
         // A part resting against the side of a goal or wall slides past it; only something above or below stops it.
         // The sweep is then repeated from 1.5 mm off that side, so a ledge or overhang of the same structure still
-        // stops the part.
+        // stops the part. A claw pressed into a goal's side sits about 1.2 mm deep, so one step back leaves it
+        // within the 0.35 mm clearance or not depending on hundredths of a millimetre: up to three steps back.
         let origin = collider.translation()
-        for (let tries = 0; tries < 3; tries++) {
+        for (let tries = 0; tries < 4; tries++) {
           const hit = world.castShape(origin,collider.rotation(),{x:0,y:direction,z:0},
             collider.shape,liftClearanceM,distance,false,engine!.QueryFilterFlags.ONLY_FIXED)
           if (!hit) break
           const normal = rotate(collider.rotation(),hit.normal1)
-          if (hit.time_of_impact < .0005 && Math.abs(normal.y) < .5 && tries < 2) {
+          if (hit.time_of_impact < .0005 && Math.abs(normal.y) < .5 && tries < 3) {
             origin = { x: origin.x - normal.x * .0015, y: origin.y, z: origin.z - normal.z * .0015 }
             continue
           }
