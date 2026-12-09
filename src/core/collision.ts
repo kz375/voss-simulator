@@ -75,7 +75,8 @@ export function alignerArm(width: number, length: number, side: number): [[numbe
   const bar = alignerBar(width, length)
   return [[side * (width / 2 - 12), length / 2 - 4], [side * bar.halfWidth, bar.y]]
 }
-export const intakeHeldHeight = (kind: Piece['kind'], liftMm: number) => liftMm+(kind==='pin'?82.5:82.25)
+/** Centre height of a piece in the intake: with the lift at the bottom its lower end is 1 mm off the tiles. */
+export const intakeHeldHeight = (kind: Piece['kind'], liftMm: number) => liftMm+1+(kind==='pin'?82.5:82.25)
 
 export function createPreloadPin(profile: Profile, pose: Pose, lift: number, alliance: PreloadAlliance): Piece {
   const {x,y}=localToField({x:0,y:intakeGeometry(profile).gripY,heading:0},pose)
@@ -88,7 +89,8 @@ export function createPreloadPin(profile: Profile, pose: Pose, lift: number, all
  * and the measured dimensions in the profile: open chassis frame, omni wheels and gear trains, drive and lift motors,
  * Brain, battery, radio, the two box towers with cross bars, spools and pulleys, the lift carriage with the intake
  * (arms, cross bar, motor and flex wheels; these move with the lift), and the sensors.
- * Parts named Claw or Carriage are the mechanism (touching things is their job); everything else is the robot body.
+ * Parts named Claw or Carriage, and a piece the intake holds (Held), are the mechanism (touching things is their
+ * job); everything else is the robot body.
  */
 export function robotFixtures(profile: Profile, layout: Layout): Fixture[] {
   const { widthMm: w, lengthMm: l, physicalTrackMm: track, wheelbaseMm: axle, wheelDiameterMm } = profile
@@ -178,7 +180,7 @@ const legacyParts: Record<string, string> = { '底盘': 'Chassis', '升降桅杆
 export const partName = (part?: string) => part === undefined ? 'Robot' : legacyParts[part] ?? part
 export function collisionSeverity(hit: Collision): Severity {
   const fixed = /wall$|^G\d+$|^Loader|^Toggle/.test(hit.with)
-  const part = partName(hit.part), mechanism = part === 'Claw' || part === 'Carriage'
+  const part = partName(hit.part), mechanism = part === 'Claw' || part === 'Carriage' || part === 'Held'
   const speed = hit.approachMmps ?? 0, impulse = hit.impulseNs ?? 0
   // Bumping a goal with the aligner is how the robot squares up on it.
   if (part === 'Aligner' && /^G\d+$/.test(hit.with)) return impulse >= 4 ? 'bump' : 'ok'

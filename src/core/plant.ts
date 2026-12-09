@@ -105,6 +105,8 @@ export class Hardware {
   private bodies = new Map<string, RAPIER.RigidBody>()
   /** A piece the intake has just caught: how far it still is from the grip point (mm, robot frame) as the rollers draw it in. */
   private drawIn = new Map<string, { lateral: number; forward: number; up: number }>()
+  /** Colliders on the robot for the pieces the intake holds, so a held piece meets goals, walls and pieces. */
+  private heldParts = new Map<string, { collider: RAPIER.Collider; fixture: Fixture }[]>()
   private robotParts: { collider: RAPIER.Collider; fixture: Fixture }[] = []
   private forceEvents?: RAPIER.EventQueue
   private partByHandle = new Map<number, Fixture>()
@@ -152,7 +154,7 @@ export class Hardware {
     if (!engine) throw new Error('Rapier physics engine is not ready')
     const R = engine
     const world = this.world = new R.World({ x: 0, y: -gravity, z: 0 })
-    world.createCollider(this.surface(R.ColliderDesc.cuboid(6, .03, 6).setTranslation(0, -.03, 0),fieldMaterial.foam))
+    world.createCollider(this.surface(R.ColliderDesc.cuboid(6, .03, 6).setTranslation(0, -.03, 0),fieldMaterial.foam).setCollisionGroups(tilesGroups))
     if (this.layout !== 'relative') {
       this.forceEvents = new R.EventQueue(true)
       world.maxCcdSubsteps = 3
@@ -532,6 +534,8 @@ export class Hardware {
       const px=x+off.lateral*cos+off.forward*sin,py=y-off.lateral*sin+off.forward*cos
       if(release)this.drawIn.delete(held.id)
       for(const piece of members){
+        if(!release)this.holdOnRobot(piece,off.lateral,gripY+off.forward,intakeHeldHeight(piece.kind,0)+off.up+(piece===held?0:nestedPinOffsetMm))
+        else this.dropFromRobot(piece.id)
         piece.x=px;piece.y=py;piece.z=intakeHeldHeight(held.kind,liftMm)+off.up+(piece===held?0:nestedPinOffsetMm)
         piece.angle=this.pose.heading;piece.horizontal=false;piece.orientation=undefined
         if(!velocity)continue
@@ -607,6 +611,42 @@ export class Hardware {
       }
     }
   }
+  /**
+   * Puts a held piece's collision shapes on the robot at its place in the intake (robot frame, height at the bottom
+   * of the lift), or moves them there. They ride with the lift like the intake.
+   */
+  private holdOnRobot(piece: Piece, x: number, y: number, z: number) {
+    if (!this.world || !this.robot || this.layout === 'relative') return
+    let parts = this.heldParts.get(piece.id)
+    if (!parts) {
+      parts = []
+      for (const shape of pieceShapes(piece.kind)) for (const desc of this.colliders(shape)) {
+        const fixture: Fixture = { id: 'Held', x, y, z, moving: true, ...shape } as Fixture
+        const d = this.surface(desc, fieldMaterial[piece.kind]).setMass(0).setCollisionGroups(heldGroups)
+        if (this.forceEvents) d.setActiveEvents(engine!.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(.1)
+        const collider = this.world.createCollider(d, this.robot)
+        parts.push({ collider, fixture })
+        this.robotParts.push({ collider, fixture })
+        this.partByHandle.set(collider.handle, fixture)
+      }
+      this.heldParts.set(piece.id, parts)
+    }
+    const liftMm = this.lift * this.profile.liftTravelMmPerTurn
+    for (const { collider, fixture } of parts) {
+      fixture.x = x; fixture.y = y; fixture.z = z
+      collider.setTranslationWrtParent({ x: x/1000, y: (z - chassisHeight + liftMm)/1000, z: -y/1000 })
+    }
+  }
+  private dropFromRobot(id: string) {
+    const parts = this.heldParts.get(id)
+    if (!parts || !this.world) return
+    for (const { collider } of parts) {
+      this.partByHandle.delete(collider.handle)
+      this.world.removeCollider(collider, false)
+    }
+    this.robotParts = this.robotParts.filter(part => !parts.some(p => p.collider === part.collider))
+    this.heldParts.delete(id)
+  }
   dispose() { this.forceEvents?.free(); this.forceEvents=undefined; this.world?.free(); this.world = undefined; this.robot = undefined }
 }
 
@@ -624,3 +664,7 @@ function endOf(piece: Piece, half: number, side: 1 | -1) {
   const s=(a.z>=0?1:-1)*side*half
   return { x: piece.x+a.x*s, y: piece.y+a.y*s, z: piece.z+a.z*s }
 }
+
+// Collision groups (membership << 16 | filter). A held piece never touches the tiles: the lift's own sweep keeps it
+// off them, and a contact there would press on the robot's locked vertical axis.
+const tilesGroups = (0x0002 << 16) | 0xffff, heldGroups = (0x0004 << 16) | 0xfffd

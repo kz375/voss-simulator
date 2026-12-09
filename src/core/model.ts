@@ -35,7 +35,10 @@ export const defaultProfile = {
   liftRps: 1.26,
   intakeRps: 2.6,
   ratchetTurns: 0.19,
-  liftTravelMmPerTurn: 145,
+  // Measured ElevatorTo levels: level 1 (0.35 turn) holds a pin just above an empty alliance goal, and its place
+  // height (0.1 turn) sets it into the goal. 0.25 turn between them is about 72 mm: 290 mm per turn, twice the
+  // 145 mm of string per spool turn, as on a two-stage cascade lift.
+  liftTravelMmPerTurn: 290,
   bottomSwitchTurns: 0.01,
   batteryVolts: 12,
   inertialDriftDegS: 0,

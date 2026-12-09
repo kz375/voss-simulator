@@ -128,7 +128,9 @@ export function useStudio(){
     let active=true
     const setup=storeGet<Setup>('setup').then(settings=>{
       if(!active||!settings)return
-      const profile=validateProfile(settings.profile)
+      const saved=validateProfile(settings.profile)
+      // 145 mm per turn was the default before the lift was calibrated from the ElevatorTo levels.
+      const profile=saved.liftTravelMmPerTurn===145?{...saved,liftTravelMmPerTurn:defaults.profile.liftTravelMmPerTurn}:saved
       const legacyDefault=settings.version===undefined&&settings.layout==='relative'&&
         settings.start.x===origin.x&&settings.start.y===origin.y&&settings.start.heading===origin.heading
       const {start,layout}=legacyDefault?workspaceDefaults:settings

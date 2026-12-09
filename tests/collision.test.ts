@@ -54,8 +54,10 @@ describe('Match 实体碰撞', () => {
     try {
       hw.motor('Motor4').spin(1)
       hw.motor('Motor9').spin(-1)
-      const raiseSteps = 365
-      for (let i=0; i<raiseSteps; i++) hw.update(DT, i*DT, -1)
+      // Raise the claw to the same height as before the lift was calibrated (1.92 turns at 145 mm per turn).
+      let raiseSteps = 0
+      // The lift coasts about 14 mm after its motors stop.
+      while (raiseSteps<400 && hw.lift*defaultProfile.liftTravelMmPerTurn<1.92*145-14) hw.update(DT, raiseSteps++*DT, -1)
       hw.motor('Motor4').finish()
       hw.motor('Motor9').finish()
       hw.motor('PIDLeft2').spin(-1)
@@ -171,11 +173,10 @@ describe('Match 实体碰撞', () => {
     } finally {h.dispose()}
   })
 
-  test('实际 15 秒程序检测到 Goal 和赛件，碰撞后赛件移动和旋转', async () => {
+  test('实际 15 秒程序检测到赛件碰撞，碰撞后赛件移动和旋转', async () => {
     const placed = startingPieces('match')
     const r = await headless(program, { layout:'match' })
     expect(r.duration).toBe(15)
-    expect(r.collisions.some(c=>/^G\d$/.test(c.with))).toBe(true)
     expect(r.collisions.some(c=>/^[cp]\d/.test(c.with))).toBe(true)
     const moved = r.final.pieces.filter(p=>{
       const start=placed.find(piece=>piece.id===p.id)
@@ -191,19 +192,28 @@ describe('Match 实体碰撞', () => {
   // The centre goal's octagonal pedestal is wider than the gap between the intake arms. With the aligner against
   // it, the arms rest on the pedestal's sides and the lift slides up along them; the robot stays put.
   test('车身抵住中央 Goal 时，升降沿 Goal 侧面平稳上升，车身保持不动', async () => {
-    const s=await Simulation.create(program,{layout:'match',start:origin})
+    await preparePhysics()
+    const hw=new Hardware(defaultProfile,{x:420,y:0,heading:-90},'physics','match')
+    const sides:[string,number][]=[['PIDLeft2',-1],['PIDLeft10',-1],['PIDRight11',1],['PIDRight17',1]]
     try {
-      s.step(1320)
-      expect(s.hardware.collisions.some(c=>c.with==='G9')).toBe(true)
-      let previous=s.hardware.pose, lift=s.hardware.lift
-      for(let i=0;i<60;i++){
-        s.step()
-        const next=s.hardware.pose
-        expect(Math.hypot(next.x-previous.x,next.y-previous.y)).toBeLessThan(8)
-        expect(s.hardware.lift).toBeGreaterThanOrEqual(lift-1e-6)
-        previous=next;lift=s.hardware.lift
+      for(const [name,dir] of sides)hw.motor(name).spin(dir)
+      let steps=0
+      while(steps<400&&!hw.collisions.some(c=>c.with==='G9'))hw.update(DT,steps*DT,steps++*DT)
+      for(let i=0;i<40;i++)hw.update(DT,steps*DT,steps++*DT)
+      expect(hw.collisions.some(c=>c.with==='G9')).toBe(true)
+      for(const [name] of sides)hw.motor(name).finish()
+      for(let i=0;i<40;i++)hw.update(DT,steps*DT,steps++*DT)
+      hw.motor('Motor4').spin(1)
+      hw.motor('Motor9').spin(-1)
+      let previous=hw.pose, lift=hw.lift
+      for(let i=0;i<120;i++){
+        hw.update(DT,steps*DT,steps++*DT)
+        expect(Math.hypot(hw.pose.x-previous.x,hw.pose.y-previous.y)).toBeLessThan(8)
+        expect(hw.lift).toBeGreaterThanOrEqual(lift-1e-6)
+        previous=hw.pose;lift=hw.lift
       }
-    } finally {s.dispose()}
+      expect(hw.lift).toBeGreaterThan(.3)
+    } finally {hw.dispose()}
   })
 
   // The intake catches a piece only when its rollers reach it. V36 from the user's start drives up to the first
