@@ -387,6 +387,7 @@ export class Hardware {
   distanceMm(name: string) {
     // Distance16 is the side sensor; any other distance sensor (Distance12) faces forward. Mounts come from the profile.
     const p = this.profile
+    if (name === 'Distance16' && !p.sideDistInstalled) return undefined
     const hit = name === 'Distance16'
       ? this.sensorRay(p.sideDistX,p.sideDistY,p.sideDistZ,p.sideDistHeading,2000)
       : this.sensorRay(p.frontDistX,p.frontDistY,p.frontDistZ,p.frontDistHeading,2000)
@@ -398,6 +399,7 @@ export class Hardware {
     // VEXcode subtracts its configured offset to report the robot center. If the real mount differs, the
     // difference shows up as a position/heading error that turns with the robot.
     const p = this.profile, c = this.gpsConfig
+    if (!p.gpsInstalled) return { x: 0, y: 0, heading: 0, quality: 0 }
     const at = localToField({ x: p.gpsX - c.x, y: p.gpsY - c.y, heading: 0 }, this.pose)
     const heading = this.pose.heading + (p.gpsHeading - c.theta)
     return {x:at.x,y:at.y,heading:(heading%360+360)%360,

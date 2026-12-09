@@ -50,10 +50,13 @@ export const defaultProfile = {
   opticalX: 0, opticalY: 254, opticalZ: 324,
   // Where the GPS sensor really sits. VEXcode's own GPS offsets are read from the project; any difference shows up as GPS error.
   gpsX: 0, gpsY: 0, gpsHeading: 180,
+  // Fitted sensors (1 = fitted, 0 = not). Neither is used on the robot for now: GPS14 reports no signal and
+  // Distance16 finds nothing, as on a robot without them.
+  gpsInstalled: 0, sideDistInstalled: 0,
 }
 /** Profile keys that may be zero or negative (offsets, angles, drift). */
 export const signedProfileKeys = ['inertialDriftDegS', 'bottomSwitchTurns', 'ratchetTurns',
-  'frontDistX', 'frontDistY', 'frontDistHeading', 'sideDistX', 'sideDistY', 'sideDistHeading', 'opticalX', 'opticalY', 'gpsX', 'gpsY', 'gpsHeading']
+  'frontDistX', 'frontDistY', 'frontDistHeading', 'sideDistX', 'sideDistY', 'sideDistHeading', 'opticalX', 'opticalY', 'gpsX', 'gpsY', 'gpsHeading', 'gpsInstalled', 'sideDistInstalled']
 
 export function validateProfile(value: unknown): Profile {
   if (typeof value !== 'object' || !value) throw new Error('Invalid robot profile')

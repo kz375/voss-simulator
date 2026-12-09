@@ -43,6 +43,7 @@ export const profileLabels: Record<Exclude<keyof Profile,'name'>,string> = {
   sideDistX:'Distance16 (side) X mm', sideDistY:'Distance16 (side) Y mm', sideDistZ:'Distance16 (side) height mm', sideDistHeading:'Distance16 (side) facing °',
   opticalX:'Optical6 X mm', opticalY:'Optical6 Y mm', opticalZ:'Optical6 height mm',
   gpsX:'GPS14 real mount X mm', gpsY:'GPS14 real mount Y mm', gpsHeading:'GPS14 real mount angle °',
+  gpsInstalled:'GPS14 fitted (1 yes, 0 no)', sideDistInstalled:'Distance16 (side) fitted (1 yes, 0 no)',
 }
 /** Profile fields grouped for the robot setup panel. */
 export const profileGroups: { title: string; note?: string; keys: Exclude<keyof Profile,'name'>[] }[] = [
@@ -50,7 +51,7 @@ export const profileGroups: { title: string; note?: string; keys: Exclude<keyof 
   { title:'Drive response', keys:['driveTauS','scrubRatio','traction','leftEfficiency','rightEfficiency','batteryVolts','inertialDriftDegS'] },
   { title:'Mechanisms', keys:['liftRps','intakeRps','ratchetTurns','liftTravelMmPerTurn','bottomSwitchTurns'] },
   { title:'Sensor mounts', note:'Robot frame: X to the right, Y forward, from the chassis center. Facing 0° = forward, 90° = right.',
-    keys:['frontDistX','frontDistY','frontDistZ','frontDistHeading','sideDistX','sideDistY','sideDistZ','sideDistHeading','opticalX','opticalY','opticalZ','gpsX','gpsY','gpsHeading'] },
+    keys:['frontDistX','frontDistY','frontDistZ','frontDistHeading','sideDistX','sideDistY','sideDistZ','sideDistHeading','opticalX','opticalY','opticalZ','gpsX','gpsY','gpsHeading','sideDistInstalled','gpsInstalled'] },
 ]
 
 export const keyButtons: Record<string,string> = {q:'ButtonL1',e:'ButtonL2',j:'ButtonR1',k:'ButtonR2',u:'ButtonUp',m:'ButtonDown',y:'ButtonY'}

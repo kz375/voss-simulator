@@ -34,9 +34,15 @@ test('当前比赛积木进入 Match，带 Preload 完成 11 步',async()=>{
 test('测距随朝向区分前方与侧面，Optical 读取场地实物',async()=>{
   await preparePhysics()
   const start={x:0,y:halfField-defaultProfile.lengthMm/2-50,heading:0}
-  const hw=new Hardware(defaultProfile,start,'physics','match')
+  const hw=new Hardware({...defaultProfile,gpsInstalled:1,sideDistInstalled:1},start,'physics','match')
+  const bare=new Hardware(defaultProfile,start,'physics','match')
   try {
     hw.update(DT,DT,-1)
+    bare.update(DT,DT,-1)
+    // Neither GPS14 nor the side Distance16 is fitted by default.
+    expect(bare.gps().quality).toBe(0)
+    expect(bare.distanceMm('Distance16')).toBeUndefined()
+    expect(bare.distanceMm('Distance12')).toBeCloseTo(50,1)
     expect(hw.distanceMm('Distance12')).toBeCloseTo(50,1)
     expect(hw.distanceMm('Distance16')).not.toBeCloseTo(50)
     expect(hw.gps()).toMatchObject({x:0,heading:0,quality:100})
@@ -44,7 +50,7 @@ test('测距随朝向区分前方与侧面，Optical 读取场地实物',async()
     expect(hw.optical('Optical6')).toEqual({found:true,hue:50,brightness:0})
     hw.setOpticalLight('Optical6',100)
     expect(hw.optical('Optical6').brightness).toBeGreaterThan(50)
-  }finally{hw.dispose()}
+  }finally{hw.dispose();bare.dispose()}
   const abstract=new Hardware(defaultProfile,start,'kinematic','relative')
   expect(abstract.distanceMm('Distance12')).toBeUndefined()
   expect(abstract.optical('Optical6').found).toBe(false)
