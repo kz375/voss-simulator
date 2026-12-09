@@ -450,7 +450,7 @@ export class Hardware {
       this.limitSpeeds()
       const impactVelocity=this.robot.linvel(), impactYawRate=this.robot.angvel().y
       this.world.timestep = dt
-      this.world.step(this.forceEvents)
+      this.stepWorld()
       this.limitSpeeds()
       const tr = this.robot.translation(), r = this.robot.rotation()
       const wrapped = -Math.atan2(2 * r.w * r.y, 1 - 2 * r.y * r.y) / DEG
@@ -498,7 +498,7 @@ export class Hardware {
       this.previousLift = this.lift
       const impactVelocity = this.robot.linvel(), impactYawRate = this.robot.angvel().y
       this.world.timestep = dt
-      this.world.step(this.forceEvents)
+      this.stepWorld()
       this.limitSpeeds(false)
       const tr = this.robot.translation(), r = this.robot.rotation()
       const wrapped = -Math.atan2(2 * r.w * r.y, 1 - 2 * r.y * r.y) / DEG
@@ -614,6 +614,28 @@ export class Hardware {
         piece.held=true
         this.bodies.get(piece.id)!.setEnabled(false)
       }
+    }
+  }
+  /**
+   * One physics step, with a guard against solver blow-ups: when a body pinched between the robot and the field
+   * is pushed out of a deep overlap, the solver can move the robot or a piece metres in one step. No body here can
+   * move that far in 5 ms, so such a step is undone for that body and it is stopped where it was.
+   */
+  private stepWorld() {
+    const world = this.world!, robot = this.robot!
+    const before = new Map<RAPIER.RigidBody, { t: { x: number; y: number; z: number }; r: { x: number; y: number; z: number; w: number } }>()
+    before.set(robot, { t: robot.translation(), r: robot.rotation() })
+    for (const body of this.bodies.values()) if (body.isEnabled() && !body.isSleeping()) before.set(body, { t: body.translation(), r: body.rotation() })
+    world.step(this.forceEvents)
+    for (const [body, was] of before) {
+      const t = body.translation(), moved = Math.hypot(t.x - was.t.x, t.y - was.t.y, t.z - was.t.z)
+      const r = body.rotation(), turned = 2 * Math.acos(Math.min(1, Math.abs(r.x*was.r.x + r.y*was.r.y + r.z*was.r.z + r.w*was.r.w)))
+      const limit = body === robot ? .04 : .06
+      if (moved <= limit && turned <= (body === robot ? .2 : .8)) continue
+      body.setTranslation(was.t, true)
+      body.setRotation(was.r, true)
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      body.setAngvel({ x: 0, y: 0, z: 0 }, true)
     }
   }
   /**
