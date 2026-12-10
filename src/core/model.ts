@@ -38,7 +38,7 @@ export const defaultProfile = {
   liftRps: 0.97,
   liftDownRps: 1.26,
   intakeRps: 3.15,
-  intakeOutRps: 0.95,
+  intakeOutRps: 1.3,
   // IntakeMove -1 on the real robot: the ratchet lets the rollers back about 0.33 turn (errors -0.61 to -0.72) and
   // the step takes about 0.7 s.
   ratchetTurns: 0.33,
