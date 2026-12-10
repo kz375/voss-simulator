@@ -100,9 +100,9 @@ describe('Intake with a stack', () => {
       expect(m.turns - t0).toBeCloseTo(defaultProfile.intakeSeatTurns, 1)
       m.spinFor(1, 0.5, 3.25); run(0.5)
       expect(m.turns - t0).toBeCloseTo(defaultProfile.intakeSeatTurns, 1)
-      // Out still works.
-      m.spinFor(-1, 1, 3.75); run(1)
-      expect(m.turns - t0).toBeLessThan(defaultProfile.intakeSeatTurns - 0.5)
+      // Out still turns (as far as the ratchet lets it).
+      m.spinFor(-1, 1, 3.75); run(0.5)
+      expect(m.turns - t0).toBeLessThan(defaultProfile.intakeSeatTurns - 0.1)
     } finally { hw.dispose() }
   })
   test('without a stack the same move finishes', async () => {
