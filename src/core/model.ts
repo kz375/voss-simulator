@@ -32,8 +32,13 @@ export const defaultProfile = {
   driveTauS: 0.085,
   scrubRatio: 0.83,
   traction: 0.95,
-  liftRps: 1.26,
-  intakeRps: 2.6,
+  // Timed against the real robot on 9 Dec 2026 (Auto Viewer step times): the lift goes up slower than it comes
+  // down (ElevatorTo 0.4 / 0.54 / 1.07 took 0.48 / 0.62 / 1.0-1.4 s, down to 0 about 0.4 s); IntakeMove 4 took
+  // 1.3 s but IntakeMove -1 about 0.7 s.
+  liftRps: 0.97,
+  liftDownRps: 1.26,
+  intakeRps: 3.15,
+  intakeOutRps: 1.55,
   ratchetTurns: 0.19,
   // A stack (a cup with a pin in it) jams once it is drawn in: the rollers turn about this far past the catch and
   // then stall. Real run 9 Dec 2026, 15:10: IntakeMove 4 got 3.47 turns and timed out, the next 0.5 got 0.06.
@@ -52,11 +57,11 @@ export const defaultProfile = {
   rightEfficiency: 1,
   // Drive friction for voltage commands (% of 12 V), fitted to the real robot on 9 Dec 2026. Turning in place scrubs
   // the wheels sideways: below about 13% (turning right, heading up) or 16% (turning left) the robot does not start
-  // to turn, and once turning it stops again below about 10.5% / 14.5%. Driving straight needs only a few percent.
+  // to turn, and once turning it stops again below about 10% / 12%. Driving straight needs only a few percent.
   // Real runs: with a 8% floor every turn stalled about 10 degrees short; with 15% the left turns still stalled;
   // with 20% every turn finished. Motors run by velocity (driver control) are not affected: their own controller
   // pushes through.
-  turnStartCwPct: 13, turnStartCcwPct: 16, turnKeepCwPct: 10.5, turnKeepCcwPct: 14.5, driveStartPct: 3,
+  turnStartCwPct: 13, turnStartCcwPct: 16, turnKeepCwPct: 10, turnKeepCcwPct: 12, driveStartPct: 3,
   // Sensor mounts, robot frame: X right, Y forward, mm from the chassis center; heading 0 = facing forward.
   frontDistX: 0, frontDistY: 254, frontDistZ: 130, frontDistHeading: 0,
   sideDistX: 190.5, sideDistY: 0, sideDistZ: 130, sideDistHeading: 90,
@@ -72,9 +77,19 @@ export const signedProfileKeys = ['inertialDriftDegS', 'bottomSwitchTurns', 'rat
   'frontDistX', 'frontDistY', 'frontDistHeading', 'sideDistX', 'sideDistY', 'sideDistHeading', 'opticalX', 'opticalY', 'gpsX', 'gpsY', 'gpsHeading', 'gpsInstalled', 'sideDistInstalled',
   'turnStartCwPct', 'turnStartCcwPct', 'turnKeepCwPct', 'turnKeepCcwPct', 'driveStartPct']
 
+/**
+ * A profile saved before the 9 Dec 2026 timing fit (it has no intakeOutRps) takes the fitted lift and intake speeds
+ * where it still holds the old defaults; values the user set themselves are kept.
+ */
+function upgradeProfile(value: object): object {
+  const v = value as Record<string, unknown>
+  if ('intakeOutRps' in v) return value
+  return { ...v, ...(v.liftRps === 1.26 ? { liftRps: defaultProfile.liftRps } : {}), ...(v.intakeRps === 2.6 ? { intakeRps: defaultProfile.intakeRps } : {}) }
+}
+
 export function validateProfile(value: unknown): Profile {
   if (typeof value !== 'object' || !value) throw new Error('Invalid robot profile')
-  const profile = { ...defaultProfile, ...value }
+  const profile = { ...defaultProfile, ...upgradeProfile(value) }
   for (const [key, v] of Object.entries(defaultProfile)) {
     const field = profile[key as keyof Profile]
     if (typeof v === 'number') {

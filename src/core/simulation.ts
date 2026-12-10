@@ -353,7 +353,7 @@ export function perturb(options: Options, seed: number): Options {
       ...p, batteryVolts: p.batteryVolts + delta(variability.batteryVolts),
       leftEfficiency: p.leftEfficiency + delta(variability.efficiency), rightEfficiency: p.rightEfficiency + delta(variability.efficiency),
       traction: Math.max(0.01, Math.min(1, p.traction + delta(variability.traction))), inertialDriftDegS: p.inertialDriftDegS + delta(variability.driftDegS),
-      liftRps: Math.max(0.01, p.liftRps + delta(variability.liftRps)), intakeRps: Math.max(0.01, p.intakeRps + delta(variability.intakeRps)),
+      liftRps: Math.max(0.01, p.liftRps + delta(variability.liftRps)), intakeRps: Math.max(0.01, p.intakeRps + delta(variability.intakeRps)), liftDownRps: Math.max(0.01, p.liftDownRps + delta(variability.liftRps)), intakeOutRps: Math.max(0.01, p.intakeOutRps + delta(variability.intakeRps)),
       ratchetTurns: Math.max(0, p.ratchetTurns + delta(variability.ratchetTurns)),
     },
   }

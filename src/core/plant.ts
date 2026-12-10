@@ -511,14 +511,16 @@ export class Hardware {
         tau = kin ? 0 : p.driveTauS
       }
       if (name === 'Motor4' || name === 'Motor9') {
-        maxRps = p.liftRps
+        // Up (Motor4 forward, Motor9 back) works against the load; down is quicker.
+        const raw = Math.sign(motor.command) * motor.sign * (name === 'Motor4' ? 1 : -1)
+        maxRps = raw < 0 ? p.liftDownRps : p.liftRps
         const current = motor.turns
         low = current - (name === 'Motor4' ? this.lift-liftFloor : liftCeiling-this.lift)
         high = current + (name === 'Motor4' ? liftCeiling-this.lift : this.lift-liftFloor)
       }
       if (name === 'Motor3') {
-        maxRps = p.intakeRps
         const dir = Math.sign(motor.command)
+        maxRps = dir < 0 ? p.intakeOutRps : p.intakeRps
         if (dir < 0 && this.lastIntakeDir >= 0) this.intakeReverseAt ??= motor.turns
         if (dir > 0 && this.lastIntakeDir <= 0) this.intakeReverseAt = undefined
         if (dir) this.lastIntakeDir = dir

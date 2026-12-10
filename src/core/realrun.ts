@@ -140,11 +140,11 @@ export function realPath(real: RealRun, start: Pose, toField: (p: Pose, s: Pose)
 }
 
 /** Profile parameters the calibration may adjust, with the multipliers it tries. */
-export const calibrationKeys = ['driveTauS', 'traction', 'scrubRatio', 'leftEfficiency', 'rightEfficiency', 'liftRps', 'intakeRps'] as const
+export const calibrationKeys = ['driveTauS', 'traction', 'scrubRatio', 'leftEfficiency', 'rightEfficiency', 'liftRps', 'liftDownRps', 'intakeRps', 'intakeOutRps', 'turnKeepCwPct', 'turnKeepCcwPct'] as const
 export type CalibrationKey = typeof calibrationKeys[number]
 export const calibrationLimits: Record<CalibrationKey, [number, number]> = {
   driveTauS: [0.02, 0.4], traction: [0.4, 1], scrubRatio: [0.3, 1], leftEfficiency: [0.6, 1.2], rightEfficiency: [0.6, 1.2],
-  liftRps: [0.3, 4], intakeRps: [0.5, 6],
+  liftRps: [0.3, 4], liftDownRps: [0.3, 4], intakeRps: [0.5, 6], intakeOutRps: [0.5, 6], turnKeepCwPct: [0, 30], turnKeepCcwPct: [0, 30],
 }
 
 /* ---------- Runs saved by the Auto Viewer ---------- */

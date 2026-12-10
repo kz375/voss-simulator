@@ -36,7 +36,7 @@ export const inspectorLabels: Record<Inspector,string> = { motors:'Motors', sens
 export const profileLabels: Record<Exclude<keyof Profile,'name'>,string> = {
   lengthMm:'Length (mm)', widthMm:'Width (mm)', massKg:'Mass (kg)', physicalTrackMm:'Track width, physical (mm)', wheelbaseMm:'Wheelbase (mm)',
   wheelDiameterMm:'Wheel diameter (mm)', wheelRatio:'Wheel turns per motor turn', physicalMmPerTurn:'Distance per motor turn (mm)', kinematicTrackMm:'Track width, kinematic (mm)',
-  driveTauS:'Drive response time (s)', scrubRatio:'Turn scrub ratio', traction:'Traction', liftRps:'Lift speed under load (turn/s)', intakeRps:'Intake speed under load (turn/s)',
+  driveTauS:'Drive response time (s)', scrubRatio:'Turn scrub ratio', traction:'Traction', liftRps:'Lift speed up (turn/s)', liftDownRps:'Lift speed down (turn/s)', intakeRps:'Intake speed in (turn/s)', intakeOutRps:'Intake speed out (turn/s)',
   ratchetTurns:'Ratchet travel (turn)', liftTravelMmPerTurn:'Lift height per turn (mm)', bottomSwitchTurns:'Bottom switch position (turn)',
   batteryVolts:'Battery model (V)', inertialDriftDegS:'IMU drift (°/s)', leftEfficiency:'Left side response', rightEfficiency:'Right side response',
   intakeSeatTurns:'Intake turns past a stack before it jams', batteryPct:'Battery charge (%)', turnStartCwPct:'Turn right: start (% of 12 V)', turnStartCcwPct:'Turn left: start (% of 12 V)',
@@ -53,7 +53,7 @@ export const profileGroups: { title: string; note?: string; keys: Exclude<keyof 
   { title:'Drive response', keys:['driveTauS','scrubRatio','traction','leftEfficiency','rightEfficiency','batteryVolts','batteryPct','inertialDriftDegS'] },
   { title:'Drive friction', note:'Voltage commands only (the autonomous PID). An output below “start” does not move the robot; once moving it keeps going down to “keep turning”. Fitted to the real robot.',
     keys:['turnStartCwPct','turnStartCcwPct','turnKeepCwPct','turnKeepCcwPct','driveStartPct'] },
-  { title:'Mechanisms', keys:['liftRps','intakeRps','ratchetTurns','liftTravelMmPerTurn','bottomSwitchTurns'] },
+  { title:'Mechanisms', keys:['liftRps','liftDownRps','intakeRps','intakeOutRps','intakeSeatTurns','ratchetTurns','liftTravelMmPerTurn','bottomSwitchTurns'] },
   { title:'Sensor mounts', note:'Robot frame: X to the right, Y forward, from the chassis center. Facing 0° = forward, 90° = right.',
     keys:['frontDistX','frontDistY','frontDistZ','frontDistHeading','sideDistX','sideDistY','sideDistZ','sideDistHeading','opticalX','opticalY','opticalZ','gpsX','gpsY','gpsHeading','sideDistInstalled','gpsInstalled'] },
 ]
