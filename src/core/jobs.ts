@@ -1,7 +1,7 @@
 import type { Program } from './blocks'
 import { collisionSeverity } from './collision'
 import { validateProfile, type Profile } from './model'
-import { calibrationLimits, compareRuns, simAsReal, type CalibrationKey, type RealRun } from './realrun'
+import { calibrationLimits, compareRuns, profileForReal, simAsReal, type CalibrationKey, type RealRun } from './realrun'
 import { headless, perturb, type Options, type Replay } from './simulation'
 
 /* ---------------- PID sweep ---------------- */
@@ -50,7 +50,7 @@ export type CalibrationResult = { before: number; after: number; profile: Profil
 
 export async function evaluateProfile(program: Program, options: Options, real: RealRun, profile: Profile) {
   const end = Math.max(0, ...real.steps.map(s => s.end))
-  const r = await headless(program, { ...options, profile, mode: 'diagnostic', record: false, bench: undefined,
+  const r = await headless(program, { ...options, profile: profileForReal(profile, real), mode: 'diagnostic', record: false, bench: undefined,
     limitS: Math.min(90, Math.max(5, end + 3)) })
   return compareRuns(real, simAsReal(r)).cost
 }

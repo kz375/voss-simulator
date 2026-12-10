@@ -1,4 +1,4 @@
-import type { Pose } from './model'
+import type { Pose, Profile } from './model'
 import type { Replay } from './simulation'
 
 /**
@@ -62,6 +62,12 @@ export function parseRealFile(text: string, fileName: string): RealRun[] {
 
 export const simAsReal = (run: Replay) => parseRealLines((run.console ?? []).map(c => c.text), 'Simulation')
 
+/** The robot profile with the battery charge the real run started with (its #R record), for simulating that run. */
+export function profileForReal<P extends Pick<Profile, 'batteryPct'>>(profile: P, real: RealRun): P {
+  const b = real.info?.battery
+  return typeof b === 'number' && Number.isFinite(b) && b > 0 && b <= 100 ? { ...profile, batteryPct: b } : profile
+}
+
 export type StepPair = { real: RealStep; sim?: RealStep }
 /**
  * Pair real and simulated steps by type and target, in order. A step that only one side has
@@ -80,8 +86,25 @@ export function pairSteps(real: RealStep[], sim: RealStep[]): StepPair[] {
   return pairs
 }
 
+/**
+ * How far a simulated step is from the real one. Time: more than 15% and more than 0.1 s apart. Result: one side
+ * finished (OK) and the other did not (stalled, timed out, failed). Error: turns more than 3 degrees apart, drives
+ * more than 15 mm, lift and intake more than 0.15 turn.
+ */
+export function stepGaps(p: StepPair) {
+  if (!p.sim) return { time: false, result: false, error: false, any: false }
+  const rd = p.real.end - p.real.start, sd = p.sim.end - p.sim.start
+  const time = Math.abs(sd - rd) > Math.max(0.1, 0.15 * rd)
+  const result = p.real.ok !== p.sim.ok
+  const limit = p.real.type === 'TN' ? 3 : p.real.type === 'LF' || p.real.type === 'IN' ? 0.15 : p.real.type === 'AND' ? Infinity : 15
+  const error = Math.abs(p.sim.err - p.real.err) > limit
+  return { time, result, error, any: time || result || error }
+}
+
 export type Comparison = {
   pairs: StepPair[]; matched: number
+  /** Matched steps whose time, result or error is far from the real one (stepGaps). */
+  far: number
   realEnd: number; simEnd: number
   /** Mean |sim − real| step duration, seconds, over matched chassis steps. */
   meanDurationGap: number
@@ -103,8 +126,10 @@ export function compareRuns(real: RealRun, sim: RealRun): Comparison {
     const scale = p.real.type === 'TN' ? 2 : p.real.type === 'LF' || p.real.type === 'IN' ? 0.2 : 10
     cost += 0.02 * ((p.sim.err - p.real.err) / scale) ** 2
   }
+  // A turn that stalls on one side and finishes on the other is the gap that matters most.
+  for (const p of matched) if (p.real.type === 'TN' && p.real.ok !== p.sim!.ok) cost += 0.5
   return {
-    pairs, matched: matched.length, meanDurationGap, cost,
+    pairs, matched: matched.length, far: matched.filter(p => stepGaps(p).any).length, meanDurationGap, cost,
     realEnd: Math.max(0, ...real.steps.map(s => s.end)), simEnd: Math.max(0, ...sim.steps.map(s => s.end)),
   }
 }

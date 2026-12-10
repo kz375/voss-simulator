@@ -301,7 +301,7 @@ export class Runtime {
       case 'v5_sensing_timer_value': return this.time
       case 'v5_sensing_rotation_of_gyro': return this.hw.rotation(this.time)
       case 'v5_sensing_heading_of_gyro': return this.hw.heading(this.time)
-      case 'v5_sensing_battery_level': return batteryPercent(this.hw.profile.batteryVolts)
+      case 'v5_sensing_battery_level': return Math.round(Math.min(batteryPercent(this.hw.profile.batteryVolts), this.hw.profile.batteryPct))
       case 'v5_operator_function_atan2': return safe(Math.atan2(number('Y'), number('X')) / DEG)
       case 'v5_sensing_pressing_bumper': return this.hw.bumper
       case 'v5_sensing_pressing_controller': return this.hw.buttons.has(f.BUTTON)

@@ -35,15 +35,28 @@ export const defaultProfile = {
   liftRps: 1.26,
   intakeRps: 2.6,
   ratchetTurns: 0.19,
+  // A stack (a cup with a pin in it) jams once it is drawn in: the rollers turn about this far past the catch and
+  // then stall. Real run 9 Dec 2026, 15:10: IntakeMove 4 got 3.47 turns and timed out, the next 0.5 got 0.06.
+  intakeSeatTurns: 3.5,
   // Measured ElevatorTo levels: level 1 (0.35 turn) holds a pin just above an empty alliance goal, and its place
   // height (0.1 turn) sets it into the goal. 0.25 turn between them is about 72 mm: 290 mm per turn, twice the
   // 145 mm of string per spool turn, as on a two-stage cascade lift.
   liftTravelMmPerTurn: 290,
   bottomSwitchTurns: 0.01,
   batteryVolts: 12,
+  // Charge left, as the brain reports it (%). A low battery sags under load: motors driven by voltage push a little
+  // less (15% less when flat), which matters most where an output only just overcomes friction.
+  batteryPct: 100,
   inertialDriftDegS: 0,
   leftEfficiency: 1,
   rightEfficiency: 1,
+  // Drive friction for voltage commands (% of 12 V), fitted to the real robot on 9 Dec 2026. Turning in place scrubs
+  // the wheels sideways: below about 13% (turning right, heading up) or 16% (turning left) the robot does not start
+  // to turn, and once turning it stops again below about 10.5% / 14.5%. Driving straight needs only a few percent.
+  // Real runs: with a 8% floor every turn stalled about 10 degrees short; with 15% the left turns still stalled;
+  // with 20% every turn finished. Motors run by velocity (driver control) are not affected: their own controller
+  // pushes through.
+  turnStartCwPct: 13, turnStartCcwPct: 16, turnKeepCwPct: 10.5, turnKeepCcwPct: 14.5, driveStartPct: 3,
   // Sensor mounts, robot frame: X right, Y forward, mm from the chassis center; heading 0 = facing forward.
   frontDistX: 0, frontDistY: 254, frontDistZ: 130, frontDistHeading: 0,
   sideDistX: 190.5, sideDistY: 0, sideDistZ: 130, sideDistHeading: 90,
@@ -56,7 +69,8 @@ export const defaultProfile = {
 }
 /** Profile keys that may be zero or negative (offsets, angles, drift). */
 export const signedProfileKeys = ['inertialDriftDegS', 'bottomSwitchTurns', 'ratchetTurns',
-  'frontDistX', 'frontDistY', 'frontDistHeading', 'sideDistX', 'sideDistY', 'sideDistHeading', 'opticalX', 'opticalY', 'gpsX', 'gpsY', 'gpsHeading', 'gpsInstalled', 'sideDistInstalled']
+  'frontDistX', 'frontDistY', 'frontDistHeading', 'sideDistX', 'sideDistY', 'sideDistHeading', 'opticalX', 'opticalY', 'gpsX', 'gpsY', 'gpsHeading', 'gpsInstalled', 'sideDistInstalled',
+  'turnStartCwPct', 'turnStartCcwPct', 'turnKeepCwPct', 'turnKeepCcwPct', 'driveStartPct']
 
 export function validateProfile(value: unknown): Profile {
   if (typeof value !== 'object' || !value) throw new Error('Invalid robot profile')
@@ -72,7 +86,8 @@ export function validateProfile(value: unknown): Profile {
   }
   if (typeof profile.name !== 'string' || profile.name.length > 80 || profile.lengthMm > 1800 || profile.widthMm > 1800 ||
       profile.wheelbaseMm > profile.lengthMm || profile.physicalTrackMm > profile.widthMm ||
-      profile.traction > 1 || profile.scrubRatio > 1 || profile.bottomSwitchTurns < 0 || profile.ratchetTurns < 0) {
+      profile.traction > 1 || profile.scrubRatio > 1 || profile.batteryPct > 100 ||
+      [profile.turnStartCwPct, profile.turnStartCcwPct, profile.turnKeepCwPct, profile.turnKeepCcwPct, profile.driveStartPct].some(x => x < 0 || x >= 90) || profile.bottomSwitchTurns < 0 || profile.ratchetTurns < 0) {
     throw new Error('Robot profile name, size or physics factor out of range')
   }
   return Object.fromEntries(Object.keys(defaultProfile).map(key => [key, profile[key as keyof Profile]])) as Profile

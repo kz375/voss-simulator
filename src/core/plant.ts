@@ -69,10 +69,20 @@ export class Motor {
     this.status = status
   }
   isDone() { return this.target === undefined }
-  advance(dt: number, now: number, parameters: { maxRps: number; tau: number; voltage: number; low?: number; high?: number }) {
-    const { maxRps, tau, voltage, low = -Infinity, high = Infinity } = parameters
+  /** Share of full speed asked for, signed like the command (voltage commands against the nominal 12 V). */
+  effort(voltage: number) { return this.mode === 'voltage' ? clamp(this.command, -voltage, voltage) / 12 : this.mode === 'velocity' ? this.command / 100 : 0 }
+  /**
+   * deadband: share of full voltage lost to friction (voltage commands only): below it the motor does not turn, above
+   * it the speed rises from zero. strength: what a sagging battery leaves of a voltage command.
+   */
+  advance(dt: number, now: number, parameters: { maxRps: number; tau: number; voltage: number; low?: number; high?: number; deadband?: number; strength?: number }) {
+    const { maxRps, tau, voltage, low = -Infinity, high = Infinity, deadband = 0, strength = 1 } = parameters
     if (this.target !== undefined && now >= this.deadline - 1e-8) this.finish('timeout')
-    const effort = this.mode === 'voltage' ? clamp(this.command / voltage, -1, 1) : this.command / 100
+    let effort = this.effort(voltage)
+    if (this.mode === 'voltage') {
+      const pushed = Math.abs(effort) * strength
+      effort = Math.sign(effort) * (deadband > 0 ? Math.max(0, pushed - deadband) / (1 - deadband) : pushed)
+    }
     const powered = this.mode !== 'stopped' && this.torqueLimit > 0
     const target = (powered ? effort * this.sign : 0) * maxRps
     const blend = this.mode === 'stopped' && this.brake !== 'coast' ? Math.min(tau, 0.012) : tau
@@ -125,6 +135,8 @@ export class Hardware {
   angularDegS = 0
   groundDistanceMm = 0
   intakeReverseAt?: number
+  /** Intake motor position (raw turns) when it caught a stack: the rollers stall intakeSeatTurns past it. */
+  stackCaughtAt?: number
   lastIntakeDir = 0
   axes: Record<string, number> = { Axis1: 0, Axis3: 0 }
   buttons = new Set<string>()
@@ -425,6 +437,29 @@ export class Hardware {
     this.robot?.setLinvel({ x: 0, y: 0, z: 0 }, true)
     this.robot?.setAngvel({ x: 0, y: 0, z: 0 }, true)
   }
+  /**
+   * Friction the drive must overcome under voltage commands, as a share of 12 V for each drive motor. Turning in
+   * place scrubs the wheels sideways and needs far more than driving straight; a turn that has stopped needs more
+   * to start again than one still moving. Left and right turns differ on the real robot.
+   */
+  private driveFriction(battery: number) {
+    const p = this.profile, names = ['PIDLeft2', 'PIDLeft10', 'PIDRight11', 'PIDRight17']
+    const motors = names.map(n => this.motors.get(n))
+    if (motors.some(m => !m || m.mode !== 'voltage')) return undefined
+    const forward = (m: Motor) => m.effort(battery) * m.sign
+    const left = -(forward(motors[0]!) + forward(motors[1]!)) / 2, right = (forward(motors[2]!) + forward(motors[3]!)) / 2
+    const most = Math.max(Math.abs(left), Math.abs(right))
+    if (most < 1e-6) return undefined
+    // 1 when the sides drive against each other (turning in place), 0 when they drive together.
+    const spin = left * right < 0 ? Math.min(Math.abs(left), Math.abs(right)) / most : 0
+    const v = this.robot?.linvel(), w = this.robot?.angvel()
+    const turning = Math.abs(w?.y ?? 0) > 0.2, rolling = Math.hypot(v?.x ?? 0, v?.z ?? 0) > 0.05
+    const cw = left > right
+    const turn = (cw ? (turning ? p.turnKeepCwPct : p.turnStartCwPct) : (turning ? p.turnKeepCcwPct : p.turnStartCcwPct)) / 100
+    const straight = p.driveStartPct / 100 * (rolling ? 0.7 : 1)
+    const band = clamp(straight + (turn - straight) * spin, 0, 0.9)
+    return new Map(names.map(n => [n, band]))
+  }
   private liftBounds(dt: number): [number,number] {
     const world = this.world
     if (!world || this.layout === 'relative') return [0,maxLiftTurns]
@@ -465,6 +500,8 @@ export class Hardware {
     const p = this.profile
     const kin = this.mode === 'kinematic'
     const battery = p.batteryVolts
+    const strength = 1 - 0.15 * (1 - clamp(p.batteryPct, 0, 100) / 100)
+    const friction = kin ? undefined : this.driveFriction(battery)
     const initialLift4 = this.motor('Motor4').turns, initialLift9 = this.motor('Motor9').turns
     const [liftFloor,liftCeiling] = this.liftBounds(dt)
     for (const [name, motor] of this.motors) {
@@ -486,8 +523,9 @@ export class Hardware {
         if (dir > 0 && this.lastIntakeDir <= 0) this.intakeReverseAt = undefined
         if (dir) this.lastIntakeDir = dir
         if (dir <= 0 && this.intakeReverseAt !== undefined) low = this.intakeReverseAt - p.ratchetTurns
+        if (this.stackCaughtAt !== undefined) high = Math.max(motor.turns, this.stackCaughtAt + p.intakeSeatTurns)
       }
-      motor.advance(dt, now, { maxRps, tau, voltage: battery, low, high })
+      motor.advance(dt, now, { maxRps, tau, voltage: battery, low, high, deadband: friction?.get(name), strength })
     }
     this.lift = clamp(this.lift + ((this.motor('Motor4').turns - initialLift4) - (this.motor('Motor9').turns - initialLift9)) / 2, 0, maxLiftTurns)
     const pressed = this.lift <= p.bottomSwitchTurns
@@ -601,6 +639,7 @@ export class Hardware {
     const liftMm=this.lift*this.profile.liftTravelMmPerTurn
     const x=this.pose.x+gripY*sin,y=this.pose.y+gripY*cos
     const held=this.pieces.find(p=>p.held&&!p.stackOn)
+    if (!held) this.stackCaughtAt=undefined
     if (held) {
       const release=motor.rps<-.12
       const velocity=release?this.robot!.linvel():undefined
@@ -700,6 +739,7 @@ export class Hardware {
       this.drawIn.set(candidate.id,{lateral:dx*cos-dy*sin,forward:dx*sin+dy*cos-gripY,up:candidate.z-intakeHeldHeight(candidate.kind,liftMm)})
       candidate.stackOn=undefined
       candidate.goal=undefined
+      if(nested)this.stackCaughtAt=motor.turns
       for(const piece of nested?[candidate,nested]:[candidate]){
         piece.held=true
         this.bodies.get(piece.id)!.setEnabled(false)

@@ -7,7 +7,7 @@ import { halfField, loaderSpec, stockAfter, type LoaderAction, type PinColor } f
 import { validLoad } from '../core/loading'
 import { combos, type CalibrationResult, type SweepRow, type SweepVar } from '../core/jobs'
 import { competitionStackCheckStart, DEG, firstStackCheckStart, fitTiming, idealRoute, legacyRoute, localToField, origin, routeForSource, validateProfile, v32, type Pose, type Profile } from '../core/model'
-import { calibrationKeys, compareRuns, parseRealFile, parseRealLines, readSavedReal, realKey, realPath, rememberRun, simAsReal, viewerRuns, viewerRunsKey, type CalibrationKey, type RealRun, type SavedReal, type ViewerEntry } from '../core/realrun'
+import { calibrationKeys, compareRuns, parseRealFile, profileForReal, parseRealLines, readSavedReal, realKey, realPath, rememberRun, simAsReal, viewerRuns, viewerRunsKey, type CalibrationKey, type RealRun, type SavedReal, type ViewerEntry } from '../core/realrun'
 import { alignedTime, buildRealReplay, frameAt, frameLookup, isRealReplay } from '../core/realReplay'
 import { batchStats, defaults, DT, headless, modeLimitS, perturb, Simulation, SIM_VERSION, v32PreloadAlliance, type BatchRow, type Frame, type Options, type Replay } from '../core/simulation'
 import { loadReplays, readReplay, storeGet, storePut, validateGlb } from '../core/storage'
@@ -518,7 +518,7 @@ export function useStudio(){
   /** The program run in the simulator for as long as the real run lasted (diagnostic mode, from the simulator's start). */
   const simulateReal=async(run:RealRun)=>{
     const end=Math.max(15,...run.steps.map(x=>x.end),run.odo.at(-1)?.t??0)
-    return headless(source!.program,{...options,mode:'diagnostic',source:'source',bench:undefined,limitS:Math.min(90,end+3),profile:validateProfile(options.profile)})
+    return headless(source!.program,{...options,mode:'diagnostic',source:'source',bench:undefined,limitS:Math.min(90,end+3),profile:profileForReal(validateProfile(options.profile),run)})
   }
   /** Play a real run back on the field, with the simulated run of the same program as a ghost. */
   const watchReal=async(run=real,fresh=false)=>{

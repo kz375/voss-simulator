@@ -1,5 +1,5 @@
 import { FileUp, Play, Trash2 } from 'lucide-react'
-import { calibrationLimits, type CalibrationKey } from '../core/realrun'
+import { calibrationLimits, stepGaps, type CalibrationKey } from '../core/realrun'
 import { steps as evenSteps } from '../core/jobs'
 import { benchSupport, benchTests } from '../core/testbench'
 import { download } from '../core/storage'
@@ -162,13 +162,16 @@ export function RealPanel({ s }: { s: Studio }) {
           <Metric name="Matched steps" value={cmp.matched+' / '+real.steps.length}/>
           <Metric name="Real ends" value={f2(cmp.realEnd)} unit="s"/><Metric name="Sim ends" value={f2(cmp.simEnd)} unit="s"/>
           <Metric name="Avg drive/turn gap" value={f2(cmp.meanDurationGap)} unit="s"/>
+          <Metric name="Far from real" value={cmp.far+' / '+cmp.matched}/>
         </div>
-        <div className="table-scroll"><table><thead><tr><th>#</th><th>Type</th><th>Target</th><th>Real time</th><th>Sim time</th><th>Δ time</th><th>Real err</th><th>Sim err</th></tr></thead><tbody>
+        <p className="muted">Simulated with the battery charge this run started with{real.info?' ('+real.info.battery+'%)':''}. Red: time more than 15% off, the result differs (one side finished, the other stalled), or the error is far off.</p>
+        <div className="table-scroll"><table className="compare-table"><thead><tr><th>#</th><th>Type</th><th>Target</th><th>Real time</th><th>Sim time</th><th>Δ time</th><th>Real err</th><th>Sim err</th><th>Real result</th><th>Sim result</th></tr></thead><tbody>
           {cmp.pairs.map((p,i)=>{
-            const rd=p.real.end-p.real.start, sd=p.sim?p.sim.end-p.sim.start:undefined, d=sd===undefined?undefined:sd-rd
-            return <tr key={i} className={d!==undefined&&Math.abs(d)>0.25?'over':''}><td>{p.real.n}</td><td>{p.real.type}</td><td>{p.real.target}</td>
-              <td>{f2(rd)} s</td><td>{sd===undefined?'—':f2(sd)+' s'}</td><td>{d===undefined?'not in sim':(d>0?'+':'')+f2(d)}</td>
-              <td className={p.real.ok?'':'bad'}>{f2(p.real.err)}</td><td>{p.sim?f2(p.sim.err):'—'}</td></tr>})}
+            const rd=p.real.end-p.real.start, sd=p.sim?p.sim.end-p.sim.start:undefined, d=sd===undefined?undefined:sd-rd, g=stepGaps(p)
+            return <tr key={i} className={g.any?'over':''}><td>{p.real.n}</td><td>{p.real.type}</td><td>{p.real.target}</td>
+              <td>{f2(rd)} s</td><td className={g.time?'bad':''}>{sd===undefined?'—':f2(sd)+' s'}</td><td>{d===undefined?'not in sim':(d>0?'+':'')+f2(d)}</td>
+              <td className={p.real.ok?'':'bad'}>{f2(p.real.err)}</td><td className={g.error?'bad':''}>{p.sim?f2(p.sim.err):'—'}</td>
+              <td className={p.real.ok?'':'bad'}>{p.real.res||'—'}</td><td className={g.result?'bad':''}>{p.sim?.res||'—'}</td></tr>})}
         </tbody></table></div>
       </>}
       <h3>Calibrate the simulator</h3>
