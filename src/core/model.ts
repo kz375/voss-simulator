@@ -38,8 +38,10 @@ export const defaultProfile = {
   liftRps: 0.97,
   liftDownRps: 1.26,
   intakeRps: 3.15,
-  intakeOutRps: 1.55,
-  ratchetTurns: 0.19,
+  intakeOutRps: 0.95,
+  // IntakeMove -1 on the real robot: the ratchet lets the rollers back about 0.33 turn (errors -0.61 to -0.72) and
+  // the step takes about 0.7 s.
+  ratchetTurns: 0.33,
   // A stack (a cup with a pin in it) jams once it is drawn in: the rollers turn about this far past the catch and
   // then stall. Real run 9 Dec 2026, 15:10: IntakeMove 4 got 3.47 turns and timed out, the next 0.5 got 0.06.
   intakeSeatTurns: 3.5,
@@ -79,12 +81,13 @@ export const signedProfileKeys = ['inertialDriftDegS', 'bottomSwitchTurns', 'rat
 
 /**
  * A profile saved before the 9 Dec 2026 timing fit (it has no intakeOutRps) takes the fitted lift and intake speeds
- * where it still holds the old defaults; values the user set themselves are kept.
+ * and ratchet where it still holds the old defaults; values the user set themselves are kept.
  */
 function upgradeProfile(value: object): object {
   const v = value as Record<string, unknown>
   if ('intakeOutRps' in v) return value
-  return { ...v, ...(v.liftRps === 1.26 ? { liftRps: defaultProfile.liftRps } : {}), ...(v.intakeRps === 2.6 ? { intakeRps: defaultProfile.intakeRps } : {}) }
+  return { ...v, ...(v.liftRps === 1.26 ? { liftRps: defaultProfile.liftRps } : {}), ...(v.intakeRps === 2.6 ? { intakeRps: defaultProfile.intakeRps } : {}),
+    ...(v.ratchetTurns === 0.19 ? { ratchetTurns: defaultProfile.ratchetTurns } : {}) }
 }
 
 export function validateProfile(value: unknown): Profile {

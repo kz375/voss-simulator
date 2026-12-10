@@ -115,7 +115,7 @@ test('The ghost is aligned by step: a slower real robot still lines up with the 
   expect(Math.max(...gaps)).toBeLessThan(80)
   const at = frameLookup(sim.frames), t = 6
   const unaligned = Math.hypot(at(t)!.pose.x - frameLookup(replay.frames)(t)!.pose.x, at(t)!.pose.y - frameLookup(replay.frames)(t)!.pose.y)
-  expect(unaligned).toBeGreaterThan(150)
+  expect(unaligned).toBeGreaterThan(100)
   expect(stepAlignment([])).toEqual([[0, 0]])
 })
 

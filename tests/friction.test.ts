@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { defaultProfile, type Profile } from '../src/core/model'
+import { defaultProfile, validateProfile, type Profile } from '../src/core/model'
 import { Hardware, preparePhysics } from '../src/core/plant'
 import { compareRuns, parseRealLines, profileForReal, stepGaps } from '../src/core/realrun'
 import { DT } from '../src/core/simulation'
@@ -142,4 +142,12 @@ describe('Real vs simulation', () => {
     ])
     expect(c.far).toBe(2)
   })
+})
+
+test('a profile saved before the timing fit takes the fitted speeds where it kept the old defaults', () => {
+  const { intakeOutRps: _a, liftDownRps: _b, ...old } = defaultProfile
+  const upgraded = validateProfile({ ...old, liftRps: 1.26, intakeRps: 2.6, ratchetTurns: 0.19 })
+  expect([upgraded.liftRps, upgraded.intakeRps, upgraded.ratchetTurns]).toEqual([defaultProfile.liftRps, defaultProfile.intakeRps, defaultProfile.ratchetTurns])
+  expect(validateProfile({ ...old, liftRps: 1.1 }).liftRps).toBe(1.1)
+  expect(validateProfile({ ...defaultProfile, liftRps: 1.26 }).liftRps).toBe(1.26)
 })
