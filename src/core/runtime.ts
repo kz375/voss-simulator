@@ -165,7 +165,7 @@ export class Runtime {
       this.drivetrain?.update(time)
       this.inputEvents(time)
       if (this.hw.bumper && !this.previousBumper) {
-        for (const event of this.program.events.filter(e => e.type === 'v5_events_when_bumper' && e.field.EVENTTYPE === 'pressed')) this.startEvent(event)
+        for (const event of this.program.events.filter(e => e.type === 'v5_events_when_bumper' && e.field.EVENTTYPE === 'pressed' && this.isLiftBumper(e.field.BUMPER))) this.startEvent(event)
       }
       this.previousBumper = this.hw.bumper
       for (const t of this.running.values()) {
@@ -188,6 +188,8 @@ export class Runtime {
     }
   }
   get errored() { return this.physicsFault }
+  /** Only the Override robot's lift bottom switch is modelled; any other bumper never reads pressed. */
+  private isLiftBumper(name: string | undefined) { return this.hw.detailed && name === 'LiftBumper' }
   /** Starts an event's stack unless its last run is still going (an event does not pile up threads). */
   private startOnce(e: Block) {
     if ([...this.running.values()].some(r => r.record.rootId === e.id)) return
@@ -394,7 +396,7 @@ export class Runtime {
       case 'v5_sensing_heading_of_gyro': return this.hw.heading(this.time)
       case 'v5_sensing_battery_level': return Math.round(Math.min(batteryPercent(this.hw.profile.batteryVolts), this.hw.profile.batteryPct))
       case 'v5_operator_function_atan2': return safe(Math.atan2(number('Y'), number('X')) / DEG)
-      case 'v5_sensing_pressing_bumper': return this.hw.bumper
+      case 'v5_sensing_pressing_bumper': return this.isLiftBumper(f.BUMPER) && this.hw.bumper
       case 'v5_sensing_pressing_controller': return this.hw.buttons.has(f.BUTTON)
       case 'v5_sensing_position_of_controller': return this.hw.axes[f.AXIS] ?? 0
       case 'v5_sensing_position_of_motor': return this.hw.motor(f.MOTOR).position * (f.UNITS === 'deg' ? 360 : 1)
