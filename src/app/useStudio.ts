@@ -342,14 +342,19 @@ export function useStudio(){
       // Parse by the real file name (.py picks the Python parser), then show a tidier name.
       const program={...await parseProgram(bytes,file.name),name:projectName(file.name)}
       // A newly loaded program runs as itself, not through the V32 reference controller.
-      if(compare)setOther({program,bytes});else {reset();setSource({program,bytes});rememberProgram(file.name,bytes);setOptions(o=>o.source==='reference'?{...o,source:'source'}:o);setPanel('import');setTiming(undefined);setBench(undefined);setRealSim(undefined)}
-      setToast(program.name+' loaded (read-only)')
+      if(compare)setOther({program,bytes});else {
+        reset();setSource({program,bytes});setOptions(o=>o.source==='reference'?{...o,source:'source'}:o);setPanel('import');setTiming(undefined);setBench(undefined);setRealSim(undefined)
+        // Stored before the toast says so: a reload right after still finds it.
+        await rememberProgram(file.name,bytes)
+      }
+      // Keep the robot note the program change may have just shown.
+      setToast(t=>program.name+' loaded (read-only)'+(t&&/robot profile|drive motors/.test(t)?' · '+t:''))
     }catch(e){setError(setText(e))}
   }
   /** The last project loaded opens again next time, so it does not have to be loaded again. */
   const rememberProgram=(name:string,bytes:Uint8Array<ArrayBuffer>|undefined)=>
-    void storePut<LastProgram|null>('lastProgram',bytes?{name,bytes,saved:new Date().toISOString()}:null).catch(()=>undefined)
-  const loadBuiltIn=()=>{if(!baseline)return;reset();setSource(baseline);rememberProgram('',undefined);setToast('Built-in V36 loaded')}
+    storePut<LastProgram|null>('lastProgram',bytes?{name,bytes,saved:new Date().toISOString()}:null).catch(()=>undefined)
+  const loadBuiltIn=()=>{if(!baseline)return;reset();setSource(baseline);void rememberProgram('',undefined);setToast('Built-in V36 loaded')}
   const importProgram=async (event:ChangeEvent<HTMLInputElement>,compare=false)=>{
     const file=event.target.files?.[0];event.target.value='';if(!file)return
     await loadProgram(file,compare)
