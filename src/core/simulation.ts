@@ -1,4 +1,4 @@
-import { routeSteps, type Program, type Scalar } from './blocks'
+import { blocking, routeSteps, type Program, type Scalar } from './blocks'
 import type { PreloadAlliance, RuleNote } from './collision'
 import { partialScore, type Layout, type LoaderAction, type Piece } from './field'
 import { actionNotes, concretePin, inLoadZone, outOfStock, startZoneNotes, stockNote } from './loading'
@@ -6,10 +6,11 @@ import { defaultProfile, fieldToLocal, isV32Source, midpoint, origin, v32, type 
 import { Hardware, preparePhysics, type PhysicsMode, type SampleMotor } from './plant'
 import { Runtime, type Log, type Task } from './runtime'
 import {referenceProgram,type ReferenceCase} from './reference'
+import { checkedRig, withResources, type Rig } from './rig'
 import { benchProgram } from './testbench'
 
 export const DT = 0.005 // 200 Hz, preserves the 15/25 ms controller cadence.
-export const SIM_VERSION = '0.2.0'
+export const SIM_VERSION = '0.3.0'
 export type RunMode = 'competition' | 'skills' | 'diagnostic' | 'driver'
 /** Time limit for each run mode, seconds. */
 export const modeLimitS: Record<RunMode, number> = { competition: 15, skills: 60, diagnostic: 90, driver: 90 }
@@ -25,6 +26,11 @@ export type Options = {
    * the start, so they have settled when the run begins). Field layouts with physics only.
    */
   loads?: LoaderAction[]
+  /**
+   * The robot's wiring (see rig.ts). Left out, or not matching the program, it is worked out from the program's
+   * devices. The run stores the rig it used, so a replay shows the same robot.
+   */
+  rig?: Rig
 }
 export const defaults: Options = {
   mode: 'competition', physics: 'physics', layout: 'relative', profile: defaultProfile, start: origin,
@@ -48,6 +54,8 @@ export type Frame = {
   sensors?: SensorReadings;
   /** How far each loader's tube is raised, mm (field layouts with physics). */
   loaders?: number[];
+  /** Pneumatic outputs (Digital Out) that the program has set: true = high. */
+  pistons?: Record<string, boolean>;
 }
 export type SensorReadings = {
   front?: number; side?: number
@@ -207,17 +215,20 @@ export class Simulation {
       : configuration.source==='reference' ? referenceProgram(program,configuration.referenceCase) : program
     return new Simulation(chosen, configuration)
   }
+  readonly rig: Rig
   constructor(readonly program: Program, options: Options) {
-    if (program.issues.length) throw new Error('The program uses unsupported features · ' + program.issues[0].reason)
+    const errors = blocking(program.issues)
+    if (errors.length) throw new Error('The program uses unsupported features · ' + errors[0].reason)
     this.options = structuredClone(options)
-    this.hardware = new Hardware(this.options.profile, this.options.start, this.options.physics, this.options.layout, program.motors)
+    this.rig = this.options.rig = checkedRig(program, this.options.rig)
+    this.hardware = new Hardware(this.options.profile, this.options.start, this.options.physics, this.options.layout, withResources(program.motors, this.rig), this.rig)
     const gps = program.devices.find(d => d.type === 'GPS')?.settings
     if (gps) this.hardware.gpsConfig = {
       x: Number(gps.xOffset) * (gps.xOffsetUnit === 'in' ? 25.4 : 1) || 0,
       y: Number(gps.yOffset) * (gps.yOffsetUnit === 'in' ? 25.4 : 1) || 0,
       theta: Number(gps.thetaOffset) || 0,
     }
-    this.runtime = new Runtime(program, this.hardware, routeSteps(program), { crazy: options.crazy, overrides: options.overrides })
+    this.runtime = new Runtime(program, this.hardware, routeSteps(program), { crazy: options.crazy, overrides: options.overrides, seed: options.seed })
     this.odomSource = this.runtime.names.has('poseX') && this.runtime.names.has('poseY') ? 'program' : 'sim'
     try { this.initialize() } catch (error) { this.dispose(); throw error }
   }
@@ -261,7 +272,7 @@ export class Simulation {
       return
     }
     const s = this.hardware.encoderSides()
-    const scale = num('pidMmPerTurn', v32.hardware.controllerMmPerTurn.value)
+    const scale = num('pidMmPerTurn', this.rig.kind === 'override' ? v32.hardware.controllerMmPerTurn.value : this.options.profile.physicalMmPerTurn)
     const travel = (s.left - this.left0 + s.right - this.right0) * scale / 2
     this.odom = midpoint(this.odom, travel, yaw)
     this.left0 = s.left; this.right0 = s.right
@@ -288,7 +299,10 @@ export class Simulation {
     const isArc = Boolean(g('arcBusy') || (r.currentProcedure.startsWith('ArcPathRun') && g('arcResult') === 0 && g('arcTotal')))
     const isTurn = !isArc && (r.currentProcedure.includes('Turn') || g('pidBusy') && g('pidMode') === 0)
     const drive = isArc ? 'AR' : isTurn ? 'TN' : 'DR'
-    const leftMotor = h.motor('PIDLeft2'), rightMotor = h.motor('PIDRight11')
+    const command = (d?: { name: string; dir: number }) => d ? d.dir * h.motor(d.name).command : 0
+    const devices = this.program.devices, named = (type: string, i = 0) => devices.filter(d => d.type === type)[i]?.name
+    const generic = this.rig.kind !== 'override'
+    const front = generic ? named('Distance') : 'Distance12', side = generic ? undefined : 'Distance16', optical = generic ? named('Optical') : 'Optical6'
     const source = Object.fromEntries(['pidTravel','pidErr','pidYawNow','pidTarget','routeTarget','arcS','arcSeg','arcTotal','arcResult','pidResult','elevatorTarget','elevatorState','intakeRequest','andFailed','andConflict','crazyStamp','stageStart','pidArmed','poseX','poseY'].map(name => [name, r.get(name)]))
     const progress = isArc ? g('arcS') : g('pidTravel')
     const headingTarget = isArc ? g('arcHd') : g('routeTarget')
@@ -300,12 +314,14 @@ export class Simulation {
       distance: h.groundDistanceMm, speed: this.speed, headingRate: h.angularDegS, progress,
       step: r.currentStep, lift: h.lift, bumper: h.bumper, inertia: h.rotation(this.tick * DT), mode: drive,
       error, headingError: headingTarget - h.rotation(this.tick * DT), target, headingTarget,
-      left: -leftMotor.command, right: rightMotor.command, proportional: !isArc && g('pidBusy') ? g('pidKp') * g('error') : null, derivative: !isArc && g('pidBusy') ? g('pidKd') * g('derivative') : null,
+      left: command(this.rig.left[0]), right: command(this.rig.right[0]), proportional: !isArc && g('pidBusy') ? g('pidKp') * g('error') : null, derivative: !isArc && g('pidBusy') ? g('pidKd') * g('derivative') : null,
       trim: r.names.has('pidTrim') ? g('pidTrim') : null, arcSegment: g('arcSeg'),
       motors: Object.fromEntries([...h.motors].map(([key, m]) => [key, m.sample()])),
       pieces: h.pieces.map(piece => ({ ...piece })), block: r.currentBlock, procedure: r.currentProcedure,
       motorOwners: Object.fromEntries(r.resources), vars: source, logCount: r.logs.length,
-      sensors: { front: h.distanceMm('Distance12'), side: h.distanceMm('Distance16'), optical: h.optical('Optical6'), gps: h.gps() },
+      sensors: { front: front ? h.distanceMm(front) : undefined, side: side ? h.distanceMm(side) : undefined,
+        optical: optical ? h.optical(optical) : { found: false, hue: 0, brightness: 0 }, gps: h.gps() },
+      ...(h.digitalOut.size ? { pistons: Object.fromEntries(h.digitalOut) } : {}),
       ...(this.loading ? { loaders: [...h.loaderRaise] } : {}),
     }
   }

@@ -7,7 +7,7 @@ import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { buildField, contactTexture, loaderTubes, pieceInstances } from './fieldScene'
-import { robotModel } from './robotScene'
+import { robotFor, type robotModel } from './robotScene'
 import { halfField, startingPieces, wall, type Piece } from '../core/field'
 import type { Collision } from '../core/collision'
 import { createCollisionOverlay } from './CollisionOverlay'
@@ -157,13 +157,14 @@ export default function Viewport(props: Props) {
     headingArrow.visible=false
     scene.add(headingArrow)
     let collisionOverlay: ReturnType<typeof createCollisionOverlay> | undefined
-    let robot=robotModel(live.current.options.profile)
+    const isGeneric=(o: Options)=>o.rig?.kind==='generic'
+    let robot=robotFor(live.current.options.profile,isGeneric(live.current.options))
     const shadowMaterial=new T.MeshBasicMaterial({map:contactTexture(),transparent:true,opacity:.65,toneMapped:false,depthWrite:false})
     const contact=new T.Mesh(new T.PlaneGeometry(.83,.67).rotateX(-Math.PI/2),shadowMaterial)
     scene.add(robot.robot,contact)
     let lastCommand=0
     let lastMapRotation: number | undefined
-    let lastProfile: Profile = live.current.options.profile, lastView: View | undefined
+    let lastProfile: Profile = live.current.options.profile, lastView: View | undefined, lastGeneric = isGeneric(live.current.options)
     // See-through ghost robot, built when first needed.
     const ghostMaterial=new T.MeshStandardMaterial({color:0xc9a6ff,transparent:true,opacity:.34,depthWrite:false,roughness:.6,metalness:0,emissive:0x2a1a4a})
     let ghostModel: ReturnType<typeof robotModel> | undefined, ghostProfile: Profile | undefined
@@ -285,10 +286,11 @@ export default function Viewport(props: Props) {
           cadMesh=gltf.scene; robot.robot.add(cadMesh); lastCadTransform=''; renderRevision++; setError('')
         }).catch(()=>{if(!disposed&&live.current.cad?.url===cad.url)setError('The GLB could not be loaded; showing the built-in robot model.')})
       }
-      if (lastProfile !== options.profile) {
+      if (lastProfile !== options.profile || lastGeneric !== isGeneric(options)) {
         if (cadMesh) robot.robot.remove(cadMesh)
         scene.remove(robot.robot); release(robot.robot)
-        robot=robotModel(options.profile ?? defaultProfile)
+        lastGeneric=isGeneric(options)
+        robot=robotFor(options.profile ?? defaultProfile,lastGeneric)
         scene.add(robot.robot)
         if (cadMesh) robot.robot.add(cadMesh)
         lastProfile=options.profile
@@ -297,7 +299,7 @@ export default function Viewport(props: Props) {
       for (const m of robot.stock) m.visible=!cadMesh
       if (ghost && (!ghostModel || ghostProfile !== options.profile)) {
         if (ghostModel) { scene.remove(ghostModel.robot); release(ghostModel.robot) }
-        ghostModel = robotModel(options.profile ?? defaultProfile); ghostProfile = options.profile
+        ghostModel = robotFor(options.profile ?? defaultProfile,isGeneric(options)); ghostProfile = options.profile
         const replaced=new Set<T.Material>()
         ghostModel.robot.traverse(node=>{ if (node instanceof T.Mesh) { for (const x of [node.material].flat()) replaced.add(x); node.material=ghostMaterial; node.castShadow=false; node.receiveShadow=false; node.renderOrder=2 } })
         for (const x of replaced) x.dispose()
@@ -368,10 +370,17 @@ export default function Viewport(props: Props) {
       contact.position.copy(vec(p.x,p.y,1.0));contact.rotation.y=robot.robot.rotation.y
       contact.scale.set(options.profile.widthMm/381,1,options.profile.lengthMm/508)
       robot.lift.position.y=m((frame?.lift ?? 0)*options.profile.liftTravelMmPerTurn)
-      const names=['PIDLeft2','PIDLeft10','PIDRight11','PIDRight17']
-      for(let i=0;i<robot.wheels.length;i++){
-        const revolutions=frame?.motors[names[i]]?.turns??0
-        robot.wheels[i].rotation.x=(i<2?1:-1)*revolutions*options.profile.wheelRatio*2*Math.PI
+      if(options.rig?.kind==='generic'){
+        // Generic robot: left wheels follow the first left drive motor, right wheels the first right one.
+        const sideTurns=(d?:{name:string;dir:number})=>{const sample=d&&frame?.motors[d.name];return sample?(options.rig?.drivetrain?d.dir:1)*sample.turns:0}
+        const left=sideTurns(options.rig.left[0]),right=sideTurns(options.rig.right[0])
+        for(let i=0;i<robot.wheels.length;i++)robot.wheels[i].rotation.x=-(i<2?left:right)*options.profile.wheelRatio*2*Math.PI
+      } else {
+        const names=['PIDLeft2','PIDLeft10','PIDRight11','PIDRight17']
+        for(let i=0;i<robot.wheels.length;i++){
+          const revolutions=frame?.motors[names[i]]?.turns??0
+          robot.wheels[i].rotation.x=(i<2?1:-1)*revolutions*options.profile.wheelRatio*2*Math.PI
+        }
       }
       for(let i=0;i<robot.supportWheels.length;i++){
         const a=robot.wheels[i*2],b=robot.wheels[i*2+1]

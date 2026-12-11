@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { analyzeSteps } from '../core/analysis'
 import { createPreloadPin, preloadId, type Collision } from '../core/collision'
-import { parseBlocks, routeSteps, type Program } from '../core/blocks'
+import { blocking, parseBlocks, routeSteps, type Program } from '../core/blocks'
+import { genericProfile, rigFor, type Wiring } from '../core/rig'
 import { parseProgram } from '../core/python'
 import { halfField, loaderSpec, stockAfter, type LoaderAction, type PinColor } from '../core/field'
 import { validLoad } from '../core/loading'
 import { combos, type CalibrationResult, type SweepRow, type SweepVar } from '../core/jobs'
-import { competitionStackCheckStart, DEG, firstStackCheckStart, fitTiming, idealRoute, legacyRoute, localToField, origin, routeForSource, validateProfile, v32, type Pose, type Profile } from '../core/model'
+import { competitionStackCheckStart, defaultProfile, DEG, firstStackCheckStart, fitTiming, idealRoute, legacyRoute, localToField, origin, routeForSource, validateProfile, v32, type Pose, type Profile } from '../core/model'
 import { calibrationKeys, compareRuns, parseRealFile, profileForReal, parseRealLines, readSavedReal, realKey, realPath, rememberRun, simAsReal, viewerRuns, viewerRunsKey, type CalibrationKey, type RealRun, type SavedReal, type ViewerEntry } from '../core/realrun'
 import { alignedTime, buildRealReplay, frameAt, frameLookup, isRealReplay } from '../core/realReplay'
 import { batchStats, defaults, DT, headless, modeLimitS, perturb, Simulation, SIM_VERSION, v32PreloadAlliance, type BatchRow, type Frame, type Options, type Replay } from '../core/simulation'
@@ -33,6 +34,28 @@ export const defaultSweep: SweepVar[] = [
 export type Job = { kind: 'sweep'|'calibrate'; done: number; total: number; startedAt: number }
 
 type LastProgram = { name: string; bytes: Uint8Array<ArrayBuffer>; saved: string }
+/**
+ * A robot's identity for saving its profile: the program's device list (types, names, ports). Later versions of a
+ * team's program usually keep the same devices, so they find the same saved robot.
+ */
+export const robotKey = (p: Program) => p.devices.map(d => d.type + ':' + d.name + ':' + d.port.join(',')).sort().join('|')
+/** A robot file: profile and wiring (older files hold only the profile). */
+export function readRobotFile(value: unknown): { profile: Profile; wiring?: Wiring } {
+  const v = value as { profile?: unknown; wiring?: unknown } | null
+  if (v && typeof v === 'object' && 'profile' in v) {
+    const wiring = v.wiring && typeof v.wiring === 'object' ? cleanWiring(v.wiring as Record<string, unknown>) : undefined
+    return { profile: validateProfile(v.profile), wiring }
+  }
+  return { profile: validateProfile(value) }
+}
+function cleanWiring(raw: Record<string, unknown>): Wiring {
+  const out: Wiring = {}
+  for (const [name, entry] of Object.entries(raw).slice(0, 40)) {
+    const e = entry as { role?: unknown; flip?: unknown } | null
+    if (e && ['left', 'right', 'mechanism', 'unused'].includes(String(e.role))) out[name.slice(0, 80)] = { role: e.role as Wiring[string]['role'], flip: e.flip === true }
+  }
+  return out
+}
 export function useStudio(){
   const [source,setSource]=useState<Source>(), [baseline,setBaseline]=useState<Source>(), [other,setOther]=useState<Source>()
   const [options,setOptions]=useState<Options>(workspaceDefaults), [phase,setPhase]=useState<'idle'|'running'|'paused'|'done'|'replay'>('idle')
@@ -52,6 +75,12 @@ export function useStudio(){
   const [library,setLibrary]=useState<{id:string;title:string;replay:Replay}[]>([]), [batchRows,setBatchRows]=useState<BatchRow[]>([]), [batchCount,setBatchCount]=useState(10), [batchWorking,setBatchWorking]=useState(false)
   const [comparison,setComparison]=useState<{a:Replay;b:Replay}>(), [busy,setBusy]=useState(false)
   const [virtual,setVirtual]=useState({Axis1:0,Axis3:0}), [held,setHeld]=useState<string[]>([])
+  // Robot profiles: the Override robot's, and other robots' by device list (robotKey), each with its motor wiring.
+  const [overrideProfile,setOverrideProfile]=useState<Profile>(defaultProfile)
+  const [robots,setRobots]=useState<Record<string,{profile:Profile;wiring?:Wiring}>>({})
+  const [wiring,setWiring]=useState<Wiring>({})
+  const robotsRef=useRef(robots), overrideRef=useRef(overrideProfile)
+  robotsRef.current=robots;overrideRef.current=overrideProfile
   const [fitTarget,setFitTarget]=useState<'lift'|'intake'>('lift'), [measurements,setMeasurements]=useState('0.35,0.31\n0.67,0.53\n1.45,1.15')
   const [fit,setFit]=useState<ReturnType<typeof fitTiming>>(), [armStepper,setArmStepper]=useState(0)
   // New analysis tools
@@ -81,7 +110,10 @@ export function useStudio(){
   const jobWorkers=useRef<Worker[]>([])
   const batchRun=useRef<{program:Program;options:Options} | undefined>(undefined)
   const live=useRef({phase,speed,virtual,held,pickingStart})
-  const ready=Boolean(source&&(options.source==='reference'||!source.program.issues.length))
+  const ready=Boolean(source&&(options.source==='reference'||!blocking(source.program.issues).length))
+  /** The robot the loaded program runs on (see core/rig.ts). */
+  const rig=useMemo(()=>source?rigFor(source.program,wiring):undefined,[source,wiring])
+  const generic=rig?.kind==='generic'
   const isReplay=phase==='replay', running=phase==='running'
   const canConfigure=!busy&&phase!=='running'&&phase!=='paused'
   const data=shown
@@ -138,6 +170,12 @@ export function useStudio(){
         settings.start.x===origin.x&&settings.start.y===origin.y&&settings.start.heading===origin.heading
       const {start,layout}=legacyDefault?workspaceDefaults:settings
       const loads=Array.isArray(settings.loads)?settings.loads.filter(validLoad):undefined
+      setOverrideProfile(profile);overrideRef.current=profile
+      if(settings.robots&&typeof settings.robots==='object'){
+        const list:Record<string,{profile:Profile;wiring?:Wiring}>={}
+        for(const [key,value] of Object.entries(settings.robots).slice(0,40)){try{list[key]=readRobotFile(value)}catch{/* skip a damaged entry */}}
+        setRobots(list);robotsRef.current=list
+      }
       setOptions(o=>({...o,profile,start,layout,...(loads?.length?{loads}:{})}))
       // settings.quality from older versions is ignored: the view always renders at the highest quality.
       if(typeof settings.speed==='number'&&[.25,.5,1,2,4].includes(settings.speed))setSpeed(settings.speed)
@@ -177,6 +215,28 @@ export function useStudio(){
     return ()=>{active=false;generation.current++;sim.current?.dispose();worker.current?.terminate();jobWorkers.current.forEach(w=>w.terminate())}
   },[])
   useEffect(()=>{if(!toast)return;const id=setTimeout(()=>setToast(''),3500);return ()=>clearTimeout(id)},[toast])
+  // A newly loaded program brings its robot: the Override profile, or the profile and wiring saved for this robot,
+  // or a first profile worked out from the program's Drivetrain.
+  const programKey=source?source.program.hash:''
+  const lastKind=useRef<'override'|'generic'>('override')
+  useEffect(()=>{
+    if(!source)return
+    const program=source.program, kind=rigFor(program).kind, was=lastKind.current
+    lastKind.current=kind
+    if(kind==='override'){
+      // Another Override program keeps the profile as it is (edits included); coming back from another robot restores it.
+      setWiring({});if(was!=='override')setOptions(o=>({...o,profile:overrideRef.current}))
+      return
+    }
+    const saved=robotsRef.current[robotKey(program)]
+    setWiring(saved?.wiring??{})
+    setOptions(o=>({...o,profile:saved?.profile??genericProfile(program)}))
+    const note=saved?'its saved robot profile':rigFor(program).drivetrain?'robot profile filled in from its Drivetrain':'check the drive motors in Robot setup'
+    setToast(t=>(t?t+' · ':'')+note)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[programKey])
+  // Runs use the wiring chosen in Robot setup.
+  useEffect(()=>{setOptions(o=>JSON.stringify(o.rig)===JSON.stringify(rig)?o:{...o,rig})},[rig])
   const capture = useCallback((s:Simulation) => {
     const current=s.frame
     setShown(current);setActiveStep(current.step);setFrames([...s.frames])
@@ -188,7 +248,7 @@ export function useStudio(){
     pressed.current.clear();setHeld([]);setVirtual({Axis1:0,Axis3:0});setSelectedCollision(undefined);setPickingStart(undefined)
   },[])
   const startRun=useCallback(async (override?: Partial<Options>, persist=true)=>{
-    if(!source||((override?.source??options.source)!=='reference'&&source.program.issues.length))return
+    if(!source||((override?.source??options.source)!=='reference'&&blocking(source.program.issues).length))return
     reset()
     const token=generation.current
     setBusy(true)
@@ -230,7 +290,16 @@ export function useStudio(){
         const keys=pressed.current
         const axis3=(keys.has('w')||keys.has('arrowup')?100:0)-(keys.has('s')||keys.has('arrowdown')?100:0)
         const axis1=(keys.has('d')||keys.has('arrowright')?100:0)-(keys.has('a')||keys.has('arrowleft')?100:0)
-        s.hardware.axes={Axis1:axis1||state.virtual.Axis1||(pad?.axes[0]??0)*100,Axis3:axis3||state.virtual.Axis3||-(pad?.axes[1]??0)*100}
+        // Keys and sliders give forward and turn. A tank drive gets them as left and right sticks; a gamepad gives all four axes.
+        const forward=axis3||state.virtual.Axis3, turn=axis1||state.virtual.Axis1
+        const tank=s.rig.controller?.drive==='tank'
+        const stick=(i:number,sign=1)=>(pad?.axes[i]??0)*100*sign
+        s.hardware.axes={
+          Axis1:turn||stick(2),Axis2:(tank?forward-turn:forward)||stick(3,-1),
+          Axis3:(tank?forward+turn:forward)||stick(1,-1),Axis4:turn||stick(0),
+        }
+        // Older Override programs read Axis1 for turning from the left stick.
+        if(!s.rig.controller||s.rig.kind==='override')s.hardware.axes={Axis1:turn||stick(0),Axis3:forward||stick(1,-1)}
         s.hardware.buttons=new Set([...state.held,...[...keys].map(k=>keyButtons[k]).filter(Boolean),...Object.entries(gamepadMap).filter(([b])=>pad?.buttons[Number(b)]?.pressed).map(([,key])=>key)])
       }
       carry+=delta*state.speed
@@ -315,7 +384,11 @@ export function useStudio(){
     try {
       const validated=validateProfile(profile)
       setToast('Saving settings')
-      await storePut<Setup>('setup',{version:SIM_VERSION,profile:validated,start:options.start,layout:options.layout,speed,sceneSize,hideInspector,mapRotation,loads:options.loads})
+      // The profile shown is the loaded program's robot: the Override robot's, or this robot's own entry.
+      let overrideSaved=overrideProfile, robotList=robots
+      if(generic&&source){robotList={...robots,[robotKey(source.program)]:{profile:validated,wiring}};setRobots(robotList)}
+      else {overrideSaved=validated;setOverrideProfile(validated)}
+      await storePut<Setup>('setup',{version:SIM_VERSION,profile:overrideSaved,robots:robotList,start:options.start,layout:options.layout,speed,sceneSize,hideInspector,mapRotation,loads:options.loads})
       setToast('Settings saved in this browser')
     }catch(e){setToast('');setError(setText(e))}
   }
@@ -427,7 +500,7 @@ export function useStudio(){
       {text:linkMessage(r,'Auto Viewer'),ok:false,retry:()=>sendToViewer(replay,r.reason==='no-answer'||r.reason==='timeout'||r.reason==='version')}))
   }
   const runBatch=async ()=>{
-    if(!source||source.program.issues.length)return
+    if(!source||blocking(source.program.issues).length)return
     const configuration:Options={...options,mode:'diagnostic'}
     batchRun.current={program:source.program,options:configuration}
     worker.current?.terminate()
@@ -444,7 +517,7 @@ export function useStudio(){
     next.postMessage({bytes:source.bytes,name:workerName(source.program),options:configuration,count:batchCount})
   }
   const runPair=async ()=>{
-    if(!source||!other||other.program.issues.length||source.program.issues.length)return
+    if(!source||!other||blocking(other.program.issues).length||blocking(source.program.issues).length)return
     setBusy(true)
     try{
       const comparisonOptions={...options,mode:'diagnostic',source:options.source==='reference'?'source':options.source} as const
@@ -464,7 +537,7 @@ export function useStudio(){
 
   /* ----- Time analysis: one full (diagnostic) run, then where the time goes ----- */
   const analyzeTiming=async()=>{
-    if(!source||source.program.issues.length)return
+    if(!source||blocking(source.program.issues).length)return
     setBusy(true)
     try{
       await new Promise(r=>setTimeout(r,20))
@@ -485,7 +558,7 @@ export function useStudio(){
   /* ----- Background jobs (PID sweep, calibration) in workers ----- */
   const stopJobs=()=>{jobWorkers.current.forEach(w=>w.terminate());jobWorkers.current=[];setJob(undefined)}
   const runSweep=async()=>{
-    if(!source||source.program.issues.length)return
+    if(!source||blocking(source.program.issues).length)return
     const list=combos(sweepVars.filter(v=>v.name&&v.values.length))
     if(!list.length||list.length*sweepSeeds>600){setError('Choose between 1 and 600 runs in total');return}
     stopJobs();setSweepRows([])
@@ -508,7 +581,7 @@ export function useStudio(){
     }
   }
   const runRealSim=async()=>{
-    if(!source||source.program.issues.length||!real)return
+    if(!source||blocking(source.program.issues).length||!real)return
     setBusy(true)
     try{
       await new Promise(r=>setTimeout(r,20))
@@ -527,7 +600,7 @@ export function useStudio(){
     try{
       await new Promise(r=>setTimeout(r,20))
       let simRun=fresh||realSim&&run!==real?undefined:realSim
-      if(showGhost&&!source.program.issues.length&&!simRun){simRun=await simulateReal(run);setRealSim(simRun)}
+      if(showGhost&&!blocking(source.program.issues).length&&!simRun){simRun=await simulateReal(run);setRealSim(simRun)}
       const replay=await buildRealReplay({real:run,options:{...options,profile:validateProfile(options.profile)},
         program:{name:source.program.name,hash:source.program.hash,motors:source.program.motors},objects:realObjects,sim:showGhost?simRun:undefined})
       openReplay(replay);setBottom('timeline');setPlaying(true)
@@ -549,7 +622,7 @@ export function useStudio(){
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[pendingWatch,source,real])
   const runCalibration=async()=>{
-    if(!source||source.program.issues.length||!real||real.simulated||!calibKeys.length)return
+    if(!source||blocking(source.program.issues).length||!real||real.simulated||!calibKeys.length)return
     stopJobs();setCalibration(undefined)
     let w:Worker
     try{w=await startWorker('jobs')}catch(e){setError(setText(e));return}
@@ -677,7 +750,15 @@ export function useStudio(){
     setCad({url:URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'})),scale:1,yaw:0,height:0});setToast('GLB loaded into this view')
   }
   const replayLoad=async (f:File)=>{if(f.size>65e6)throw new Error('Replay file is too large');openReplay(readReplay(JSON.parse(await f.text())))}
-  const profileLoad=async (f:File)=>{if(f.size>1e6)throw new Error('Profile file is too large');setOpt('profile',validateProfile(JSON.parse(await f.text())));setToast('Robot profile imported')}
+  const profileLoad=async (f:File)=>{
+    if(f.size>1e6)throw new Error('Profile file is too large')
+    const robot=readRobotFile(JSON.parse(await f.text()))
+    setOpt('profile',robot.profile);if(robot.wiring&&generic)setWiring(robot.wiring)
+    setToast('Robot profile imported')
+  }
+  /** Role and flip for one motor in the wiring table (robots without a VEXcode Drivetrain). */
+  const setMotorWiring=(name:string,entry:Wiring[string])=>{reset();setWiring(w=>({...w,[name]:entry}))}
+  const fillProfileFromProgram=()=>{if(source){setOpt('profile',{...genericProfile(source.program)});setToast('Profile filled in from the program')}}
   const measurementLoad=async (f:File)=>{if(f.size>1e5)throw new Error('Data file is too large');setMeasurements(await f.text());setFit(undefined)}
 
   return {
@@ -693,7 +774,7 @@ export function useStudio(){
     reset,startRun,seek,pause,stop,single,setOpt,importProgram,loadProgram,loadBuiltIn,readFile,saveSettings,saveReplay,openReplay,
     runBatch,runPair,openWorst,setAnchor,beginStartPick,cancelStartPick,pickStart,nextBreak,editProfile,fitMeasurements,
     programHeading,mission,statusClass,remaining,displayedHeading,axesRotation,carriesStack,sceneOptions,sceneFrame,openingPreload,carriesPreload,
-    glbLoad,replayLoad,profileLoad,measurementLoad,
+    glbLoad,replayLoad,profileLoad,measurementLoad,rig,generic,wiring,setMotorWiring,fillProfileFromProgram,
     timing,analyzeTiming,benchPick,setBenchPick,bench,runBench,
     sweepVars,setSweepVars,sweepSeeds,setSweepSeeds,sweepRows,runSweep,job,stopJobs,
     realRuns,real,realIndex,setRealIndex,showReal,setShowReal,realOverlay,realComparison,realSim,runRealSim,loadReal,
