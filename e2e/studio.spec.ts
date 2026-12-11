@@ -568,6 +568,7 @@ test('any robot: a project with a VEXcode Drivetrain runs on a generic robot', a
   await expect(page.getByLabel('Profile name')).toHaveValue('drivetrain robot')
   await openPanel(page, 'PID lab')
   await expect(page.getByText(/not available for/)).toBeVisible()
+  await close(page)
   await openPanel(page, 'Field setup')
   await page.getByRole('button', { name: 'Layout', exact: true }).click()
   await page.getByLabel('Field layout').selectOption('relative')
