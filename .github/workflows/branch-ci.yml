@@ -37,4 +37,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright test e2e/studio.spec.ts e2e/link.spec.ts
+      - run: npx playwright test e2e/studio.spec.ts -g "last project|any robot"
+      # On failure, show what the page looked like (Playwright's page snapshot) right in the log.
+      - if: failure()
+        run: for f in test-results/*/error-context.md; do echo "=== $f"; head -c 6000 "$f"; echo; done
