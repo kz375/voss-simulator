@@ -12,7 +12,7 @@ test('the single-file offline page runs V36, saves a replay and runs a worker ba
   page.on('request',request=>{if(/^https?:/.test(request.url()))networkRequests.push(request.url())})
   await context.setOffline(true)
   await page.goto(pathToFileURL(offlineFile).href)
-  await expect(page.getByTestId('app-version')).toHaveText('v0.2.0')
+  await expect(page.getByTestId('app-version')).toHaveText('v0.3.0')
   await expect(page.getByTestId('held-preload')).toBeVisible({timeout:40000})
   await expect(page.getByTestId('viewport')).toHaveAttribute('data-field-contacts','true')
   await page.getByLabel('Simulation speed').selectOption('4')

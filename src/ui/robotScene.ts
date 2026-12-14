@@ -550,3 +550,42 @@ export function robotModel(profile: Profile) {
   robot.add(marker)
   return {robot,lift,wheels,supportWheels,gears,intake,stock:robot.children.filter(child=>child!==marker)}
 }
+
+/**
+ * Model of a generic robot (any program that is not the built-in Override robot's): a C-channel chassis to the
+ * profile's size, the brain and battery, and two omni wheels per side at the profile's track width and wheelbase.
+ * Wheels are listed left front, left rear, right front, right rear; the rest of the robot is left to the team's GLB.
+ */
+export function genericRobotModel(profile: Profile) {
+  const robot=new T.Group(), frame=new T.Group(), marker=new T.Group()
+  const finish=finishes()
+  const {lengthMm:l,widthMm:w,wheelbaseMm:base,physicalTrackMm:track,wheelDiameterMm}=profile
+  const radius=wheelDiameterMm/2, frameZ=radius+2
+  const halfBase=Math.min(base,l-2*radius)/2, wheelX=Math.min(track/2,w/2-14)
+  for (const side of [-1,1]) {
+    channel(l*.96,38.1,[side*(w/2-5),0,frameZ],finish,frame).rotation.y=-side*Math.PI/2
+    channel(l*.84,25.4,[side*(wheelX-24),0,frameZ+3],finish,frame).rotation.y=-side*Math.PI/2
+  }
+  for (const y of [-l*.476,l*.476]) channel(w-12,38.1,[0,y,frameZ],finish,frame).rotation.y=y<0?Math.PI:0
+  for (const y of [-l*.2,l*.2]) channel(2*wheelX-60,25.4,[0,y,frameZ+6],finish,frame).rotation.x=-Math.PI/2
+  brainAndBattery(w,l,finish,frame)
+  const wheels: T.Group[]=[]
+  for (const side of [-1,1]) for (const y of [halfBase,-halfBase]) {
+    const wheel=driveWheel(radius,side,finish)
+    wheel.position.copy(point(side*wheelX,y,radius))
+    shaftBetween(side*(w/2-5),side*(wheelX-24),y,radius,finish.hardware,frame,2.3)
+    wheels.push(wheel)
+  }
+  const lift=new T.Group()
+  robot.add(compact(frame),lift,...wheels)
+  const ringMaterial=new T.MeshBasicMaterial({color:0xb99022,side:T.DoubleSide,transparent:true,opacity:.86})
+  const reach=Math.hypot(w,l)/2/1000
+  const outline=place(new T.RingGeometry(reach-.001,reach+.001,64).rotateX(-Math.PI/2),ringMaterial,marker,0,0,6)
+  outline.castShadow=false
+  const tipMark=place(new T.ConeGeometry(.017,.037,3).rotateX(-Math.PI/2),ringMaterial,marker,0,l/2+50,6)
+  tipMark.castShadow=false
+  robot.add(marker)
+  return {robot,lift,wheels,supportWheels:[] as T.Group[],gears:[] as {gear:T.Group;side:number;sign:number}[],intake:[] as {wheel:T.Group;side:number}[],stock:robot.children.filter(child=>child!==marker)}
+}
+/** The model for a run's robot: the Override robot in detail, any other robot as a generic chassis. */
+export const robotFor = (profile: Profile, generic: boolean) => generic ? genericRobotModel(profile) : robotModel(profile)

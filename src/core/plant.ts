@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import { DEG, clamp, localToField, midpoint, motors, type MotorSpec, type Pose, type Profile } from './model'
 import { goals, halfField, loaders, loaderSpec, loaderTubeBottom, nestedPinOffsetMm, robotAlliance, startingPieces, type Layout, type LoaderAction, type Piece } from './field'
+import { overrideRig, type DriveMotor, type Rig } from './rig'
 import { chassisHeight, convexSections, createPreloadPin, fieldFixtures, fieldMaterial, intakeGeometry, intakeHeldHeight, loaderTube, pieceOrientation, pieceShapes, robotFixtures, type Collision, type Fixture, type PreloadAlliance, type RuleNote, type Shape } from './collision'
 
 const gravity = 9.81
@@ -148,8 +149,15 @@ export class Hardware {
   private matchTime = -1
   /** Loader and Load Zone rule checks (see loading.ts). */
   ruleNotes: RuleNote[] = []
-  constructor(readonly profile: Profile, readonly start: Pose, readonly mode: PhysicsMode, readonly layout: Layout, specs = motors) {
+  /** Digital Out (pneumatics) states by name. */
+  digitalOut = new Map<string, boolean>()
+  /** Added to the rotation to give the heading ("set heading"). */
+  headingOffset = 0
+  constructor(readonly profile: Profile, readonly start: Pose, readonly mode: PhysicsMode, readonly layout: Layout, specs = motors, readonly rig: Rig = overrideRig) {
     for (const spec of specs) this.motors.set(spec.name, new Motor(spec))
+    for (const m of [...rig.left, ...rig.right]) if (!this.motors.has(m.name)) throw new Error('Drive motor not in the device list · ' + m.name)
+    // A generic robot has no lift or bottom switch.
+    if (!this.detailed) this.bumper = false
     this.pose = { ...start }
     this.inertialZero = start.heading
     this.pieces = startingPieces(layout)
@@ -169,6 +177,8 @@ export class Hardware {
     return desc.setFriction(material.friction).setRestitution(material.restitution)
       .setRestitutionCombineRule(engine!.CoefficientCombineRule.Min)
   }
+  /** The built-in Override robot, with its lift, intake and bumper modelled. Any other robot is generic. */
+  get detailed() { return this.rig.kind === 'override' }
   private makeWorld() {
     const p = this.profile
     if (!engine) throw new Error('Rapier physics engine is not ready')
@@ -210,7 +220,7 @@ export class Hardware {
         {x:k*(l*l+h*h),y:k*(w*w+l*l),z:k*(w*w+h*h)},{x:0,y:0,z:0,w:1})
     }
     this.robot = world.createRigidBody(desc)
-    for (const fixture of robotFixtures(p, this.layout)) {
+    for (const fixture of robotFixtures(p, this.detailed ? this.layout : 'relative')) {
       const base = fixture.id==='Chassis'
       for (const part of this.colliders(fixture)) {
         if (fixture.rotation) part.setRotation(fixture.rotation)
@@ -382,11 +392,16 @@ export class Hardware {
     if (!motor) throw new Error('Virtual device not configured · ' + name)
     return motor
   }
+  /** Mean of dir × value over one side's drive motors (0 for a side without motors). */
+  private side(list: DriveMotor[], value: (m: Motor) => number) {
+    if (!list.length) return 0
+    let sum = 0
+    for (const d of list) sum += d.dir * value(this.motor(d.name))
+    return sum / list.length
+  }
+  /** Each side's wheel travel in motor turns (forward +). */
   encoderSides() {
-    return {
-      left: -(this.motor('PIDLeft2').position + this.motor('PIDLeft10').position) / 2,
-      right: (this.motor('PIDRight11').position + this.motor('PIDRight17').position) / 2,
-    }
+    return { left: this.side(this.rig.left, m => m.position * m.sign), right: this.side(this.rig.right, m => m.position * m.sign) }
   }
   private sensorRay(localX: number, localY: number, z: number, headingOffset: number, rangeMm: number) {
     if (!this.world || !this.robot || this.layout === 'relative') return undefined
@@ -398,9 +413,11 @@ export class Hardware {
   }
   distanceMm(name: string) {
     // Distance16 is the side sensor; any other distance sensor (Distance12) faces forward. Mounts come from the profile.
+    // On a generic robot every distance sensor reads from the front mount.
     const p = this.profile
-    if (name === 'Distance16' && !p.sideDistInstalled) return undefined
-    const hit = name === 'Distance16'
+    const side = this.detailed && name === 'Distance16'
+    if (side && !p.sideDistInstalled) return undefined
+    const hit = side
       ? this.sensorRay(p.sideDistX,p.sideDistY,p.sideDistZ,p.sideDistHeading,2000)
       : this.sensorRay(p.frontDistX,p.frontDistY,p.frontDistZ,p.frontDistHeading,2000)
     return hit && Math.max(20,hit.distanceMm)
@@ -430,8 +447,16 @@ export class Hardware {
     return {found:true,hue,brightness}
   }
   rotation(time: number) { return time < this.calibrationUntil ? 0 : this.pose.heading - this.inertialZero + this.inertialBias }
-  heading(time: number) { const rot = this.rotation(time); return (rot % 360 + 360) % 360 }
-  calibrate(time: number) { this.calibrationUntil = time + 0.8; this.inertialZero = this.pose.heading; this.inertialBias = 0 }
+  heading(time: number) { const rot = this.rotation(time) + this.headingOffset; return (rot % 360 + 360) % 360 }
+  calibrate(time: number) { this.calibrationUntil = time + 0.8; this.inertialZero = this.pose.heading; this.inertialBias = 0; this.headingOffset = 0 }
+  /** "Set rotation": the rotation reads value from now on; the heading keeps reading what it did. */
+  setRotation(value: number, time: number) {
+    const heading = this.heading(time), shift = value - this.rotation(time)
+    this.inertialZero -= shift
+    this.headingOffset += heading - this.heading(time)
+  }
+  /** "Set heading": the heading reads value from now on; the rotation is unchanged. */
+  setHeading(value: number, time: number) { this.headingOffset += value - this.heading(time) }
   stopAll() {
     for (const motor of this.motors.values()) { motor.brake = 'brake'; motor.finish(); motor.rps = 0 }
     this.robot?.setLinvel({ x: 0, y: 0, z: 0 }, true)
@@ -443,11 +468,10 @@ export class Hardware {
    * to start again than one still moving. Left and right turns differ on the real robot.
    */
   private driveFriction(battery: number) {
-    const p = this.profile, names = ['PIDLeft2', 'PIDLeft10', 'PIDRight11', 'PIDRight17']
-    const motors = names.map(n => this.motors.get(n))
-    if (motors.some(m => !m || m.mode !== 'voltage')) return undefined
+    const p = this.profile, drive = [...this.rig.left, ...this.rig.right]
+    if (!drive.length || drive.some(d => this.motor(d.name).mode !== 'voltage')) return undefined
     const forward = (m: Motor) => m.effort(battery) * m.sign
-    const left = -(forward(motors[0]!) + forward(motors[1]!)) / 2, right = (forward(motors[2]!) + forward(motors[3]!)) / 2
+    const left = this.side(this.rig.left, forward), right = this.side(this.rig.right, forward)
     const most = Math.max(Math.abs(left), Math.abs(right))
     if (most < 1e-6) return undefined
     // 1 when the sides drive against each other (turning in place), 0 when they drive together.
@@ -458,7 +482,7 @@ export class Hardware {
     const turn = (cw ? (turning ? p.turnKeepCwPct : p.turnStartCwPct) : (turning ? p.turnKeepCcwPct : p.turnStartCcwPct)) / 100
     const straight = p.driveStartPct / 100 * (rolling ? 0.7 : 1)
     const band = clamp(straight + (turn - straight) * spin, 0, 0.9)
-    return new Map(names.map(n => [n, band]))
+    return new Map(drive.map(d => [d.name, band]))
   }
   private liftBounds(dt: number): [number,number] {
     const world = this.world
@@ -502,15 +526,16 @@ export class Hardware {
     const battery = p.batteryVolts
     const strength = 1 - 0.15 * (1 - clamp(p.batteryPct, 0, 100) / 100)
     const friction = kin ? undefined : this.driveFriction(battery)
-    const initialLift4 = this.motor('Motor4').turns, initialLift9 = this.motor('Motor9').turns
-    const [liftFloor,liftCeiling] = this.liftBounds(dt)
+    const detailed = this.detailed
+    const initialLift4 = detailed ? this.motor('Motor4').turns : 0, initialLift9 = detailed ? this.motor('Motor9').turns : 0
+    const [liftFloor,liftCeiling] = detailed ? this.liftBounds(dt) : [0, maxLiftTurns]
     for (const [name, motor] of this.motors) {
       let maxRps = motor.spec.rpm / 60, tau = kin ? 0 : 0.045, low = -Infinity, high = Infinity
       if (motor.spec.resource === 'Drive') {
         maxRps *= motor.spec.sign < 0 ? p.leftEfficiency : p.rightEfficiency
         tau = kin ? 0 : p.driveTauS
       }
-      if (name === 'Motor4' || name === 'Motor9') {
+      if (detailed && (name === 'Motor4' || name === 'Motor9')) {
         // Up (Motor4 forward, Motor9 back) works against the load; down is quicker.
         const raw = Math.sign(motor.command) * motor.sign * (name === 'Motor4' ? 1 : -1)
         maxRps = raw < 0 ? p.liftDownRps : p.liftRps
@@ -518,7 +543,7 @@ export class Hardware {
         low = current - (name === 'Motor4' ? this.lift-liftFloor : liftCeiling-this.lift)
         high = current + (name === 'Motor4' ? liftCeiling-this.lift : this.lift-liftFloor)
       }
-      if (name === 'Motor3') {
+      if (detailed && name === 'Motor3') {
         const dir = Math.sign(motor.command)
         maxRps = dir < 0 ? p.intakeOutRps : p.intakeRps
         if (dir < 0 && this.lastIntakeDir >= 0) this.intakeReverseAt ??= motor.turns
@@ -529,12 +554,14 @@ export class Hardware {
       }
       motor.advance(dt, now, { maxRps, tau, voltage: battery, low, high, deadband: friction?.get(name), strength })
     }
-    this.lift = clamp(this.lift + ((this.motor('Motor4').turns - initialLift4) - (this.motor('Motor9').turns - initialLift9)) / 2, 0, maxLiftTurns)
-    const pressed = this.lift <= p.bottomSwitchTurns
-    this.bumperPressed = pressed && !this.bumper
-    this.bumper = pressed
-    const left = -(this.motor('PIDLeft2').rps + this.motor('PIDLeft10').rps) / 2
-    const right = (this.motor('PIDRight11').rps + this.motor('PIDRight17').rps) / 2
+    if (detailed) {
+      this.lift = clamp(this.lift + ((this.motor('Motor4').turns - initialLift4) - (this.motor('Motor9').turns - initialLift9)) / 2, 0, maxLiftTurns)
+      const pressed = this.lift <= p.bottomSwitchTurns
+      this.bumperPressed = pressed && !this.bumper
+      this.bumper = pressed
+    }
+    const left = this.side(this.rig.left, m => m.rps)
+    const right = this.side(this.rig.right, m => m.rps)
     const past = this.pose
     const tireScale = p.physicalMmPerTurn * (kin ? 1 : p.traction)
     const linear = (left + right) * tireScale / 2
@@ -599,7 +626,8 @@ export class Hardware {
       m.turns = turns
     }
     place('Motor3', intakeTurns)
-    place('PIDLeft2', -leftTurns); place('PIDLeft10', -leftTurns); place('PIDRight11', rightTurns); place('PIDRight17', rightTurns)
+    for (const d of this.rig.left) place(d.name, d.dir * leftTurns * this.motor(d.name).sign)
+    for (const d of this.rig.right) place(d.name, d.dir * rightTurns * this.motor(d.name).sign)
     this.lift = clamp(lift, 0, maxLiftTurns)
     this.bumper = this.lift <= p.bottomSwitchTurns
     if (this.world && this.robot && dt > 0) {
@@ -634,15 +662,16 @@ export class Hardware {
   }
   private updatePieces(dt: number) {
     if(!this.pieces.length)return
-    const motor = this.motor('Motor3')
+    // Only the Override robot's intake takes pieces; a generic robot just pushes them.
+    const motor = this.detailed ? this.motor('Motor3') : undefined
     const yaw = this.pose.heading * DEG
     const sin=Math.sin(yaw),cos=Math.cos(yaw)
     const {tipY,gripY,armX,rollerRadius}=intakeGeometry(this.profile)
     const liftMm=this.lift*this.profile.liftTravelMmPerTurn
     const x=this.pose.x+gripY*sin,y=this.pose.y+gripY*cos
-    const held=this.pieces.find(p=>p.held&&!p.stackOn)
+    const held=motor&&this.pieces.find(p=>p.held&&!p.stackOn)
     if (!held) this.stackCaughtAt=undefined
-    if (held) {
+    if (held&&motor) {
       const release=motor.rps<-.12
       const velocity=release?this.robot!.linvel():undefined
       const ejection=.48*Math.min(1,Math.abs(motor.rps)/this.profile.intakeRps)
@@ -673,7 +702,7 @@ export class Hardware {
         body.setEnabled(true)
       }
     }
-    const canGrab=!held&&motor.rps>.2&&dt>0
+    const canGrab=!!motor&&!held&&motor.rps>.2&&dt>0
     let candidate: Piece | undefined, candidateDistance=Infinity
     const nestedDepth=new Map<string,number>()
     for (const piece of this.pieces) {
@@ -741,7 +770,7 @@ export class Hardware {
       this.drawIn.set(candidate.id,{lateral:dx*cos-dy*sin,forward:dx*sin+dy*cos-gripY,up:candidate.z-intakeHeldHeight(candidate.kind,liftMm)})
       candidate.stackOn=undefined
       candidate.goal=undefined
-      if(nested)this.stackCaughtAt=motor.turns
+      if(nested)this.stackCaughtAt=motor!.turns
       for(const piece of nested?[candidate,nested]:[candidate]){
         piece.held=true
         this.bodies.get(piece.id)!.setEnabled(false)

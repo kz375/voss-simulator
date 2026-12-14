@@ -10,7 +10,7 @@ export type Panel = 'robot'|'field'|'auto'|'import'|'brain'|'driver'|'tune'|'swe
 export type Bottom = 'timeline'|'telemetry'|'tasks'|'log'|'collisions'
 export type Inspector = 'motors'|'sensors'|'controller'
 export type Source = { program: Program; bytes: Uint8Array<ArrayBuffer> }
-export type Setup = { version?: string; profile: Profile; start: Pose; layout: Layout; quality?: Quality|'低'|'中'|'高'; speed?: number; sceneSize?: number; hideInspector?: boolean; mapRotation?: number; loads?: LoaderAction[] }
+export type Setup = { version?: string; profile: Profile; robots?: Record<string, unknown>; start: Pose; layout: Layout; quality?: Quality|'低'|'中'|'高'; speed?: number; sceneSize?: number; hideInspector?: boolean; mapRotation?: number; loads?: LoaderAction[] }
 
 export const labels: Record<Panel,string> = {
   robot:'Robot setup', field:'Field setup', auto:'Autonomous route', import:'Import VEXcode', brain:'Virtual Brain', driver:'Driver practice',
@@ -58,8 +58,23 @@ export const profileGroups: { title: string; note?: string; keys: Exclude<keyof 
     keys:['frontDistX','frontDistY','frontDistZ','frontDistHeading','sideDistX','sideDistY','sideDistZ','sideDistHeading','opticalX','opticalY','opticalZ','gpsX','gpsY','gpsHeading','sideDistInstalled','gpsInstalled'] },
 ]
 
-export const keyButtons: Record<string,string> = {q:'ButtonL1',e:'ButtonL2',j:'ButtonR1',k:'ButtonR2',u:'ButtonUp',m:'ButtonDown',y:'ButtonY'}
-export const gamepadMap: Record<number,string> = {4:'ButtonL1',6:'ButtonL2',5:'ButtonR1',7:'ButtonR2',12:'ButtonUp',13:'ButtonDown',3:'ButtonY'}
+/** Labels for a generic robot: its distance sensors all read from the front mount. */
+export const genericProfileLabels: typeof profileLabels = {
+  ...profileLabels,
+  frontDistX:'Distance sensors X mm', frontDistY:'Distance sensors Y mm', frontDistZ:'Distance sensors height mm', frontDistHeading:'Distance sensors facing °',
+  opticalX:'Optical sensor X mm', opticalY:'Optical sensor Y mm', opticalZ:'Optical sensor height mm',
+  gpsX:'GPS real mount X mm', gpsY:'GPS real mount Y mm', gpsHeading:'GPS real mount angle °', gpsInstalled:'GPS fitted (1 yes, 0 no)',
+}
+/** The profile groups shown for the loaded robot (a generic robot has no lift, intake or side sensor). */
+export function profileGroupsFor(generic: boolean) {
+  if (!generic) return profileGroups
+  return profileGroups.filter(g => g.title !== 'Mechanisms').map(g => g.title === 'Drive friction'
+    ? { ...g, note: 'Voltage commands only (motors spun “at voltage”). An output below “start” does not move the robot; once moving it keeps going down to “keep turning”. Drivetrain blocks and velocity commands are not affected.' }
+    : g.title === 'Sensor mounts' ? { ...g, keys: g.keys.filter(k => !k.startsWith('sideDist')) } : g)
+}
+
+export const keyButtons: Record<string,string> = {q:'ButtonL1',e:'ButtonL2',j:'ButtonR1',k:'ButtonR2',u:'ButtonUp',m:'ButtonDown',y:'ButtonY',i:'ButtonX',n:'ButtonB',h:'ButtonA',o:'ButtonLeft',p:'ButtonRight'}
+export const gamepadMap: Record<number,string> = {4:'ButtonL1',6:'ButtonL2',5:'ButtonR1',7:'ButtonR2',12:'ButtonUp',13:'ButtonDown',3:'ButtonY',2:'ButtonX',0:'ButtonB',1:'ButtonA',14:'ButtonLeft',15:'ButtonRight'}
 export const routeShort = ['ArcPath + Lift + Intake','Lift 1','Reverse + Out','Turn −60° + Home','Drive + Pick 3','Turn 125°','Drive + Lift 2','Reverse + Out','Turn −43.5° + Home','Drive + Pick 4','Turn 120°','Drive 1 ft','Reverse + Out']
 
 export const emptyFrames: Frame[] = []

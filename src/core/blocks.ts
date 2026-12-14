@@ -1,5 +1,6 @@
 import { DOMParser } from '@xmldom/xmldom'
 import { DEG, motors as v32Motors, registerProgram, type MotorSpec, type RouteGeometry, type RouteSegment } from './model'
+import { deviceMotors, isOverrideMotors, rigFor, withResources } from './rig'
 
 export type Scalar = number | string | boolean
 export type Block = {
@@ -9,7 +10,10 @@ export type Block = {
 }
 export type Procedure = { id: string; name: string; args: string[]; body?: Block }
 export type Device = { name: string; port: number[]; type: string; settings: Record<string, string> }
-export type Issue = { id: string; type: string; owner: string; reason: string }
+/** A precheck finding. Errors stop the program from running; warnings only say what the simulator leaves out. */
+export type Issue = { id: string; type: string; owner: string; reason: string; level?: 'warning' }
+/** Only the issues that stop a run. */
+export const blocking = (issues: Issue[]) => issues.filter(i => i.level !== 'warning')
 export type Program = {
   name: string; hash: string; format: string; version: string; kind: 'blocks' | 'python';
   devices: Device[]; motors: MotorSpec[]; variables: Record<string, string>;
@@ -39,7 +43,47 @@ v5_looks_controller_play_rumble
 v5_sensing_distance_object_distance v5_sensing_distance_found_object
 v5_sensing_gps_position v5_sensing_gps_heading v5_sensing_gps_signal_quality
 v5_sensing_optical_set_light_power v5_sensing_optical_found_object v5_sensing_optical_hue v5_sensing_optical_brightness
-v5_other_comment v5_console_print v5_screen_print v5_screen_set_cursor v5_screen_set_font v5_screen_clear_all_rows`.trim().split(/\s+/))
+v5_other_comment v5_console_print v5_screen_print v5_screen_set_cursor v5_screen_set_font v5_screen_clear_all_rows
+v5_motion_spin_to_position v5_motion_set_motor_position v5_sensing_motor_is_spinning v5_sensing_current_of_motor v5_sensing_power_of_motor
+v5_sensing_torque_of_motor v5_sensing_efficiency_of_motor
+v5_drivetrain_drive v5_drivetrain_drive_for v5_drivetrain_turn v5_drivetrain_turn_for v5_drivetrain_turn_to_heading v5_drivetrain_turn_to_rotation
+v5_motion_stop_driving v5_drivetrain_set_drive_velocity v5_drivetrain_set_turn_velocity v5_drivetrain_set_drive_stopping v5_drivetrain_set_drive_timeout
+v5_drivetrain_set_drive_heading v5_drivetrain_set_drive_rotation v5_sensing_calibrate_drivetrain
+v5_sensing_drive_is_done v5_sensing_drive_is_moving v5_sensing_drive_heading v5_sensing_drive_rotation v5_sensing_drive_velocity
+v5_sensing_drive_current v5_sensing_drive_power v5_sensing_drive_torque v5_sensing_drive_efficiency v5_sensing_drive_temperature
+v5_control_wait_until v5_control_while v5_control_stop_project v5_events_broadcast_and_wait
+v5_events_when_controller_button v5_events_when_controller_axis v5_events_when_timer
+v5_sensing_reset_timer v5_sensing_battery_voltage v5_sensing_battery_current v5_sensing_set_digital_out
+v5_sensing_set_gyro_heading v5_sensing_set_gyro_rotation v5_sensing_inertial_gyrorate v5_sensing_inertial_orientation v5_sensing_inertial_acceleration
+v5_sensing_controller_is_enabled v5_sensing_optical_set_light v5_sensing_optical_detect
+v5_operator_random v5_operator_remainder v5_operator_length v5_operator_contains v5_operator_convert v5_operator_range
+v5_variables_change_variable v5_variables_boolean_variable v5_variables_set_boolean_variable`.trim().split(/\s+/))
+/** Blocks with nothing to simulate (screens, sounds, lights): skipped, with a warning. */
+export const ignoredBlocks = new Set(`
+v5_console_next_row v5_console_clear v5_console_set_print_precision v5_console_set_font_color
+v5_screen_cursor_next_row v5_screen_clear_row v5_screen_set_print_precision v5_screen_set_pen_width v5_screen_set_pen_color
+v5_screen_set_fill_color v5_screen_draw_pixel v5_screen_draw_line v5_screen_draw_rectangle v5_screen_draw_circle
+v5_controller_print v5_controller_set_cursor v5_controller_cursor_next_row v5_controller_set_print_precision v5_controller_clear_all_rows v5_controller_clear_row
+v5_sounds_play_sound v5_looks_set_led v5_sensing_optical_set_mode v5_sensing_gps_calibrate v5_sensing_gps_set_location
+v5_sensing_rotation_set_position v5_sensing_set_shaft_encoder_position v5_sensing_snapshot v5_sensing_set_vision_object_index
+v5_sensing_aivision_snapshot v5_sensing_aivision_set_vision_object_index`.trim().split(/\s+/))
+/** Readings the simulator does not model: they report a fixed value (0, false or the first option), with a warning. */
+export const fixedReporters: Record<string, number | boolean | string> = {
+  v5_sensing_pressing_limit: false, v5_sensing_digital_in_signal: false, v5_sensing_rotation_angle: 0, v5_sensing_rotation_position: 0,
+  v5_sensing_rotation_velocity: 0, v5_sensing_position_of_shaft_encoder: 0, v5_sensing_velocity_of_shaft_encoder: 0,
+  v5_sensing_reflectivity_of: 0, v5_sensing_brightness_of: 0, v5_sensing_angle_of: 0, v5_sensing_acceleration_of: 0,
+  v5_sensing_object_in_front: false, v5_sensing_distance_from: 0, v5_sensing_object_count: 0, v5_sensing_object_exists: false,
+  v5_sensing_vision_object: 0, v5_sensing_aivision_object_count: 0, v5_sensing_aivision_object_exists: false,
+  v5_sensing_aivision_game_element_is: false, v5_sensing_aivision_detected_apriltag_is: false, v5_sensing_aivision_object: 0,
+  v5_sensing_distance_object_velocity: 0, v5_sensing_distance_object_size: 'small', v5_sensing_optical_gesture_detected: false,
+  v5_sensing_optical_brightness_virtual: 0, v5_sensing_gps_acceleration: 0, v5_sensing_gps_gyro_rate: 0, v5_sensing_gps_orientation: 0,
+  v5_sensing_screen_pressed: false, v5_sensing_screen_position: 0, v5_sensing_cursor_column: 1, v5_sensing_cursor_row: 1,
+  v5_sensing_controller_cursor_column: 1, v5_sensing_controller_cursor_row: 1,
+}
+/** Event hats that never fire in the simulator. */
+const silentEvents = new Set(['v5_events_when_limit', 'v5_events_when_brain_screen', 'v5_events_when_gps_heading_changed',
+  'v5_event_optical_detect_object', 'v5_event_optical_detect_gesture', 'v5_events_object_sensor_object_changed'])
+const drivetrainBlock = (type: string) => type.startsWith('v5_drivetrain_') || type === 'v5_motion_stop_driving' || type.startsWith('v5_sensing_drive_') || type === 'v5_sensing_calibrate_drivetrain'
 const children = (el: Element) => Array.from(el.childNodes).filter((n): n is Element => n.nodeType === 1)
 const element = (el: Element, name: string) => children(el).find(n => n.localName === name)
 const attributes = (el?: Element) => Object.fromEntries(Array.from(el?.attributes ?? []).map(a => [a.name, a.value]))
@@ -76,12 +120,13 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
     return { name: item.name, port: item.port as number[], type: item.deviceType, settings: Object.fromEntries(Object.entries(setting).map(([key, val]) => [key, String(val)])) }
   })
   const sensorTypes = { DISTANCE:'Distance', GPS:'GPS', OPTICAL:'Optical' } as const
-  const motorSpecs: MotorSpec[] = devices.filter(d => d.type === 'Motor').map(d => {
-    const original = v32Motors.find(m => m.name === d.name)
-    const gear = { ratio6_1: 600, ratio18_1: 200, ratio36_1: 100 }[d.settings.gear]
-    if (!gear || !d.port.length) throw new Error('Invalid gear cartridge · ' + d.name)
-    return { name: d.name, port: d.port[0], rpm: gear, reverse: d.settings.reversed === 'true', resource: original?.resource ?? 'Aux', sign: original?.sign ?? 1 }
+  const taken = new Set(devices.map(d => d.name))
+  const rawSpecs: MotorSpec[] = devices.flatMap(d => deviceMotors(d, taken)).map(spec => {
+    const original = devices.some(d => d.name === spec.name && d.type === 'Motor') ? v32Motors.find(m => m.name === spec.name) : undefined
+    return original ? { ...spec, resource: original.resource, sign: original.sign } : spec
   })
+  const overrideRobot = isOverrideMotors(rawSpecs)
+  const motorSpecs = overrideRobot ? rawSpecs : withResources(rawSpecs, rigFor({ motors: rawSpecs, devices }))
   if (new Set(motorSpecs.map(m => m.name)).size !== motorSpecs.length ||
       new Set(motorSpecs.map(m => m.port)).size !== motorSpecs.length) throw new Error('Duplicate motor name or port')
   const variables = Object.fromEntries(children(element(root, 'variables') ?? root).filter(e => e.localName === 'variable').map(e => [attr(e, 'id'), e.textContent ?? '']))
@@ -135,16 +180,21 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
       procedures[id] = { id, name: mutation.proccode, args: list(mutation.argumentids), body: first && decode(first) }
     } else if (type.startsWith('v5_events_when_')) {
       events.push(decode(el))
+    } else if (silentEvents.has(type) && attr(el, 'disabled') !== 'true') {
+      issues.push({ id: attr(el, 'id'), type, owner: type, reason: 'This event never fires in the simulator', level: 'warning' })
     }
   }
   // Detached stacks are present in V32's workspace but are never launched by VEXcode.
-  const route = events.filter(e => !e.disabled && e.type === 'v5_events_when_autonomous')
-    .sort((a, b) => routeWeight(b.next) - routeWeight(a.next))[0]
+  const longest = (type: string) => events.filter(e => !e.disabled && e.type === type)
+    .sort((a, b) => routeWeight(b.next, !overrideRobot) - routeWeight(a.next, !overrideRobot))[0]
+  // A generic program without an Autonomous event (not written for competition) runs its "when started" stack.
+  const autonomous = longest('v5_events_when_autonomous')
+  const route = autonomous ?? (overrideRobot ? undefined : longest('v5_events_when_started'))
+  if (!autonomous && route) issues.push({ id: route.id, type: 'entrypoint', owner: name, level: 'warning',
+    reason: 'No Autonomous event: the “when started” stack runs as the autonomous route' })
   const seen = new Set<Block>(), visited = new Set<string>()
-  const requiredDrivers = new Set(v32Motors.filter(m => m.resource !== 'Aux').map(m => m.name))
-  for (const name of requiredDrivers) {
-    if (!motorSpecs.some(m => m.name === name)) issues.push({ id: name, type: 'device', owner: 'V32', reason: 'A motor the robot model needs is missing' })
-  }
+  const hasDrivetrain = devices.some(d => d.type === 'Drivetrain')
+  const isDevice = (name: string, ...types: string[]) => devices.some(d => d.name === name && types.includes(d.type))
   function visit(node: Block | undefined, owner: string) {
     for (let b = node; b; b = b.next) {
       if (seen.has(b)) return
@@ -152,8 +202,13 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
       if (b.disabled) { counts.disabled++; continue }
       counts.active++
       if (b.type === 'v5_variables_set_variable') assignments[b.field.VARIABLE] = (assignments[b.field.VARIABLE] ?? 0) + 1
-      let reason = ''
-      if (!known.has(b.type)) reason = 'Block type not supported yet'
+      let reason = '', warning = ''
+      if (!known.has(b.type)) {
+        if (ignoredBlocks.has(b.type)) warning = 'Skipped: nothing to simulate'
+        else if (Object.hasOwn(fixedReporters, b.type)) warning = 'Not modelled: reads ' + JSON.stringify(fixedReporters[b.type])
+        else if (silentEvents.has(b.type)) warning = 'This event never fires in the simulator'
+        else reason = 'Block type not supported yet'
+      }
       if (b.type === 'procedures_call') {
         const id = b.mutation.proceduredefid
         if (!procedures[id]) reason = 'My Block definition not found'
@@ -161,26 +216,34 @@ export async function parseBlocks(bytes: Uint8Array<ArrayBuffer>, name = 'progra
         list(b.mutation.argumentids)
       }
       if (b.field.MOTOR && !motorSpecs.some(m => m.name === b!.field.MOTOR)) reason = 'Motor is not in the device list'
-      const lengthReading = b.type === 'v5_sensing_distance_object_distance' || b.type === 'v5_sensing_gps_position'
-      const units = lengthReading ? ['mm','in'] : ['pct','rpm','rev','deg','dps']
-      if ((lengthReading || b.field.UNITS) && !units.includes(b.field.UNITS)) reason = 'Unit not supported'
+      if (drivetrainBlock(b.type) && !hasDrivetrain) reason = 'Needs a Drivetrain in the device list'
+      if (b.field.UNITS && !['mm','in','pct','rpm','rev','deg','dps','Nm','InLb'].includes(b.field.UNITS)) reason = 'Unit not supported'
+      if ((b.type === 'v5_sensing_distance_object_distance' || b.type === 'v5_sensing_gps_position') && !['mm','in'].includes(b.field.UNITS)) reason = 'Unit not supported'
       if (b.type === 'v5_sensing_gps_position' && !['X','Y'].includes(b.field.POSITION)) reason = 'GPS axis not supported'
       for (const [field,type] of Object.entries(sensorTypes)) {
         if (b.type.startsWith('v5_sensing_'+field.toLowerCase()+'_') &&
             !devices.some(d=>d.name===b!.field[field] && d.type===type)) reason = 'Sensor is not in the device list · ' + type
       }
       if (b.field.DIRECTION && !['fwd', 'rev'].includes(b.field.DIRECTION)) reason = 'Direction not supported'
-      if (b.field.GYRO && (b.field.GYRO !== 'Inertial1' || !devices.some(d => d.name === 'Inertial1' && d.type === 'Inertial'))) reason = 'The physics model only has Inertial1'
-      if (b.field.BUMPER && (b.field.BUMPER !== 'LiftBumper' || !devices.some(d => d.name === 'LiftBumper' && d.type === 'Bumper'))) reason = 'The physics model only has LiftBumper'
+      if (b.field.TURNDIRECTION && !['left', 'right'].includes(b.field.TURNDIRECTION)) reason = 'Direction not supported'
+      if (b.field.GYRO && !isDevice(b.field.GYRO, 'Inertial', 'Gyro')) reason = 'Inertial sensor is not in the device list'
+      if (b.field.INERTIAL && !isDevice(b.field.INERTIAL, 'Inertial')) reason = 'Inertial sensor is not in the device list'
+      if (b.field.DIGITALOUT && !isDevice(b.field.DIGITALOUT, 'DigitalOut')) reason = 'Digital Out is not in the device list'
+      if (b.field.BUMPER) {
+        if (!isDevice(b.field.BUMPER, 'Bumper')) reason = 'Bumper is not in the device list'
+        else if (!(overrideRobot && b.field.BUMPER === 'LiftBumper')) warning = 'Not modelled: this bumper never reads pressed'
+      }
+      if (/^v5_variables_.*array/.test(b.type)) reason = 'Lists are not supported yet'
+      if (!reason && warning) issues.push({ id: b.id, type: b.type, owner, reason: warning, level: 'warning' })
       if (reason) issues.push({ id: b.id, type: b.type, owner, reason })
-      else counts.supported++
+      else if (!warning) counts.supported++
       for (const child of [...Object.values(b.statement), ...Object.values(b.value)]) visit(child, owner)
     }
   }
   for (const e of events) visit(e, e.type)
   if (!route) issues.push({ id: '', type: 'entrypoint', owner: name, reason: 'No enabled Autonomous entry' })
   const hash = await sha256(bytes)
-  registerProgram(hash, route && deriveRoute(route, procedures), !issues.some(i => i.type === 'device'))
+  registerProgram(hash, route && (overrideRobot ? deriveRoute(route, procedures) : deriveGenericRoute(route, procedures)), overrideRobot)
   return { name, hash, format: String(obj.fileFormat), version: String(obj.appVersion ?? ''), kind: 'blocks', devices, motors: motorSpecs, variables, procedures, events, route, issues, counts, fingerprints, assignments }
 }
 /** Constant value of a block input, or NaN when it depends on runtime state. */
@@ -233,14 +296,70 @@ export function deriveRoute(route: Block, procedures: Record<string, Procedure>)
     arcStep: first, arcSegments: first >= 0 ? arcs[first] : [], arcs,
   }
 }
-function routeWeight(b?: Block) {
+/** How much of a route an Autonomous stack holds: My Block calls, and on a generic robot any other block a little. */
+function routeWeight(b: Block | undefined, generic: boolean) {
   let count = 0
-  for (; b; b = b.next) if (!b.disabled && b.type === 'procedures_call') count++
+  for (; b; b = b.next) if (!b.disabled) count += b.type === 'procedures_call' ? 1 : generic && b.type !== 'v5_other_comment' ? 1e-3 : 0
   return count
+}
+/** Short readable name of a block in the Autonomous route, for the timeline. */
+export function stepLabel(b: Block): string {
+  if (b.type === 'procedures_call') return blockLabel(b)
+  const n = (key: string) => { const v = literal(b.value[key]); return Number.isFinite(v) ? short(v) : '?' }
+  switch (b.type) {
+    case 'v5_drivetrain_drive_for': return 'Drive ' + (b.field.DIRECTION === 'rev' ? '−' : '') + n('AMOUNT') + ' ' + (b.field.UNITS ?? 'mm')
+    case 'v5_drivetrain_turn_for': return 'Turn ' + b.field.TURNDIRECTION + ' ' + n('AMOUNT') + '°'
+    case 'v5_drivetrain_turn_to_heading': return 'Turn to ' + n('HEADING') + '°'
+    case 'v5_drivetrain_turn_to_rotation': return 'Turn to rotation ' + n('HEADING') + '°'
+    case 'v5_drivetrain_drive': return 'Drive ' + (b.field.DIRECTION === 'rev' ? 'reverse' : 'forward')
+    case 'v5_drivetrain_turn': return 'Turn ' + b.field.TURNDIRECTION
+    case 'v5_motion_stop_driving': return 'Stop driving'
+    case 'v5_control_wait': return 'Wait ' + n('DURATION') + ' s'
+    case 'v5_motion_spin_for': return b.field.MOTOR + ' ' + (b.field.DIRECTION === 'rev' ? '−' : '') + n('AMOUNT') + ' ' + (b.field.UNITS ?? '')
+    case 'v5_motion_spin_to_position': return b.field.MOTOR + ' to ' + n('AMOUNT') + ' ' + (b.field.UNITS ?? '')
+    case 'v5_motion_spin': return b.field.MOTOR + ' spin'
+    case 'v5_motion_stop_motor': return b.field.MOTOR + ' stop'
+    case 'v5_sensing_set_digital_out': return b.field.DIGITALOUT + ' ' + b.field.STATE
+  }
+  return b.type.replace(/^v5_/, '').replace(/_/g, ' ')
+}
+/** Route blocks that only set something up: not steps of their own on a generic robot. */
+const setupOnly = (type: string) => /^v5_(drivetrain_set_|motion_set_|variables_|other_comment|console_|screen_|controller_|sensing_reset_timer|sensing_set_gyro|sensing_calibrate)/.test(type)
+/**
+ * Planned route of a generic robot, from the Drivetrain blocks at the top level of the Autonomous route: one entry per
+ * step in routeSteps(). Turns to a heading are planned from the heading the route has reached (start heading 0).
+ */
+export function deriveGenericRoute(route: Block, procedures: Record<string, Procedure>): RouteGeometry {
+  void procedures
+  const steps: (string | number)[][] = []
+  let heading = 0, rotation = 0
+  for (let b = route.next; b; b = b.next) {
+    if (b.disabled) continue
+    const v = (key: string) => literal(b!.value[key])
+    if (b.type === 'v5_drivetrain_set_drive_heading' && Number.isFinite(v('HEADING'))) { heading = v('HEADING'); continue }
+    if (b.type === 'v5_drivetrain_set_drive_rotation' && Number.isFinite(v('HEADING'))) { rotation = v('HEADING'); continue }
+    if (setupOnly(b.type)) continue
+    let distance = 0, turn = 0
+    if (b.type === 'v5_drivetrain_drive_for') distance = (b.field.DIRECTION === 'rev' ? -1 : 1) * (Number.isFinite(v('AMOUNT')) ? v('AMOUNT') : 0) * (b.field.UNITS === 'in' ? 25.4 : 1)
+    if (b.type === 'v5_drivetrain_turn_for' && Number.isFinite(v('AMOUNT'))) turn = (b.field.TURNDIRECTION === 'left' ? -1 : 1) * v('AMOUNT')
+    if (b.type === 'v5_drivetrain_turn_to_heading' && Number.isFinite(v('HEADING'))) turn = ((v('HEADING') - heading) % 360 + 540) % 360 - 180
+    if (b.type === 'v5_drivetrain_turn_to_rotation' && Number.isFinite(v('HEADING'))) turn = v('HEADING') - rotation
+    heading = ((heading + turn) % 360 + 360) % 360; rotation += turn
+    steps.push([stepLabel(b), Math.round(distance * 1e6) / 1e6, turn])
+  }
+  return { steps, arcStep: -1, arcSegments: [], arcs: {} }
 }
 export function routeSteps(program: Program) {
   const map = new Map<string, { step: number; end: boolean; label: string }>()
   let step = 0
+  if (!isOverrideMotors(program.motors)) {
+    // Generic robot: every block at the top level of the route is a step, apart from settings.
+    for (let b = program.route?.next; b; b = b.next) {
+      if (b.disabled || setupOnly(b.type)) continue
+      map.set(b.id, { step: ++step, label: stepLabel(b), end: true })
+    }
+    return map
+  }
   let group = false
   let label = ''
   for (let b = program.route?.next; b; b = b.next) {

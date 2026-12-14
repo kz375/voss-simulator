@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { collisionSeverity } from '../core/collision'
 import { motors, v32 } from '../core/model'
+import { withResources } from '../core/rig'
 import { SIM_VERSION, type Options, type RunMode } from '../core/simulation'
 import { download } from '../core/storage'
 import CollisionPanel, { collisionName } from '../ui/CollisionPanel'
@@ -159,18 +160,19 @@ export default function App(){
           {s.inspector==='motors'&&<><div className="inspector-caption"><span><Cable size={15}/> Virtual motors</span><code>{s.source?.program.motors.length??11} DEVICES</code></div>
             {['Drive','Lift','Intake','Aux'].map(resource=><div className="motor-group" key={resource}>
               <div className="motor-group-title">{({Drive:'Drive',Lift:'Lift',Intake:'Intake',Aux:'Other'} as Record<string,string>)[resource]} <small>{resource.toUpperCase()}</small></div>
-              {(s.source?.program.motors??motors).filter(m=>m.resource===resource).map(m=>{
+              {(s.source&&s.rig?withResources(s.source.program.motors,s.rig):motors).filter(m=>m.resource===resource).map(m=>{
                 const sample=data?.motors[m.name],rpm=sample?.rpm??0,ratio=Math.min(100,Math.abs(rpm/m.rpm)*100)
                 return <div className="motor-row" key={m.name}><span className="port">{String(m.port).padStart(2,'0')}</span><div className="motor-display"><span>{m.name}</span><div><i style={{width:ratio+'%'}}/></div></div><code>{f2(rpm,0)} <small>RPM</small></code></div>
               })}
             </div>)}
           </>}
-          {s.inspector==='sensors'&&<div className="metrics"><Metric name="Inertial · 21" value={f2(data?.inertia??0)} unit="°"/><Metric name="Heading" value={f2(((data?.inertia??0)%360+360)%360)} unit="°"/><Metric name="LiftBumper · H" value={data?.bumper===false?'Released':'Pressed'}/><Metric name="Lift position" value={f2(data?.lift??0,3)} unit="turn"/><Metric name="Odometry X" value={f2(data?.odom.x??0,1)} unit="mm"/><Metric name="Odometry Y" value={f2(data?.odom.y??0,1)} unit="mm"/><Metric name="Physical X" value={f2(data?.local.x??0,1)} unit="mm"/><Metric name="Physical Y" value={f2(data?.local.y??0,1)} unit="mm"/>
+          {s.inspector==='sensors'&&<div className="metrics"><Metric name={s.generic?'Rotation':'Inertial · 21'} value={f2(data?.inertia??0)} unit="°"/><Metric name="Heading" value={f2(((data?.inertia??0)%360+360)%360)} unit="°"/>{!s.generic&&<><Metric name="LiftBumper · H" value={data?.bumper===false?'Released':'Pressed'}/><Metric name="Lift position" value={f2(data?.lift??0,3)} unit="turn"/></>}
+            {data?.pistons&&Object.entries(data.pistons).map(([name,on])=><Metric key={name} name={name+' · piston'} value={on?'Out (high)':'In (low)'}/>)}<Metric name="Odometry X" value={f2(data?.odom.x??0,1)} unit="mm"/><Metric name="Odometry Y" value={f2(data?.odom.y??0,1)} unit="mm"/><Metric name="Physical X" value={f2(data?.local.x??0,1)} unit="mm"/><Metric name="Physical Y" value={f2(data?.local.y??0,1)} unit="mm"/>
             {data?.sensors?<>
-              <Metric name="Distance12 · front" value={data.sensors.front===undefined?'—':f2(data.sensors.front,0)} unit={data.sensors.front===undefined?'':'mm'}/>
-              <Metric name="Distance16 · side" value={data.sensors.side===undefined?'—':f2(data.sensors.side,0)} unit={data.sensors.side===undefined?'':'mm'}/>
-              <Metric name="Optical6" value={data.sensors.optical.found?'hue '+f2(data.sensors.optical.hue,0)+' · '+f2(data.sensors.optical.brightness,0)+'%':'Nothing near'}/>
-              <Metric name="GPS14" value={data.sensors.gps.quality?f2(data.sensors.gps.x,0)+', '+f2(data.sensors.gps.y,0)+' mm · '+f2(data.sensors.gps.heading,1)+'°':'No signal'}/>
+              <Metric name={s.generic?'Distance · front':'Distance12 · front'} value={data.sensors.front===undefined?'—':f2(data.sensors.front,0)} unit={data.sensors.front===undefined?'':'mm'}/>
+              {!s.generic&&<Metric name="Distance16 · side" value={data.sensors.side===undefined?'—':f2(data.sensors.side,0)} unit={data.sensors.side===undefined?'':'mm'}/>}
+              <Metric name={s.generic?'Optical':'Optical6'} value={data.sensors.optical.found?'hue '+f2(data.sensors.optical.hue,0)+' · '+f2(data.sensors.optical.brightness,0)+'%':'Nothing near'}/>
+              <Metric name={s.generic?'GPS':'GPS14'} value={data.sensors.gps.quality?f2(data.sensors.gps.x,0)+', '+f2(data.sensors.gps.y,0)+' mm · '+f2(data.sensors.gps.heading,1)+'°':'No signal'}/>
             </>:<p className="muted">Distance, optical and GPS readings appear on a field layout (match or skills).</p>}</div>}
           {s.inspector==='controller'&&<><div className="metrics"><Metric name="Active controller" value={data?.mode??'—'}/><Metric name="Distance feedback" value={f2(data?.progress??0,1)} unit="mm"/><Metric name="Heading error" value={f2(data?.headingError??0,1)} unit="°"/><Metric name="Lift target" value={String(data?.vars.elevatorTarget??'—')}/><Metric name="Latest result" value={s.latestLog?s.latestLog.tag+' '+s.latestLog.code:'—'}/><Metric name="Collisions" value={collisions.length}/><Metric name="Partial score" value={result?.score?result.score.red+' / '+result.score.blue:'—'}/></div><button className="normal-button" onClick={()=>s.setBottom('telemetry')}>Open telemetry chart</button></>}
         </div>
